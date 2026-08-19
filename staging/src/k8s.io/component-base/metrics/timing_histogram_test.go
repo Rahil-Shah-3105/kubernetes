@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"testing"
@@ -29,6 +30,7 @@ import (
 )
 
 func TestTimingHistogram(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTimingHistogram(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -186,6 +188,7 @@ func TestTimingHistogram(t *testing.T) {
 			c := NewTestableTimingHistogram(clk.Now, test.TimingHistogramOpts)
 			registry.MustRegister(c)
 
+			logritelog.Default().Printf("<<< Exiting TestTimingHistogram(t=%v)", t)
 			metricChan := make(chan prometheus.Metric)
 			go func() {
 				c.Collect(metricChan)
@@ -242,6 +245,7 @@ func TestTimingHistogram(t *testing.T) {
 }
 
 func TestTimingHistogramVec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTimingHistogramVec(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -463,9 +467,11 @@ func TestTimingHistogramVec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestTimingHistogramVec(t=%v)", t)
 }
 
 func TestTimingHistogramWithLabelValueAllowList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTimingHistogramWithLabelValueAllowList(t=%v)", t)
 	labelAllowValues := map[string]string{
 		"namespace_subsystem_metric_allowlist_test,label_a": "allowed",
 	}
@@ -502,6 +508,7 @@ func TestTimingHistogramWithLabelValueAllowList(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.desc, func(t *testing.T) {
 			labelValueAllowLists = map[string]*MetricLabelAllowList{}
+			logritelog.Default().Printf("TestTimingHistogramWithLabelValueAllowList(t=%v): labelValueAllowLists → %v", t, labelValueAllowLists)
 
 			registry := newKubeRegistry(apimachineryversion.Info{
 				Major:      "1",
@@ -527,6 +534,7 @@ func TestTimingHistogramWithLabelValueAllowList(t *testing.T) {
 			}
 			mfs, err := registry.Gather()
 			require.NoError(t, err, "Gather failed %v", err)
+			sampleInfoLogger = sampleInfoLogger.WithName(name)
 
 			for _, mf := range mfs {
 				if *mf.Name != BuildFQName(opts.Namespace, opts.Subsystem, opts.Name) {
@@ -541,9 +549,11 @@ func TestTimingHistogramWithLabelValueAllowList(t *testing.T) {
 						if *l.Name == "label_a" {
 							aValue = *l.Value
 						}
+						logritelog.Default().Printf("TestTimingHistogramWithLabelValueAllowList(t=%v): aValue → %v", t, aValue)
 						if *l.Name == "label_b" {
 							bValue = *l.Value
 						}
+						logritelog.Default().Printf("TestTimingHistogramWithLabelValueAllowList(t=%v): bValue → %v", t, bValue)
 					}
 					labelValuePair := aValue + " " + bValue
 					expectedCount, ok := test.expectMetricValues[labelValuePair]
@@ -558,9 +568,11 @@ func TestTimingHistogramWithLabelValueAllowList(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestTimingHistogramWithLabelValueAllowList(t=%v)", t)
 }
 
 func BenchmarkTimingHistogram(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkTimingHistogram(b=%v)", b)
 	b.StopTimer()
 	now := time.Now()
 	th := NewTestableTimingHistogram(func() time.Time { return now }, &TimingHistogramOpts{
@@ -579,10 +591,13 @@ func BenchmarkTimingHistogram(b *testing.B) {
 		now = now.Add(time.Duration(31-x) * time.Microsecond)
 		th.Set(float64(x))
 		x = (x + i) % 23
+		logritelog.Default().Printf("BenchmarkTimingHistogram(b=%v): now → %v", b, now)
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkTimingHistogram(b=%v)", b)
 }
 
 func BenchmarkTimingHistogramVecEltCached(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkTimingHistogramVecEltCached(b=%v)", b)
 	b.StopTimer()
 	now := time.Now()
 	hv := NewTestableTimingHistogramVec(func() time.Time { return now }, &TimingHistogramOpts{
@@ -606,10 +621,13 @@ func BenchmarkTimingHistogramVecEltCached(b *testing.B) {
 		now = now.Add(time.Duration(31-x) * time.Microsecond)
 		th.Set(float64(x))
 		x = (x + i) % 23
+		logritelog.Default().Printf("BenchmarkTimingHistogramVecEltCached(b=%v): now → %v", b, now)
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkTimingHistogramVecEltCached(b=%v)", b)
 }
 
 func BenchmarkTimingHistogramVecEltFetched(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkTimingHistogramVecEltFetched(b=%v)", b)
 	b.StopTimer()
 	now := time.Now()
 	hv := NewTestableTimingHistogramVec(func() time.Time { return now }, &TimingHistogramOpts{
@@ -629,10 +647,13 @@ func BenchmarkTimingHistogramVecEltFetched(b *testing.B) {
 		now = now.Add(time.Duration(31-x) * time.Microsecond)
 		hv.WithLabelValues("v1", "v2").Set(float64(x))
 		x = (x + i) % 60
+		logritelog.Default().Printf("BenchmarkTimingHistogramVecEltFetched(b=%v): now → %v", b, now)
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkTimingHistogramVecEltFetched(b=%v)", b)
 }
 
 func TestUnregisteredVec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnregisteredVec(t=%v)", t)
 	hv := NewTestableTimingHistogramVec(time.Now, &TimingHistogramOpts{
 		Namespace:    "testns",
 		Subsystem:    "testsubsys",
@@ -649,9 +670,11 @@ func TestUnregisteredVec(t *testing.T) {
 	if !ErrIsNotRegistered(err) {
 		t.Errorf("Expected errNotRegistered but got err=%v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnregisteredVec(t=%v)", t)
 }
 
 func TestBadValues(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBadValues(t=%v)", t)
 	hv := NewTestableTimingHistogramVec(time.Now, &TimingHistogramOpts{
 		Namespace:    "testns",
 		Subsystem:    "testsubsys",
@@ -670,6 +693,7 @@ func TestBadValues(t *testing.T) {
 	if err == nil {
 		t.Error("Expected an error but got nil")
 	}
+		logritelog.Default().Printf("<<< Exiting TestBadValues(t=%v)", t)
 	if ErrIsNotRegistered(err) {
 		t.Error("Expected an error other than errNotRegistered but got that one")
 	}

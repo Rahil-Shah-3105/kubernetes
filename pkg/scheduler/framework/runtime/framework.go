@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package runtime
+import logritelog "log"
 
 import (
 	"context"
@@ -125,6 +126,7 @@ type extensionPoint struct {
 }
 
 func (f *frameworkImpl) getExtensionPoints(plugins *config.Plugins) []extensionPoint {
+	logritelog.Default().Printf(">>> Entering getExtensionPoints(plugins=%v)", plugins)
 	return []extensionPoint{
 		{&plugins.PreFilter, &f.preFilterPlugins},
 		{&plugins.Filter, &f.filterPlugins},
@@ -146,6 +148,7 @@ func (f *frameworkImpl) getExtensionPoints(plugins *config.Plugins) []extensionP
 
 // Extenders returns the registered extenders.
 func (f *frameworkImpl) Extenders() []fwk.Extender {
+	logritelog.Default().Printf(">>> Entering Extenders()")
 	return f.extenders
 }
 
@@ -180,6 +183,8 @@ type Option func(*frameworkOptions)
 // scheme group/version of the external type we converted from (for example
 // "kubescheduler.config.k8s.io/v1")
 func WithComponentConfigVersion(componentConfigVersion string) Option {
+	logritelog.Default().Printf(">>> Entering WithComponentConfigVersion(componentConfigVersion=%v)", componentConfigVersion)
+	logritelog.Default().Printf("WithComponentConfigVersion(componentConfigVersion=%v): o.componentConfigVersion → %v", componentConfigVersion, o.componentConfigVersion)
 	return func(o *frameworkOptions) {
 		o.componentConfigVersion = componentConfigVersion
 	}
@@ -187,27 +192,38 @@ func WithComponentConfigVersion(componentConfigVersion string) Option {
 
 // WithClientSet sets clientSet for the scheduling frameworkImpl.
 func WithClientSet(clientSet clientset.Interface) Option {
+	logritelog.Default().Printf(">>> Entering WithClientSet(clientSet=%v)", clientSet)
+	logritelog.Default().Printf(">>> Entering ClientSet()")
 	return func(o *frameworkOptions) {
 		o.clientSet = clientSet
 	}
+	logritelog.Default().Printf("WithClientSet(clientSet=%v): o.clientSet → %v", clientSet, o.clientSet)
 }
 
 // WithKubeConfig sets kubeConfig for the scheduling frameworkImpl.
 func WithKubeConfig(kubeConfig *restclient.Config) Option {
+	logritelog.Default().Printf(">>> Entering WithKubeConfig(kubeConfig=%v)", kubeConfig)
+	logritelog.Default().Printf(">>> Entering KubeConfig()")
 	return func(o *frameworkOptions) {
 		o.kubeConfig = kubeConfig
 	}
+	logritelog.Default().Printf("WithKubeConfig(kubeConfig=%v): o.kubeConfig → %v", kubeConfig, o.kubeConfig)
 }
 
 // WithEventRecorder sets clientSet for the scheduling frameworkImpl.
 func WithEventRecorder(recorder events.EventRecorderLogger) Option {
+	logritelog.Default().Printf(">>> Entering WithEventRecorder(recorder=%v)", recorder)
+	logritelog.Default().Printf(">>> Entering EventRecorder()")
 	return func(o *frameworkOptions) {
 		o.eventRecorder = recorder
 	}
+	logritelog.Default().Printf("WithEventRecorder(recorder=%v): o.eventRecorder → %v", recorder, o.eventRecorder)
 }
 
 // WithInformerFactory sets informer factory for the scheduling frameworkImpl.
 func WithInformerFactory(informerFactory informers.SharedInformerFactory) Option {
+	logritelog.Default().Printf(">>> Entering WithInformerFactory(informerFactory=%v)", informerFactory)
+	logritelog.Default().Printf("WithInformerFactory(informerFactory=%v): o.informerFactory → %v", informerFactory, o.informerFactory)
 	return func(o *frameworkOptions) {
 		o.informerFactory = informerFactory
 	}
@@ -215,27 +231,38 @@ func WithInformerFactory(informerFactory informers.SharedInformerFactory) Option
 
 // WithSharedDRAManager sets SharedDRAManager for the framework.
 func WithSharedDRAManager(sharedDRAManager fwk.SharedDRAManager) Option {
+	logritelog.Default().Printf(">>> Entering WithSharedDRAManager(sharedDRAManager=%v)", sharedDRAManager)
+	logritelog.Default().Printf(">>> Entering SharedDRAManager()")
 	return func(o *frameworkOptions) {
 		o.sharedDRAManager = sharedDRAManager
 	}
+	logritelog.Default().Printf("WithSharedDRAManager(sharedDRAManager=%v): o.sharedDRAManager → %v", sharedDRAManager, o.sharedDRAManager)
 }
 
 // WithSharedCSIManager sets SharedCSIManager for the framework.
 func WithSharedCSIManager(sharedCSIManager fwk.CSIManager) Option {
+	logritelog.Default().Printf(">>> Entering WithSharedCSIManager(sharedCSIManager=%v)", sharedCSIManager)
+	logritelog.Default().Printf(">>> Entering SharedCSIManager()")
 	return func(o *frameworkOptions) {
 		o.sharedCSIManager = sharedCSIManager
 	}
+	logritelog.Default().Printf("WithSharedCSIManager(sharedCSIManager=%v): o.sharedCSIManager → %v", sharedCSIManager, o.sharedCSIManager)
 }
 
 // WithSnapshotSharedLister sets the SharedLister of the snapshot.
 func WithSnapshotSharedLister(snapshotSharedLister fwk.SharedLister) Option {
+	logritelog.Default().Printf(">>> Entering WithSnapshotSharedLister(snapshotSharedLister=%v)", snapshotSharedLister)
+	logritelog.Default().Printf(">>> Entering SnapshotSharedLister()")
 	return func(o *frameworkOptions) {
 		o.snapshotSharedLister = snapshotSharedLister
 	}
+	logritelog.Default().Printf("WithSnapshotSharedLister(snapshotSharedLister=%v): o.snapshotSharedLister → %v", snapshotSharedLister, o.snapshotSharedLister)
 }
 
 // WithMutableSnapshotLister sets the MutableSnapshotLister.
 func WithMutableSnapshotLister(mutableSnapshotLister fwk.MutableSnapshotSharedLister) Option {
+	logritelog.Default().Printf(">>> Entering WithMutableSnapshotLister(mutableSnapshotLister=%v)", mutableSnapshotLister)
+	logritelog.Default().Printf("WithMutableSnapshotLister(mutableSnapshotLister=%v): o.mutableSnapshotLister → %v", mutableSnapshotLister, o.mutableSnapshotLister)
 	return func(o *frameworkOptions) {
 		o.mutableSnapshotLister = mutableSnapshotLister
 	}
@@ -243,12 +270,16 @@ func WithMutableSnapshotLister(mutableSnapshotLister fwk.MutableSnapshotSharedLi
 
 // WithPodNominator sets podNominator for the scheduling frameworkImpl.
 func WithPodNominator(nominator fwk.PodNominator) Option {
+	logritelog.Default().Printf(">>> Entering WithPodNominator(nominator=%v)", nominator)
+	logritelog.Default().Printf("WithPodNominator(nominator=%v): o.podNominator → %v", nominator, o.podNominator)
 	return func(o *frameworkOptions) {
 		o.podNominator = nominator
 	}
 }
 
 func WithPodActivator(activator fwk.PodActivator) Option {
+	logritelog.Default().Printf(">>> Entering WithPodActivator(activator=%v)", activator)
+	logritelog.Default().Printf("WithPodActivator(activator=%v): o.podActivator → %v", activator, o.podActivator)
 	return func(o *frameworkOptions) {
 		o.podActivator = activator
 	}
@@ -256,6 +287,8 @@ func WithPodActivator(activator fwk.PodActivator) Option {
 
 // WithExtenders sets extenders for the scheduling frameworkImpl.
 func WithExtenders(extenders []fwk.Extender) Option {
+	logritelog.Default().Printf(">>> Entering WithExtenders(extenders=%v)", extenders)
+	logritelog.Default().Printf("WithExtenders(extenders=%v): o.extenders → %v", extenders, o.extenders)
 	return func(o *frameworkOptions) {
 		o.extenders = extenders
 	}
@@ -263,6 +296,7 @@ func WithExtenders(extenders []fwk.Extender) Option {
 
 // WithParallelism sets parallelism for the scheduling frameworkImpl.
 func WithParallelism(parallelism int) Option {
+	logritelog.Default().Printf(">>> Entering WithParallelism(parallelism=%v)", parallelism)
 	return func(o *frameworkOptions) {
 		o.parallelizer = parallelize.NewParallelizer(parallelism)
 	}
@@ -270,16 +304,23 @@ func WithParallelism(parallelism int) Option {
 
 // WithAPIDispatcher sets API dispatcher for the scheduling frameworkImpl.
 func WithAPIDispatcher(apiDispatcher *apidispatcher.APIDispatcher) Option {
+	logritelog.Default().Printf(">>> Entering WithAPIDispatcher(apiDispatcher=%v)", apiDispatcher)
+	logritelog.Default().Printf(">>> Entering APIDispatcher()")
+	logritelog.Default().Printf("<<< Exiting APIDispatcher()")
 	return func(o *frameworkOptions) {
 		o.apiDispatcher = apiDispatcher
 	}
+	logritelog.Default().Printf("WithAPIDispatcher(apiDispatcher=%v): o.apiDispatcher → %v", apiDispatcher, o.apiDispatcher)
 }
 
 // WithPodGroupManager sets the PodGroupManager for the scheduling frameworkImpl.
 func WithPodGroupManager(podGroupManager fwk.PodGroupManager) Option {
+	logritelog.Default().Printf(">>> Entering WithPodGroupManager(podGroupManager=%v)", podGroupManager)
+	logritelog.Default().Printf(">>> Entering PodGroupManager()")
 	return func(o *frameworkOptions) {
 		o.podGroupManager = podGroupManager
 	}
+	logritelog.Default().Printf("WithPodGroupManager(podGroupManager=%v): o.podGroupManager → %v", podGroupManager, o.podGroupManager)
 }
 
 // CaptureProfile is a callback to capture a finalized profile.
@@ -287,6 +328,8 @@ type CaptureProfile func(config.KubeSchedulerProfile)
 
 // WithCaptureProfile sets a callback to capture the finalized profile.
 func WithCaptureProfile(c CaptureProfile) Option {
+	logritelog.Default().Printf(">>> Entering WithCaptureProfile(c=%v)", c)
+	logritelog.Default().Printf("WithCaptureProfile(c=%v): o.captureProfile → %v", c, o.captureProfile)
 	return func(o *frameworkOptions) {
 		o.captureProfile = c
 	}
@@ -294,6 +337,8 @@ func WithCaptureProfile(c CaptureProfile) Option {
 
 // WithMetricsRecorder sets metrics recorder for the scheduling frameworkImpl.
 func WithMetricsRecorder(r *metrics.MetricAsyncRecorder) Option {
+	logritelog.Default().Printf(">>> Entering WithMetricsRecorder(r=%v)", r)
+	logritelog.Default().Printf("WithMetricsRecorder(r=%v): o.metricsRecorder → %v", r, o.metricsRecorder)
 	return func(o *frameworkOptions) {
 		o.metricsRecorder = r
 	}
@@ -301,6 +346,8 @@ func WithMetricsRecorder(r *metrics.MetricAsyncRecorder) Option {
 
 // WithWaitingPods sets waitingPods for the scheduling frameworkImpl.
 func WithWaitingPods(wp *waitingPodsMap) Option {
+	logritelog.Default().Printf(">>> Entering WithWaitingPods(wp=%v)", wp)
+	logritelog.Default().Printf("WithWaitingPods(wp=%v): o.waitingPods → %v", wp, o.waitingPods)
 	return func(o *frameworkOptions) {
 		o.waitingPods = wp
 	}
@@ -308,6 +355,8 @@ func WithWaitingPods(wp *waitingPodsMap) Option {
 
 // WithPodsInPreBind sets podsInPreBind for the scheduling frameworkImpl.
 func WithPodsInPreBind(bp *podsInPreBindMap) Option {
+	logritelog.Default().Printf(">>> Entering WithPodsInPreBind(bp=%v)", bp)
+	logritelog.Default().Printf("WithPodsInPreBind(bp=%v): o.podsInPreBind → %v", bp, o.podsInPreBind)
 	return func(o *frameworkOptions) {
 		o.podsInPreBind = bp
 	}
@@ -315,6 +364,8 @@ func WithPodsInPreBind(bp *podsInPreBindMap) Option {
 
 // WithLogger overrides the default logger from k8s.io/klog.
 func WithLogger(logger klog.Logger) Option {
+	logritelog.Default().Printf(">>> Entering WithLogger(logger=%v)", logger)
+	logritelog.Default().Printf("WithLogger(logger=%v): o.logger → %v", logger, o.logger)
 	return func(o *frameworkOptions) {
 		o.logger = &logger
 	}
@@ -322,6 +373,7 @@ func WithLogger(logger klog.Logger) Option {
 
 // defaultFrameworkOptions are applied when no option corresponding to those fields exist.
 func defaultFrameworkOptions(stopCh <-chan struct{}) frameworkOptions {
+	logritelog.Default().Printf(">>> Entering defaultFrameworkOptions(stopCh=%v)", stopCh)
 	return frameworkOptions{
 		metricsRecorder: metrics.NewMetricsAsyncRecorder(1000, time.Second, stopCh),
 		parallelizer:    parallelize.NewParallelizer(parallelize.DefaultParallelism),
@@ -336,6 +388,7 @@ var _ framework.Framework = &frameworkImpl{}
 // which continue running until the context gets canceled. WaitForShutdown can be used to block
 // until they have terminated.
 func NewFramework(ctx context.Context, r Registry, profile *config.KubeSchedulerProfile, opts ...Option) (framework.Framework, error) {
+	logritelog.Default().Printf(">>> Entering NewFramework(ctx=%v,r=%v,profile=%v,opts=%v)", ctx, r, profile, opts)
 	options := defaultFrameworkOptions(ctx.Done())
 	for _, opt := range opts {
 		opt(&options)
@@ -344,6 +397,7 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 	logger := klog.FromContext(ctx)
 	if options.logger != nil {
 		logger = *options.logger
+		logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): logger → %v", ctx, r, profile, opts, logger)
 	}
 	f := &frameworkImpl{
 		registry:              r,
@@ -377,6 +431,7 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 		// And, in the scheduling cycle, when Extenders reject some Nodes and the pod ends up being unschedulable,
 		// we put fwk.ExtenderName to pInfo.UnschedulablePlugins.
 		f.enqueueExtensions = []fwk.EnqueueExtensions{&defaultEnqueueExtension{pluginName: framework.ExtenderName}}
+		logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): f.enqueueExtensions → %v", ctx, r, profile, opts, f.enqueueExtensions)
 	}
 
 	if profile == nil {
@@ -384,6 +439,8 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 	}
 
 	f.profileName = profile.SchedulerName
+	logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): f.profileName → %v", ctx, r, profile, opts, f.profileName)
+	logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): f.percentageOfNodesToScore → %v", ctx, r, profile, opts, f.percentageOfNodesToScore)
 	f.percentageOfNodesToScore = profile.PercentageOfNodesToScore
 	if profile.Plugins == nil {
 		return f, nil
@@ -423,6 +480,7 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 		}
 		p, err := factory(ctx, args, f)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): %v", ctx, r, profile, opts, err)
 			return nil, fmt.Errorf("initializing plugin %q: %w", name, err)
 		}
 		f.pluginsMap[name] = p
@@ -456,9 +514,12 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 
 	podScoreWeights, err := getValidScoreWeights(f, reflect.TypeFor[fwk.ScorePlugin](), append(profile.Plugins.Score.Enabled, profile.Plugins.MultiPoint.Enabled...))
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering getValidScoreWeights(f=%v,pluginType=%v,plugins=%v)", f, pluginType, plugins)
+		logritelog.Default().Printf("<<< Exiting getValidScoreWeights(f=%v,pluginType=%v,plugins=%v)", f, pluginType, plugins)
 		return nil, fmt.Errorf("score plugins: %w", err)
 	}
 	f.scorePluginWeight = podScoreWeights
+	logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): f.scorePluginWeight → %v", ctx, r, profile, opts, f.scorePluginWeight)
 
 	// Verifying the score weights again since Plugin.Name() could return a different
 	// value from the one used in the configuration.
@@ -473,6 +534,7 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 		return nil, fmt.Errorf("placement score plugins: %w", err)
 	}
 	f.placementScorePluginWeight = placementScoreWeights
+	logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): f.placementScorePluginWeight → %v", ctx, r, profile, opts, f.placementScorePluginWeight)
 
 	// Verifying the placement score weights again since Plugin.Name() could return a different
 	// value from the one used in the configuration.
@@ -506,6 +568,7 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 			})
 		} else {
 			outputProfile.PluginConfig = nil
+			logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): outputProfile.PluginConfig → %v", ctx, r, profile, opts, outputProfile.PluginConfig)
 		}
 		options.captureProfile(outputProfile)
 	}
@@ -513,6 +576,8 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 	// Logs Enabled Plugins at each extension point, taking default plugins, given config, and multipoint into consideration
 	logger.V(2).Info("the scheduler starts to work with those plugins", "Plugins", *f.ListPlugins())
 	f.setInstrumentedPlugins()
+	logritelog.Default().Printf("NewFramework(ctx=%v,r=%v,profile=%v,opts=%v): f → %v", ctx, r, profile, opts, f)
+	logritelog.Default().Printf("<<< Exiting NewFramework(ctx=%v,r=%v,profile=%v,opts=%v)", ctx, r, profile, opts)
 	return f, nil
 }
 
@@ -520,13 +585,16 @@ func NewFramework(ctx context.Context, r Registry, profile *config.KubeScheduler
 // instance created by NewFramework. The context given to NewFramework must be canceled
 // to stop those background goroutines.
 func WaitForShutdown(f framework.Framework) {
+	logritelog.Default().Printf(">>> Entering WaitForShutdown(f=%v)", f)
 	if f.(*frameworkImpl).metricsRecorder != nil {
 		<-f.(*frameworkImpl).metricsRecorder.IsStoppedCh
 	}
+	logritelog.Default().Printf("<<< Exiting WaitForShutdown(f=%v)", f)
 }
 
 // setInstrumentedPlugins initializes instrumented plugins from current plugins that frameworkImpl has.
 func (f *frameworkImpl) setInstrumentedPlugins() {
+	logritelog.Default().Printf(">>> Entering setInstrumentedPlugins()")
 	// Cache metric streams for prefilter and filter plugins.
 	for i, pl := range f.preFilterPlugins {
 		f.preFilterPlugins[i] = &instrumentedPreFilterPlugin{
@@ -554,32 +622,46 @@ func (f *frameworkImpl) setInstrumentedPlugins() {
 			metric:      metrics.PluginEvaluationTotal.WithLabelValues(pl.Name(), metrics.Score, f.profileName),
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting setInstrumentedPlugins()")
 }
 
 func (f *frameworkImpl) SetPodNominator(n fwk.PodNominator) {
+	logritelog.Default().Printf(">>> Entering SetPodNominator(n=%v)", n)
+	logritelog.Default().Printf("SetPodNominator(n=%v): f.PodNominator → %v", n, f.PodNominator)
+logritelog.Default().Printf("<<< Exiting SetPodNominator(n=%v)", n)
 	f.PodNominator = n
 }
 
 func (f *frameworkImpl) SetPodActivator(a fwk.PodActivator) {
+	logritelog.Default().Printf(">>> Entering SetPodActivator(a=%v)", a)
+	logritelog.Default().Printf("SetPodActivator(a=%v): f.PodActivator → %v", a, f.PodActivator)
+logritelog.Default().Printf("<<< Exiting SetPodActivator(a=%v)", a)
 	f.PodActivator = a
 }
 
 func (f *frameworkImpl) SetAPICacher(c fwk.APICacher) {
+	logritelog.Default().Printf(">>> Entering SetAPICacher(c=%v)", c)
+	logritelog.Default().Printf("SetAPICacher(c=%v): f.apiCacher → %v", c, f.apiCacher)
+logritelog.Default().Printf("<<< Exiting SetAPICacher(c=%v)", c)
 	f.apiCacher = c
 }
 
 // Close closes each plugin, when they implement io.Closer interface.
 func (f *frameworkImpl) Close() error {
+	logritelog.Default().Printf(">>> Entering Close()")
 	var errs []error
 	for name, plugin := range f.pluginsMap {
 		if closer, ok := plugin.(io.Closer); ok {
 			err := closer.Close()
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in Close(): %v", err)
+				logritelog.Default().Printf("Close(): errs → %v", errs)
 				errs = append(errs, fmt.Errorf("%s failed to close: %w", name, err))
 				// We try to close all plugins even if we got errors from some.
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Close()")
 	return errors.Join(errs...)
 }
 
@@ -623,31 +705,39 @@ type orderedSet struct {
 }
 
 func newOrderedSet() *orderedSet {
+	logritelog.Default().Printf(">>> Entering newOrderedSet()")
 	return &orderedSet{set: make(map[string]int)}
 }
 
 func (os *orderedSet) insert(s string) {
+	logritelog.Default().Printf(">>> Entering insert(s=%v)", s)
 	if os.has(s) {
 		return
 	}
 	os.set[s] = len(os.list)
 	os.list = append(os.list, s)
+	logritelog.Default().Printf("<<< Exiting insert(s=%v)", s)
 }
 
 func (os *orderedSet) has(s string) bool {
+	logritelog.Default().Printf(">>> Entering has(s=%v)", s)
 	_, found := os.set[s]
+	logritelog.Default().Printf("<<< Exiting has(s=%v)", s)
 	return found
 }
 
 func (os *orderedSet) delete(s string) {
+	logritelog.Default().Printf(">>> Entering delete(s=%v)", s)
 	if i, found := os.set[s]; found {
 		delete(os.set, s)
 		os.list = append(os.list[:i-os.deletionCnt], os.list[i+1-os.deletionCnt:]...)
 		os.deletionCnt++
 	}
+	logritelog.Default().Printf("<<< Exiting delete(s=%v)", s)
 }
 
 func (f *frameworkImpl) expandMultiPointPlugins(logger klog.Logger, profile *config.KubeSchedulerProfile) error {
+	logritelog.Default().Printf(">>> Entering expandMultiPointPlugins(logger=%v,profile=%v)", logger, profile)
 	// initialize MultiPoint plugins
 	for _, e := range f.getExtensionPoints(profile.Plugins) {
 		plugins := reflect.ValueOf(e.slicePtr).Elem()
@@ -720,6 +810,7 @@ func (f *frameworkImpl) expandMultiPointPlugins(logger klog.Logger, profile *con
 				newPlugins = reflect.Append(newPlugins, reflect.ValueOf(f.pluginsMap[name]))
 				enabledSet.delete(name)
 			}
+				logritelog.Default().Printf("expandMultiPointPlugins(logger=%v,profile=%v): newPlugins → %v", logger, profile, newPlugins)
 		}
 		// part 2
 		for _, name := range multiPointEnabled.list {
@@ -731,20 +822,25 @@ func (f *frameworkImpl) expandMultiPointPlugins(logger klog.Logger, profile *con
 		}
 		plugins.Set(newPlugins)
 	}
+	logritelog.Default().Printf("<<< Exiting expandMultiPointPlugins(logger=%v,profile=%v)", logger, profile)
 	return nil
 }
 
 func shouldHaveEnqueueExtensions(p fwk.Plugin) bool {
+	logritelog.Default().Printf(">>> Entering shouldHaveEnqueueExtensions(p=%v)", p)
 	switch p.(type) {
 	// Only PreEnqueue, PreFilter, Filter, Reserve, and Permit plugins can (should) have EnqueueExtensions.
 	// See the comment of EnqueueExtensions for more detailed reason here.
 	case fwk.PreEnqueuePlugin, fwk.PreFilterPlugin, fwk.FilterPlugin, fwk.ReservePlugin, fwk.PermitPlugin:
+	logritelog.Default().Printf("<<< Exiting shouldHaveEnqueueExtensions(p=%v)", p)
 		return true
 	}
+	logritelog.Default().Printf(">>> Entering EnqueueExtensions()")
 	return false
 }
 
 func (f *frameworkImpl) fillEnqueueExtensions(p fwk.Plugin) {
+	logritelog.Default().Printf(">>> Entering fillEnqueueExtensions(p=%v)", p)
 	if !shouldHaveEnqueueExtensions(p) {
 		// Ignore EnqueueExtensions from plugin which isn't PreEnqueue, PreFilter, Filter, Reserve, and Permit.
 		return
@@ -760,6 +856,7 @@ func (f *frameworkImpl) fillEnqueueExtensions(p fwk.Plugin) {
 	}
 
 	f.enqueueExtensions = append(f.enqueueExtensions, ext)
+	logritelog.Default().Printf("<<< Exiting fillEnqueueExtensions(p=%v)", p)
 }
 
 // defaultEnqueueExtension is used when a plugin does not implement EnqueueExtensions interface.
@@ -769,14 +866,17 @@ type defaultEnqueueExtension struct {
 
 func (p *defaultEnqueueExtension) Name() string { return p.pluginName }
 func (p *defaultEnqueueExtension) EventsToRegister(_ context.Context) ([]fwk.ClusterEventWithHint, error) {
+	logritelog.Default().Printf(">>> Entering EventsToRegister()")
 	// need to return all specific cluster events with framework.All action instead of wildcard event
 	// because the returning values are used to register event handlers.
 	// If we return the wildcard here, it won't affect the event handlers registered by the plugin
 	// and some events may not be registered in the event handlers.
+	logritelog.Default().Printf("<<< Exiting EventsToRegister()")
 	return framework.UnrollWildCardResource(), nil
 }
 
 func updatePluginList(pluginList interface{}, pluginSet config.PluginSet, pluginsMap map[string]fwk.Plugin) error {
+	logritelog.Default().Printf(">>> Entering updatePluginList(pluginList=%v,pluginSet=%v,pluginsMap=%v)", pluginList, pluginSet, pluginsMap)
 	plugins := reflect.ValueOf(pluginList).Elem()
 	pluginType := plugins.Type().Elem()
 	set := sets.New[string]()
@@ -799,11 +899,13 @@ func updatePluginList(pluginList interface{}, pluginSet config.PluginSet, plugin
 		newPlugins := reflect.Append(plugins, reflect.ValueOf(pg))
 		plugins.Set(newPlugins)
 	}
+	logritelog.Default().Printf("<<< Exiting updatePluginList(pluginList=%v,pluginSet=%v,pluginsMap=%v)", pluginList, pluginSet, pluginsMap)
 	return nil
 }
 
 // PreEnqueuePlugins returns the registered preEnqueue plugins.
 func (f *frameworkImpl) PreEnqueuePlugins() []fwk.PreEnqueuePlugin {
+	logritelog.Default().Printf(">>> Entering PreEnqueuePlugins()")
 	return f.preEnqueuePlugins
 }
 
@@ -814,6 +916,7 @@ func (f *frameworkImpl) EnqueueExtensions() []fwk.EnqueueExtensions {
 
 // QueueSortFunc returns the function to sort entities in scheduling queue
 func (f *frameworkImpl) QueueSortFunc() fwk.LessFunc {
+	logritelog.Default().Printf(">>> Entering QueueSortFunc()")
 	if f == nil {
 		// If frameworkImpl is nil, simply keep their order unchanged.
 		// NOTE: this is primarily for tests.
@@ -825,14 +928,17 @@ func (f *frameworkImpl) QueueSortFunc() fwk.LessFunc {
 	}
 
 	// Only one QueueSort plugin can be enabled.
+	logritelog.Default().Printf("<<< Exiting QueueSortFunc()")
 	return f.queueSortPlugins[0].Less
 }
 
 // If any of our preFilter, filter, preScore or score plugins haven't
 // implemented a signature, then disable the cache.
 func (f *frameworkImpl) computeBatchablePlugins() {
+	logritelog.Default().Printf(">>> Entering computeBatchablePlugins()")
 	f.enableSignatures = true
 
+	logritelog.Default().Printf("computeBatchablePlugins(): f.enableSignatures → %v", f.enableSignatures)
 	if len(f.extenders) > 0 {
 		f.logger.Info("Disabling signatures for profile because it has extenders configured.",
 			"profile", f.profileName)
@@ -845,6 +951,7 @@ func (f *frameworkImpl) computeBatchablePlugins() {
 	for _, pl := range f.preFilterPlugins {
 		candidatePlugins = append(candidatePlugins, pl)
 	}
+		logritelog.Default().Printf("computeBatchablePlugins(): candidatePlugins → %v", candidatePlugins)
 	for _, pl := range f.filterPlugins {
 		candidatePlugins = append(candidatePlugins, pl)
 	}
@@ -874,6 +981,7 @@ func (f *frameworkImpl) computeBatchablePlugins() {
 		f.logger.Info("Disabling signatures for profile because plugins do not support it.",
 			"profile", f.profileName, "plugins", unsupportedPlugins.UnsortedList())
 	}
+	logritelog.Default().Printf("<<< Exiting computeBatchablePlugins()")
 }
 
 // SignPod returns a signature for a given pod. Any two pods with the same signature should get
@@ -882,6 +990,7 @@ func (f *frameworkImpl) computeBatchablePlugins() {
 // there is no way to compare this pod against others, and will turn off a number of optimizations
 // for this pod.
 func (f *frameworkImpl) SignPod(ctx context.Context, pod *v1.Pod) fwk.PodSignature {
+	logritelog.Default().Printf(">>> Entering SignPod(ctx=%v,pod=%v)", ctx, pod)
 	logger := klog.FromContext(ctx)
 	var status *fwk.Status
 
@@ -919,6 +1028,7 @@ func (f *frameworkImpl) SignPod(ctx context.Context, pod *v1.Pod) fwk.PodSignatu
 	sigBytes, err := json.Marshal(sig)
 	if err != nil {
 		logger.Error(err, "SignPod failed to marshal signature object")
+	logritelog.Default().Printf("<<< Exiting SignPod(ctx=%v,pod=%v)", ctx, pod)
 		return nil
 	}
 
@@ -932,6 +1042,7 @@ func (f *frameworkImpl) SignPod(ctx context.Context, pod *v1.Pod) fwk.PodSignatu
 // and coupled Filter plugin/PreFilterExtensions() will be skipped in this scheduling cycle.
 // If a non-success status is returned, then the scheduling cycle is aborted.
 func (f *frameworkImpl) RunPreFilterPlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod) (_ *fwk.PreFilterResult, status *fwk.Status, _ sets.Set[string]) {
+	logritelog.Default().Printf(">>> Entering RunPreFilterPlugins(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
 	startTime := time.Now()
 	skipPlugins := sets.New[string]()
 	defer func() {
@@ -991,16 +1102,19 @@ func (f *frameworkImpl) RunPreFilterPlugins(ctx context.Context, state fwk.Cycle
 			return result, fwk.NewStatus(fwk.UnschedulableAndUnresolvable, msg), pluginsWithNodes
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting RunPreFilterPlugins(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
 	return result, returnStatus, pluginsWithNodes
 }
 
 func (f *frameworkImpl) runPreFilterPlugin(ctx context.Context, pl fwk.PreFilterPlugin, state fwk.CycleState, pod *v1.Pod, nodes []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering runPreFilterPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodes=%v)", ctx, pl, state, pod, nodes)
 	if !state.ShouldRecordPluginMetrics() {
 		return pl.PreFilter(ctx, state, pod, nodes)
 	}
 	startTime := time.Now()
 	result, status := pl.PreFilter(ctx, state, pod, nodes)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.PreFilter, pl.Name(), status.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runPreFilterPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodes=%v)", ctx, pl, state, pod, nodes)
 	return result, status
 }
 
@@ -1032,6 +1146,8 @@ func (f *frameworkImpl) RunPreFilterExtensionAddPod(
 		if !status.IsSuccess() {
 			err := status.AsError()
 			logger.Error(err, "Plugin failed", "pod", klog.KObj(podToSchedule), "node", klog.KObj(nodeInfo.Node()), "operation", "addPod", "plugin", pl.Name())
+			logritelog.Default().Printf(">>> Entering runPreFilterExtensionAddPod(ctx=%v,pl=%v,state=%v,podToSchedule=%v,podInfoToAdd=%v,nodeInfo=%v)", ctx, pl, state, podToSchedule, podInfoToAdd, nodeInfo)
+			logritelog.Default().Printf("<<< Exiting runPreFilterExtensionAddPod(ctx=%v,pl=%v,state=%v,podToSchedule=%v,podInfoToAdd=%v,nodeInfo=%v)", ctx, pl, state, podToSchedule, podInfoToAdd, nodeInfo)
 			return fwk.AsStatus(fmt.Errorf("running AddPod on PreFilter plugin %q: %w", pl.Name(), err))
 		}
 	}
@@ -1081,6 +1197,8 @@ func (f *frameworkImpl) RunPreFilterExtensionRemovePod(
 				node = nodeInfo.Node()
 			}
 			logger.Error(err, "Plugin failed", "node", klog.KObj(node), "operation", "removePod", "plugin", pl.Name(), "pod", klog.KObj(podToSchedule))
+			logritelog.Default().Printf(">>> Entering runPreFilterExtensionRemovePod(ctx=%v,pl=%v,state=%v,podToSchedule=%v,podInfoToRemove=%v,nodeInfo=%v)", ctx, pl, state, podToSchedule, podInfoToRemove, nodeInfo)
+			logritelog.Default().Printf("<<< Exiting runPreFilterExtensionRemovePod(ctx=%v,pl=%v,state=%v,podToSchedule=%v,podInfoToRemove=%v,nodeInfo=%v)", ctx, pl, state, podToSchedule, podInfoToRemove, nodeInfo)
 			return fwk.AsStatus(fmt.Errorf("running RemovePod on PreFilter plugin %q: %w", pl.Name(), err))
 		}
 	}
@@ -1138,18 +1256,21 @@ func (f *frameworkImpl) RunFilterPlugins(
 }
 
 func (f *frameworkImpl) runFilterPlugin(ctx context.Context, pl fwk.FilterPlugin, state fwk.CycleState, pod *v1.Pod, nodeInfo fwk.NodeInfo) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering runFilterPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeInfo=%v)", ctx, pl, state, pod, nodeInfo)
 	if !state.ShouldRecordPluginMetrics() {
 		return pl.Filter(ctx, state, pod, nodeInfo)
 	}
 	startTime := time.Now()
 	status := pl.Filter(ctx, state, pod, nodeInfo)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.Filter, pl.Name(), status.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runFilterPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeInfo=%v)", ctx, pl, state, pod, nodeInfo)
 	return status
 }
 
 // RunPostFilterPlugins runs the set of configured PostFilter plugins until the first
 // Success, Error or UnschedulableAndUnresolvable is met; otherwise continues to execute all plugins.
 func (f *frameworkImpl) RunPostFilterPlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod, filteredNodeStatusMap fwk.NodeToStatusReader) (_ *fwk.PostFilterResult, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPostFilterPlugins(ctx=%v,state=%v,pod=%v,filteredNodeStatusMap=%v)", ctx, state, pod, filteredNodeStatusMap)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PostFilter, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1199,18 +1320,22 @@ func (f *frameworkImpl) RunPostFilterPlugins(ctx context.Context, state fwk.Cycl
 }
 
 func (f *frameworkImpl) runPostFilterPlugin(ctx context.Context, pl fwk.PostFilterPlugin, state fwk.CycleState, pod *v1.Pod, filteredNodeStatusMap fwk.NodeToStatusReader) (*fwk.PostFilterResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering runPostFilterPlugin(ctx=%v,pl=%v,state=%v,pod=%v,filteredNodeStatusMap=%v)", ctx, pl, state, pod, filteredNodeStatusMap)
 	if !state.ShouldRecordPluginMetrics() {
 		return pl.PostFilter(ctx, state, pod, filteredNodeStatusMap)
 	}
 	startTime := time.Now()
 	r, s := pl.PostFilter(ctx, state, pod, filteredNodeStatusMap)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.PostFilter, pl.Name(), s.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runPostFilterPlugin(ctx=%v,pl=%v,state=%v,pod=%v,filteredNodeStatusMap=%v)", ctx, pl, state, pod, filteredNodeStatusMap)
 	return r, s
 }
 
 // RunPodGroupPostFilterPlugins runs the set of configured PodGroupPostFilter plugins.
 func (f *frameworkImpl) RunPodGroupPostFilterPlugins(ctx context.Context, state *framework.CycleState, podGroupInfo fwk.PodGroupInfo, pgSchedulingFunc fwk.PodGroupSchedulingFunc) (_ *fwk.PodGroupPostFilterResult, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPodGroupPostFilterPlugins(ctx=%v,state=%v,podGroupInfo=<redacted>,pgSchedulingFunc=%v)", ctx, state, pgSchedulingFunc)
 	if !utilfeature.DefaultFeatureGate.Enabled(features.GenericWorkload) {
+	logritelog.Default().Printf("<<< Exiting RunPodGroupPostFilterPlugins(ctx=%v,state=%v,podGroupInfo=<redacted>,pgSchedulingFunc=%v)", ctx, state, pgSchedulingFunc)
 		return nil, fwk.NewStatus(fwk.Unschedulable, "generic workload feature is disabled, cannot perform PodGroupPostFilter")
 	}
 
@@ -1245,10 +1370,13 @@ func (f *frameworkImpl) RunPodGroupPostFilterPlugins(ctx context.Context, state 
 			}
 		} else {
 			// Any status other than Success, Unschedulable or UnschedulableAndUnresolvable is Error.
+			logritelog.Default().Printf(">>> Entering runPodGroupPostFilterPlugin(ctx=%v,pl=%v,state=%v,podGroupInfo=<redacted>,pgSchedulingFunc=%v)", ctx, pl, state, pgSchedulingFunc)
+			logritelog.Default().Printf("<<< Exiting runPodGroupPostFilterPlugin(ctx=%v,pl=%v,state=%v,podGroupInfo=<redacted>,pgSchedulingFunc=%v)", ctx, pl, state, pgSchedulingFunc)
 			return nil, fwk.AsStatus(fmt.Errorf("error in %q PodGroupPostFilter plugins: %s", pl.Name(), status.Message())).WithPlugin(pl.Name())
 		}
 	}
 
+	logritelog.Default().Printf(">>> Entering PodGroupPostFilterPlugins()")
 	return nil, fwk.NewStatus(fwk.Unschedulable, reasons...).WithPlugin(rejectorPlugin)
 }
 
@@ -1273,6 +1401,7 @@ func (f *frameworkImpl) runPodGroupPostFilterPlugin(ctx context.Context, pl fwk.
 // SelectVictimsOnNode(). Preempt removes victims from PreFilter state and
 // NodeInfo before calling this function.
 func (f *frameworkImpl) RunFilterPluginsWithNominatedPods(ctx context.Context, state fwk.CycleState, pod *v1.Pod, info fwk.NodeInfo) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering RunFilterPluginsWithNominatedPods(ctx=%v,state=%v,pod=%v,info=%v)", ctx, state, pod, info)
 	var status *fwk.Status
 
 	podsAdded := false
@@ -1298,12 +1427,17 @@ func (f *frameworkImpl) RunFilterPluginsWithNominatedPods(ctx context.Context, s
 	logger = klog.LoggerWithName(logger, "FilterWithNominatedPods")
 	ctx = klog.NewContext(ctx, logger)
 	for i := 0; i < 2; i++ {
+	logritelog.Default().Printf("RunFilterPluginsWithNominatedPods(ctx=%v,state=%v,pod=%v,info=%v): logger → %v", ctx, state, pod, info, logger)
 		stateToUse := state
 		nodeInfoToUse := info
 		if i == 0 {
 			var err error
 			podsAdded, stateToUse, nodeInfoToUse, err = addGENominatedPods(ctx, f, pod, state, info)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in RunFilterPluginsWithNominatedPods(ctx=%v,state=%v,pod=%v,info=%v): %v", ctx, state, pod, info, err)
+				logritelog.Default().Printf(">>> Entering addGENominatedPods(ctx=%v,fh=%v,pod=%v,state=%v,nodeInfo=%v)", ctx, fh, pod, state, nodeInfo)
+				logritelog.Default().Printf("addGENominatedPods(ctx=%v,fh=%v,pod=%v,state=%v,nodeInfo=%v): podsAdded → %v", ctx, fh, pod, state, nodeInfo, podsAdded)
+				logritelog.Default().Printf("<<< Exiting addGENominatedPods(ctx=%v,fh=%v,pod=%v,state=%v,nodeInfo=%v)", ctx, fh, pod, state, nodeInfo)
 				return fwk.AsStatus(err)
 			}
 		} else if !podsAdded || !status.IsSuccess() {
@@ -1312,10 +1446,12 @@ func (f *frameworkImpl) RunFilterPluginsWithNominatedPods(ctx context.Context, s
 
 		status = f.RunFilterPlugins(ctx, stateToUse, pod, nodeInfoToUse)
 		if !status.IsSuccess() && !status.IsRejected() {
+		logritelog.Default().Printf("RunFilterPluginsWithNominatedPods(ctx=%v,state=%v,pod=%v,info=%v): status → %v", ctx, state, pod, info, status)
 			return status
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting RunFilterPluginsWithNominatedPods(ctx=%v,state=%v,pod=%v,info=%v)", ctx, state, pod, info)
 	return status
 }
 
@@ -1387,12 +1523,14 @@ func (f *frameworkImpl) RunPreScorePlugins(
 }
 
 func (f *frameworkImpl) runPreScorePlugin(ctx context.Context, pl fwk.PreScorePlugin, state fwk.CycleState, pod *v1.Pod, nodes []fwk.NodeInfo) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering runPreScorePlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodes=%v)", ctx, pl, state, pod, nodes)
 	if !state.ShouldRecordPluginMetrics() {
 		return pl.PreScore(ctx, state, pod, nodes)
 	}
 	startTime := time.Now()
 	status := pl.PreScore(ctx, state, pod, nodes)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.PreScore, pl.Name(), status.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runPreScorePlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodes=%v)", ctx, pl, state, pod, nodes)
 	return status
 }
 
@@ -1403,6 +1541,7 @@ func (f *frameworkImpl) runPreScorePlugin(ctx context.Context, pl fwk.PreScorePl
 //
 // This function mostly duplicates RunPlacementScorePlugins. Any changes to it should likely be reflected in both places.
 func (f *frameworkImpl) RunScorePlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodes []fwk.NodeInfo) (ns []fwk.NodePluginScores, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunScorePlugins(ctx=%v,state=%v,pod=%v,nodes=%v)", ctx, state, pod, nodes)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.Score, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1417,6 +1556,8 @@ func (f *frameworkImpl) RunScorePlugins(ctx context.Context, state fwk.CycleStat
 				Scores:    make([]fwk.PluginScore, 0),
 			}
 		}
+		logritelog.Default().Printf(">>> Entering nonSkippedScorePlugins(state=%v)", state)
+		logritelog.Default().Printf("<<< Exiting nonSkippedScorePlugins(state=%v)", state)
 		return allNodePluginScores, nil
 	}
 
@@ -1445,6 +1586,9 @@ func (f *frameworkImpl) RunScorePlugins(ctx context.Context, state fwk.CycleStat
 		rawScores, status := f.runRawScorePlugins(nodeCtx, state, pod, nodeInfo, plugins)
 		if !status.IsSuccess() {
 			errCh.SendWithCancel(status.AsError(), cancel)
+			logritelog.Default().Printf(">>> Entering RunRawScorePlugins(ctx=%v,state=%v,pod=%v,nodeInfo=%v)", ctx, state, pod, nodeInfo)
+			logritelog.Default().Printf("<<< Exiting RunRawScorePlugins(ctx=%v,state=%v,pod=%v,nodeInfo=%v)", ctx, state, pod, nodeInfo)
+			logritelog.Default().Printf("<<< Exiting runRawScorePlugins(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
 			return
 		}
 		allNodePluginScores[index] = fwk.NodePluginScores{
@@ -1464,8 +1608,12 @@ func (f *frameworkImpl) RunScorePlugins(ctx context.Context, state fwk.CycleStat
 
 	status = f.normalizeScores(ctx, state, pod, plugins, allNodePluginScores, pluginToNodeScores)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering NormalizeScores(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
+		logritelog.Default().Printf("<<< Exiting NormalizeScores(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
+		logritelog.Default().Printf("<<< Exiting normalizeScores(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
 		return nil, status
 	}
+	logritelog.Default().Printf(">>> Entering Parallelizer()")
 	return allNodePluginScores, nil
 }
 
@@ -1487,6 +1635,8 @@ func (f *frameworkImpl) runRawScorePlugins(ctx context.Context, state fwk.CycleS
 		}
 		score, status := f.runScorePlugin(plCtx, pl, state, pod, nodeInfo)
 		if !status.IsSuccess() {
+			logritelog.Default().Printf(">>> Entering runScorePlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeInfo=%v)", ctx, pl, state, pod, nodeInfo)
+			logritelog.Default().Printf("<<< Exiting runScorePlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeInfo=%v)", ctx, pl, state, pod, nodeInfo)
 			return nil, fwk.AsStatus(fmt.Errorf("plugin %q failed with: %w", pl.Name(), status.AsError()))
 		}
 		scores = append(scores, fwk.PluginScore{Name: pl.Name(), Score: score})
@@ -1547,6 +1697,8 @@ func (f *frameworkImpl) normalizeScores(ctx context.Context, state fwk.CycleStat
 		if !status.IsSuccess() {
 			err := fmt.Errorf("plugin %q failed with: %w", pl.Name(), status.AsError())
 			errCh.SendWithCancel(err, cancel)
+			logritelog.Default().Printf(">>> Entering runScoreExtension(ctx=%v,pl=%v,state=%v,pod=%v,nodeScoreList=%v)", ctx, pl, state, pod, nodeScoreList)
+			logritelog.Default().Printf("<<< Exiting runScoreExtension(ctx=%v,pl=%v,state=%v,pod=%v,nodeScoreList=%v)", ctx, pl, state, pod, nodeScoreList)
 			return
 		}
 	}, metrics.Score)
@@ -1623,6 +1775,7 @@ func (f *frameworkImpl) runScoreExtension(ctx context.Context, pl fwk.ScorePlugi
 //
 // This function mostly duplicates RunScorePlugins. Any changes to it should likely be reflected in both places.
 func (f *frameworkImpl) RunPlacementScorePlugins(ctx context.Context, state fwk.PodGroupCycleState, podGroupInfo fwk.PodGroupInfo, podGroupAssignments []*fwk.PodGroupAssignments, placementStates []fwk.PlacementCycleState) (ps []fwk.PlacementPluginScores, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPlacementScorePlugins(ctx=%v,state=%v,podGroupInfo=<redacted>,podGroupAssignments=%v,placementStates=%v)", ctx, state, podGroupAssignments, placementStates)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PlacementScore, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1667,6 +1820,8 @@ func (f *frameworkImpl) RunPlacementScorePlugins(ctx context.Context, state fwk.
 				if !status.IsSuccess() {
 					err := fmt.Errorf("plugin %q failed with: %w", pl.Name(), status.AsError())
 					errCh.SendWithCancel(err, cancel)
+					logritelog.Default().Printf(">>> Entering runPlacementScorePlugin(ctx=%v,pl=%v,state=%v,podGroup=%v,placement=%v)", ctx, pl, state, podGroup, placement)
+					logritelog.Default().Printf("<<< Exiting runPlacementScorePlugin(ctx=%v,pl=%v,state=%v,podGroup=%v,placement=%v)", ctx, pl, state, podGroup, placement)
 					return
 				}
 				pluginToPlacementScores[pl.Name()][index] = fwk.PlacementScore{
@@ -1691,6 +1846,8 @@ func (f *frameworkImpl) RunPlacementScorePlugins(ctx context.Context, state fwk.
 		if !status.IsSuccess() {
 			err := fmt.Errorf("plugin %q failed with: %w", pl.Name(), status.AsError())
 			errCh.SendWithCancel(err, cancel)
+			logritelog.Default().Printf(">>> Entering runPlacementScoreExtension(ctx=%v,pl=%v,state=%v,podGroup=%v,placementScoreList=%v)", ctx, pl, state, podGroup, placementScoreList)
+			logritelog.Default().Printf("<<< Exiting runPlacementScoreExtension(ctx=%v,pl=%v,state=%v,podGroup=%v,placementScoreList=%v)", ctx, pl, state, podGroup, placementScoreList)
 			return
 		}
 	}, metrics.PlacementScore)
@@ -1753,17 +1910,22 @@ func (f *frameworkImpl) runPlacementScoreExtension(ctx context.Context, pl fwk.P
 }
 
 func (f *frameworkImpl) GetNodeHint(ctx context.Context, pod *v1.Pod, signature fwk.PodSignature, state fwk.CycleState, cycleCount int64) string {
+	logritelog.Default().Printf(">>> Entering GetNodeHint(ctx=%v,pod=%v,signature=<redacted>,state=%v,cycleCount=%v)", ctx, pod, state, cycleCount)
+	logritelog.Default().Printf("<<< Exiting GetNodeHint(ctx=%v,pod=%v,signature=<redacted>,state=%v,cycleCount=%v)", ctx, pod, state, cycleCount)
 	return f.batch.GetNodeHint(ctx, pod, signature, state, cycleCount)
 }
 
 func (f *frameworkImpl) StoreScheduleResults(ctx context.Context, signature fwk.PodSignature, hintedNode, chosenNode string, otherNodes framework.SortedScoredNodes, cycleCount int64) {
+	logritelog.Default().Printf(">>> Entering StoreScheduleResults(ctx=%v,signature=<redacted>,hintedNode=%v,chosenNode=%v,otherNodes=%v,cycleCount=%v)", ctx, hintedNode, chosenNode, otherNodes, cycleCount)
 	f.batch.StoreScheduleResults(ctx, signature, hintedNode, chosenNode, otherNodes, cycleCount)
+	logritelog.Default().Printf("<<< Exiting StoreScheduleResults(ctx=%v,signature=<redacted>,hintedNode=%v,chosenNode=%v,otherNodes=%v,cycleCount=%v)", ctx, hintedNode, chosenNode, otherNodes, cycleCount)
 }
 
 // RunPreBindPlugins runs the set of configured prebind plugins. It returns a
 // failure (bool) if any of the plugins returns an error. It also returns an
 // error containing the rejection message or the error occurred in the plugin.
 func (f *frameworkImpl) RunPreBindPlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPreBindPlugins(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PreBind, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1801,6 +1963,8 @@ func (f *frameworkImpl) RunPreBindPlugins(ctx context.Context, state fwk.CycleSt
 			}
 
 			logger.Error(err, "Plugin failed", "plugin", pl.Name(), "pod", klog.KObj(pod), "node", nodeName)
+			logritelog.Default().Printf(">>> Entering runPreBindPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
+			logritelog.Default().Printf("<<< Exiting runPreBindPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 			return fwk.AsStatus(fmt.Errorf("running PreBind plugin %q: %w", pl.Name(), err))
 		}
 		return nil
@@ -1824,6 +1988,10 @@ func (f *frameworkImpl) RunPreBindPlugins(ctx context.Context, state fwk.CycleSt
 			}
 		}, metrics.PreBind)
 		if status := statusCh.Receive(); !status.IsSuccess() {
+			logritelog.Default().Printf(">>> Entering getPreBindPluginGroups(state=%v,skippedPlugins=%v,parallelPlugins=%v)", state, skippedPlugins, parallelPlugins)
+			logritelog.Default().Printf("getPreBindPluginGroups(state=%v,skippedPlugins=%v,parallelPlugins=%v): group → %v", state, skippedPlugins, parallelPlugins, group)
+			logritelog.Default().Printf("getPreBindPluginGroups(state=%v,skippedPlugins=%v,parallelPlugins=%v): groups → %v", state, skippedPlugins, parallelPlugins, groups)
+			logritelog.Default().Printf("<<< Exiting getPreBindPluginGroups(state=%v,skippedPlugins=%v,parallelPlugins=%v)", state, skippedPlugins, parallelPlugins)
 			return status
 		}
 	}
@@ -1873,6 +2041,7 @@ func (f *frameworkImpl) runPreBindPlugin(ctx context.Context, pl fwk.PreBindPlug
 // - Skip: all plugins return skip.
 // - Error: any plugin return error.
 func (f *frameworkImpl) RunPreBindPreFlights(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPreBindPreFlights(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PreBindPreFlight, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1917,17 +2086,20 @@ func (f *frameworkImpl) RunPreBindPreFlights(ctx context.Context, state fwk.Cycl
 }
 
 func (f *frameworkImpl) runPreBindPreFlight(ctx context.Context, pl fwk.PreBindPlugin, state fwk.CycleState, pod *v1.Pod, nodeName string) (*fwk.PreBindPreFlightResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering runPreBindPreFlight(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 	if !state.ShouldRecordPluginMetrics() {
 		return pl.PreBindPreFlight(ctx, state, pod, nodeName)
 	}
 	startTime := time.Now()
 	result, status := pl.PreBindPreFlight(ctx, state, pod, nodeName)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.PreBindPreFlight, pl.Name(), status.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runPreBindPreFlight(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 	return result, status
 }
 
 // RunBindPlugins runs the set of configured bind plugins until one returns a non `Skip` status.
 func (f *frameworkImpl) RunBindPlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunBindPlugins(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.Bind, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1966,17 +2138,20 @@ func (f *frameworkImpl) RunBindPlugins(ctx context.Context, state fwk.CycleState
 }
 
 func (f *frameworkImpl) runBindPlugin(ctx context.Context, bp fwk.BindPlugin, state fwk.CycleState, pod *v1.Pod, nodeName string) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering runBindPlugin(ctx=%v,bp=%v,state=%v,pod=%v,nodeName=%v)", ctx, bp, state, pod, nodeName)
 	if !state.ShouldRecordPluginMetrics() {
 		return bp.Bind(ctx, state, pod, nodeName)
 	}
 	startTime := time.Now()
 	status := bp.Bind(ctx, state, pod, nodeName)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.Bind, bp.Name(), status.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runBindPlugin(ctx=%v,bp=%v,state=%v,pod=%v,nodeName=%v)", ctx, bp, state, pod, nodeName)
 	return status
 }
 
 // RunPostBindPlugins runs the set of configured postbind plugins.
 func (f *frameworkImpl) RunPostBindPlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) {
+	logritelog.Default().Printf(">>> Entering RunPostBindPlugins(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PostBind, fwk.Success.String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -1997,6 +2172,7 @@ func (f *frameworkImpl) RunPostBindPlugins(ctx context.Context, state fwk.CycleS
 }
 
 func (f *frameworkImpl) runPostBindPlugin(ctx context.Context, pl fwk.PostBindPlugin, state fwk.CycleState, pod *v1.Pod, nodeName string) {
+	logritelog.Default().Printf(">>> Entering runPostBindPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 	if !state.ShouldRecordPluginMetrics() {
 		pl.PostBind(ctx, state, pod, nodeName)
 		return
@@ -2004,6 +2180,7 @@ func (f *frameworkImpl) runPostBindPlugin(ctx context.Context, pl fwk.PostBindPl
 	startTime := time.Now()
 	pl.PostBind(ctx, state, pod, nodeName)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.PostBind, pl.Name(), fwk.Success.String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runPostBindPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 }
 
 // RunReservePluginsReserve runs the Reserve method in the set of configured
@@ -2012,6 +2189,7 @@ func (f *frameworkImpl) runPostBindPlugin(ctx context.Context, pl fwk.PostBindPl
 // the pod will not be scheduled and the caller will be expected to call
 // RunReservePluginsUnreserve.
 func (f *frameworkImpl) RunReservePluginsReserve(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunReservePluginsReserve(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.Reserve, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -2037,6 +2215,8 @@ func (f *frameworkImpl) RunReservePluginsReserve(ctx context.Context, state fwk.
 			}
 			err := status.AsError()
 			logger.Error(err, "Plugin failed", "plugin", pl.Name(), "pod", klog.KObj(pod))
+			logritelog.Default().Printf(">>> Entering runReservePluginReserve(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
+			logritelog.Default().Printf("<<< Exiting runReservePluginReserve(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 			return fwk.AsStatus(fmt.Errorf("running Reserve plugin %q: %w", pl.Name(), err))
 		}
 	}
@@ -2056,6 +2236,7 @@ func (f *frameworkImpl) runReservePluginReserve(ctx context.Context, pl fwk.Rese
 // RunReservePluginsUnreserve runs the Unreserve method in the set of
 // configured reserve plugins.
 func (f *frameworkImpl) RunReservePluginsUnreserve(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) {
+	logritelog.Default().Printf(">>> Entering RunReservePluginsUnreserve(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.Unreserve, fwk.Success.String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -2080,6 +2261,7 @@ func (f *frameworkImpl) RunReservePluginsUnreserve(ctx context.Context, state fw
 }
 
 func (f *frameworkImpl) runReservePluginUnreserve(ctx context.Context, pl fwk.ReservePlugin, state fwk.CycleState, pod *v1.Pod, nodeName string) {
+	logritelog.Default().Printf(">>> Entering runReservePluginUnreserve(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 	if !state.ShouldRecordPluginMetrics() {
 		pl.Unreserve(ctx, state, pod, nodeName)
 		return
@@ -2087,6 +2269,7 @@ func (f *frameworkImpl) runReservePluginUnreserve(ctx context.Context, pl fwk.Re
 	startTime := time.Now()
 	pl.Unreserve(ctx, state, pod, nodeName)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.Unreserve, pl.Name(), fwk.Success.String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runReservePluginUnreserve(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 }
 
 // RunPermitPlugins runs the set of configured Permit plugins. If any of these
@@ -2095,6 +2278,7 @@ func (f *frameworkImpl) runReservePluginUnreserve(ctx context.Context, pl fwk.Re
 // plugins returns "Wait", then this function will construct the pluginsWaitTime and return status with "Wait" code.
 // This function itself will NOT create a waiting pod object and the caller should call AddWaitingPod method to do this.
 func (f *frameworkImpl) RunPermitPlugins(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) (pluginsWaitTime map[string]time.Duration, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPermitPlugins(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.Permit, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -2129,6 +2313,8 @@ func (f *frameworkImpl) RunPermitPlugins(ctx context.Context, state fwk.CycleSta
 			} else {
 				err := status.AsError()
 				logger.Error(err, "Plugin failed", "plugin", pl.Name(), "pod", klog.KObj(pod))
+				logritelog.Default().Printf(">>> Entering runPermitPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
+				logritelog.Default().Printf("<<< Exiting runPermitPlugin(ctx=%v,pl=%v,state=%v,pod=%v,nodeName=%v)", ctx, pl, state, pod, nodeName)
 				return nil, fwk.AsStatus(fmt.Errorf("running Permit plugin %q: %w", pl.Name(), err)).WithPlugin(pl.Name())
 			}
 		}
@@ -2158,6 +2344,7 @@ func (f *frameworkImpl) runPermitPlugin(ctx context.Context, pl fwk.PermitPlugin
 // Otherwise, if at least 1 plugin returns Unschedulable, the remaining plugins won't be invoked and the result will be Unschedulable.
 // Otherwise, if at least 1 plugin returns Wait, the remaining plugins will be invoked and the result will be Wait.
 func (f *frameworkImpl) RunPlacementFeasiblePlugins(ctx context.Context, placementCycleState fwk.PlacementCycleState, podGroupInfo fwk.PodGroupInfo, args framework.PlacementProgress) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPlacementFeasiblePlugins(ctx=%v,placementCycleState=%v,podGroupInfo=<redacted>,args=%v)", ctx, placementCycleState, args)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PlacementFeasible, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -2185,12 +2372,14 @@ func (f *frameworkImpl) RunPlacementFeasiblePlugins(ctx context.Context, placeme
 }
 
 func (f *frameworkImpl) runPlacementFeasiblePlugin(ctx context.Context, pl framework.PlacementFeasiblePlugin, state fwk.PlacementCycleState, podGroup fwk.PodGroupInfo, args framework.PlacementProgress) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering runPlacementFeasiblePlugin(ctx=%v,pl=%v,state=%v,podGroup=%v,args=%v)", ctx, pl, state, podGroup, args)
 	if !state.ShouldRecordPluginMetrics() {
 		return pl.PlacementFeasible(ctx, state, podGroup, args)
 	}
 	startTime := time.Now()
 	status := pl.PlacementFeasible(ctx, state, podGroup, args)
 	f.metricsRecorder.ObservePluginDurationAsync(metrics.PlacementFeasible, pl.Name(), status.Code().String(), metrics.SinceInSeconds(startTime))
+	logritelog.Default().Printf("<<< Exiting runPlacementFeasiblePlugin(ctx=%v,pl=%v,state=%v,podGroup=%v,args=%v)", ctx, pl, state, podGroup, args)
 	return status
 }
 
@@ -2199,13 +2388,16 @@ func (f *frameworkImpl) runPlacementFeasiblePlugin(ctx context.Context, pl frame
 // Pod will remain waiting pod for the minimum duration returned by the Permit plugins.
 // This method should only be called when RunPermitPlugins returns a Wait status and WaitOnPermit is expected to execute soon.
 func (f *frameworkImpl) AddWaitingPod(pod *v1.Pod, pluginsWaitTime map[string]time.Duration) {
+	logritelog.Default().Printf(">>> Entering AddWaitingPod(pod=%v,pluginsWaitTime=%v)", pod, pluginsWaitTime)
 	waitingPod := newWaitingPod(pod, pluginsWaitTime)
 	f.waitingPods.add(waitingPod)
+	logritelog.Default().Printf("<<< Exiting AddWaitingPod(pod=%v,pluginsWaitTime=%v)", pod, pluginsWaitTime)
 }
 
 // RunPlacementGeneratePlugins runs the set of configured PlacementGeneratePlugins and returns the generated placements.
 // If no plugins are defined, the input placement is returned instead.
 func (f *frameworkImpl) RunPlacementGeneratePlugins(ctx context.Context, state fwk.PodGroupCycleState, podGroup fwk.PodGroupInfo, nodes []fwk.NodeInfo) (placements []*fwk.Placement, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering RunPlacementGeneratePlugins(ctx=%v,state=%v,podGroup=%v,nodes=%v)", ctx, state, podGroup, nodes)
 	startTime := time.Now()
 	defer func() {
 		metrics.FrameworkExtensionPointDuration.WithLabelValues(metrics.PlacementGenerate, status.Code().String(), f.profileName).Observe(metrics.SinceInSeconds(startTime))
@@ -2223,6 +2415,8 @@ func (f *frameworkImpl) RunPlacementGeneratePlugins(ctx context.Context, state f
 
 	result, status := f.runPlacementGeneratePlugin(ctx, plugin, state, podGroup, placement)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering runPlacementGeneratePlugin(ctx=%v,pl=%v,state=%v,podGroup=%v,parentPlacement=%v)", ctx, pl, state, podGroup, parentPlacement)
+		logritelog.Default().Printf("<<< Exiting runPlacementGeneratePlugin(ctx=%v,pl=%v,state=%v,podGroup=%v,parentPlacement=%v)", ctx, pl, state, podGroup, parentPlacement)
 		return nil, status.WithPlugin(plugin.Name())
 	}
 
@@ -2244,6 +2438,9 @@ func (f *frameworkImpl) runPlacementGeneratePlugin(ctx context.Context, pl fwk.P
 }
 
 func (f *frameworkImpl) WillWaitOnPermit(ctx context.Context, pod *v1.Pod) bool {
+	logritelog.Default().Printf(">>> Entering WillWaitOnPermit(ctx=%v,pod=%v)", ctx, pod)
+	logritelog.Default().Printf(">>> Entering WaitOnPermit(ctx=%v,pod=%v)", ctx, pod)
+	logritelog.Default().Printf("<<< Exiting WaitOnPermit(ctx=%v,pod=%v)", ctx, pod)
 	return f.waitingPods.get(pod.UID) != nil
 }
 
@@ -2286,17 +2483,22 @@ func (f *frameworkImpl) SnapshotSharedLister() fwk.SharedLister {
 // snapshot.
 // Note: Only PodGroupPostFilter extension point can use this.
 func (f *frameworkImpl) MutableSnapshotSharedLister() fwk.MutableSnapshotSharedLister {
+	logritelog.Default().Printf(">>> Entering MutableSnapshotSharedLister()")
 	return f.mutableSnapshotLister
 }
 
 // IterateOverWaitingPods acquires a read lock and iterates over the WaitingPods map.
 func (f *frameworkImpl) IterateOverWaitingPods(callback func(fwk.WaitingPod)) {
+	logritelog.Default().Printf(">>> Entering IterateOverWaitingPods(callback=%v)", callback)
 	f.waitingPods.iterate(callback)
+	logritelog.Default().Printf("<<< Exiting IterateOverWaitingPods(callback=%v)", callback)
 }
 
 // GetWaitingPod returns a reference to a WaitingPod given its UID.
 func (f *frameworkImpl) GetWaitingPod(uid types.UID) fwk.WaitingPod {
+	logritelog.Default().Printf(">>> Entering GetWaitingPod(uid=%v)", uid)
 	if wp := f.waitingPods.get(uid); wp != nil {
+	logritelog.Default().Printf("<<< Exiting GetWaitingPod(uid=%v)", uid)
 		return wp
 	}
 	return nil // Returning nil instead of *waitingPod(nil).
@@ -2305,7 +2507,9 @@ func (f *frameworkImpl) GetWaitingPod(uid types.UID) fwk.WaitingPod {
 // RejectWaitingPod rejects a WaitingPod given its UID.
 // The returned value indicates if the rejection was successful.
 func (f *frameworkImpl) RejectWaitingPod(uid types.UID) bool {
+	logritelog.Default().Printf(">>> Entering RejectWaitingPod(uid=%v)", uid)
 	if waitingPod := f.waitingPods.get(uid); waitingPod != nil {
+	logritelog.Default().Printf("<<< Exiting RejectWaitingPod(uid=%v)", uid)
 		return waitingPod.Reject("", "removed")
 	}
 	return false
@@ -2313,12 +2517,16 @@ func (f *frameworkImpl) RejectWaitingPod(uid types.UID) bool {
 
 // AddPodInPreBind adds a pod to the pods in preBind list.
 func (f *frameworkImpl) AddPodInPreBind(uid types.UID, cancel context.CancelCauseFunc) {
+	logritelog.Default().Printf(">>> Entering AddPodInPreBind(uid=%v,cancel=%v)", uid, cancel)
 	f.podsInPreBind.add(uid, cancel)
+	logritelog.Default().Printf("<<< Exiting AddPodInPreBind(uid=%v,cancel=%v)", uid, cancel)
 }
 
 // GetPodInPreBind returns a pod that is in the binding cycle but before it is bound given its UID.
 func (f *frameworkImpl) GetPodInPreBind(uid types.UID) fwk.PodInPreBind {
+	logritelog.Default().Printf(">>> Entering GetPodInPreBind(uid=%v)", uid)
 	if bp := f.podsInPreBind.get(uid); bp != nil {
+	logritelog.Default().Printf("<<< Exiting GetPodInPreBind(uid=%v)", uid)
 		return bp
 	}
 	return nil
@@ -2326,21 +2534,26 @@ func (f *frameworkImpl) GetPodInPreBind(uid types.UID) fwk.PodInPreBind {
 
 // RemovePodInPreBind removes a pod from the pods in preBind list.
 func (f *frameworkImpl) RemovePodInPreBind(uid types.UID) {
+	logritelog.Default().Printf(">>> Entering RemovePodInPreBind(uid=%v)", uid)
 	f.podsInPreBind.remove(uid)
+	logritelog.Default().Printf("<<< Exiting RemovePodInPreBind(uid=%v)", uid)
 }
 
 // HasFilterPlugins returns true if at least one filter plugin is defined.
 func (f *frameworkImpl) HasFilterPlugins() bool {
+	logritelog.Default().Printf(">>> Entering HasFilterPlugins()")
 	return len(f.filterPlugins) > 0
 }
 
 // HasPostFilterPlugins returns true if at least one postFilter plugin is defined.
 func (f *frameworkImpl) HasPostFilterPlugins() bool {
+	logritelog.Default().Printf(">>> Entering HasPostFilterPlugins()")
 	return len(f.postFilterPlugins) > 0
 }
 
 // HasScorePlugins returns true if at least one score plugin is defined.
 func (f *frameworkImpl) HasScorePlugins() bool {
+	logritelog.Default().Printf(">>> Entering HasScorePlugins()")
 	return len(f.scorePlugins) > 0
 }
 
@@ -2352,6 +2565,7 @@ func (f *frameworkImpl) PodGroupPostFilterPlugins() []fwk.PodGroupPostFilterPlug
 // ListPlugins returns a map of extension point name to plugin names configured at each extension
 // point. Returns nil if no plugins where configured.
 func (f *frameworkImpl) ListPlugins() *config.Plugins {
+	logritelog.Default().Printf(">>> Entering ListPlugins()")
 	m := config.Plugins{}
 
 	for _, e := range f.getExtensionPoints(&m) {
@@ -2370,10 +2584,12 @@ func (f *frameworkImpl) ListPlugins() *config.Plugins {
 			}
 			cfgs = append(cfgs, p)
 		}
+			logritelog.Default().Printf("ListPlugins(): cfgs → %v", cfgs)
 		if len(cfgs) > 0 {
 			e.plugins.Enabled = cfgs
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting ListPlugins()")
 	return &m
 }
 
@@ -2394,6 +2610,7 @@ func (f *frameworkImpl) EventRecorder() events.EventRecorderLogger {
 
 // SharedInformerFactory returns a shared informer factory.
 func (f *frameworkImpl) SharedInformerFactory() informers.SharedInformerFactory {
+	logritelog.Default().Printf(">>> Entering SharedInformerFactory()")
 	return f.informerFactory
 }
 
@@ -2413,6 +2630,7 @@ func (f *frameworkImpl) PodGroupManager() fwk.PodGroupManager {
 }
 
 func (f *frameworkImpl) pluginsNeeded(plugins *config.Plugins) sets.Set[string] {
+	logritelog.Default().Printf(">>> Entering pluginsNeeded(plugins=%v)", plugins)
 	pgSet := sets.Set[string]{}
 
 	if plugins == nil {
@@ -2431,16 +2649,19 @@ func (f *frameworkImpl) pluginsNeeded(plugins *config.Plugins) sets.Set[string] 
 	// Parse MultiPoint separately since they are not returned by f.getExtensionPoints()
 	find(&plugins.MultiPoint)
 
+	logritelog.Default().Printf("<<< Exiting pluginsNeeded(plugins=%v)", plugins)
 	return pgSet
 }
 
 // ProfileName returns the profile name associated to this framework.
 func (f *frameworkImpl) ProfileName() string {
+	logritelog.Default().Printf(">>> Entering ProfileName()")
 	return f.profileName
 }
 
 // PercentageOfNodesToScore returns percentageOfNodesToScore associated to a profile.
 func (f *frameworkImpl) PercentageOfNodesToScore() *int32 {
+	logritelog.Default().Printf(">>> Entering PercentageOfNodesToScore()")
 	return f.percentageOfNodesToScore
 }
 
@@ -2462,7 +2683,9 @@ func (f *frameworkImpl) APIDispatcher() fwk.APIDispatcher {
 // instead of directly using APIDispatcher().
 // This requires SchedulerAsyncAPICalls feature gate to be enabled.
 func (f *frameworkImpl) APICacher() fwk.APICacher {
+	logritelog.Default().Printf(">>> Entering APICacher()")
 	if f.apiCacher == nil {
+	logritelog.Default().Printf("<<< Exiting APICacher()")
 		return nil
 	}
 	return f.apiCacher
@@ -2470,5 +2693,6 @@ func (f *frameworkImpl) APICacher() fwk.APICacher {
 
 // TotalBatchedPods returns the total number of batched pods. Used only for tests
 func (f *frameworkImpl) TotalBatchedPods() int64 {
+	logritelog.Default().Printf(">>> Entering TotalBatchedPods()")
 	return f.batch.batchedPods
 }

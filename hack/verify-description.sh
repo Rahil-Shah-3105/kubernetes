@@ -31,6 +31,7 @@ kube::golang::setup_env
 GOPROXY=off go install ./cmd/genswaggertypedocs
 
 find_files() {
+echo ">>> Entering find_files()" >&2
   find . -not \( \
       \( \
         -wholename '.git' \
@@ -46,6 +47,7 @@ find_files() {
        -o -wholename './staging/src/k8s.io/kube-aggregator/pkg/apis/*/v*/types.go' \
        -o -wholename './staging/src/k8s.io/apiextensions-apiserver/pkg/apis/*/v*/types.go' \
     \)
+	echo "<<< Exiting find_files()" >&2
 }
 
 if [[ $# -eq 0 ]]; then

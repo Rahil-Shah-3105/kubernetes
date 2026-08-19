@@ -48,27 +48,52 @@ fi
 # A wrapper for the eval method witch allows catching seg-faults and use tee
 errfile=/tmp/evErr.$$.log
 function eVal() {
+echo ">>> Entering eVal()" >&2
   (eval "$1")
   # stdout and stderr may currently be inverted (see below) so echo may write to stderr
   echo "$?" 2>&1 | tr -d "\n" > "${errfile}"
+echo "<<< Exiting eVal()" >&2
 }
 
 # Method to clean old tests
 function juLogClean() {
+echo ">>> Entering juLogClean()" >&2
   echo "+++ Removing old junit reports from: ${juDIR} "
   rm -f "${juDIR}"/junit-*
 }
 
 # Execute a command and record its results
 function juLog() {
+echo ">>> Entering juLog()" >&2
   suite="";
   errfile=/tmp/evErr.$$.log
+echo "juLog(): suite → $suite" >&2
+echo "juLog(): errfile → $errfile" >&2
+echo "juLog(): date → $date" >&2
   date="$(which gdate 2>/dev/null || which date)"
   asserts=00; errors=0; total=0; content=""
   local failureRe=""
 
   # parse arguments
   ya=""; icase=""
+echo "juLog(): ya → $ya" >&2
+echo "juLog(): errMsg → $errMsg" >&2
+echo "juLog(): class → $class" >&2
+echo "juLog(): total → $total" >&2
+echo "juLog(): name → $name" >&2
+echo "juLog(): out → $out" >&2
+echo "juLog(): outf → $outf" >&2
+echo "juLog(): content → $content" >&2
+echo "juLog(): ini → $ini" >&2
+echo "juLog(): errf → $errf" >&2
+echo "juLog(): failCount → $failCount" >&2
+echo "juLog(): failureMsg → $failureMsg" >&2
+echo "juLog(): evErr → $evErr" >&2
+echo "juLog(): time → $time" >&2
+echo "juLog(): errors → $errors" >&2
+echo "juLog(): asserts → $asserts" >&2
+echo "juLog(): cmd → $cmd" >&2
+echo "juLog(): end → $end" >&2
   while [[ -z "$ya" ]]; do
     case "$1" in
       -name=*)   name="$(echo "$1" | ${SED} -e 's/-name=//')";   shift;;
@@ -87,6 +112,7 @@ function juLog() {
   if [[ -z "${name}" ]]; then
     name="${asserts}-$1"
     shift
+	echo "[ERROR] Exception in juLog(): failed at line ${LINENO}" >&2
   fi
 
   if [[ "${class}" = "" ]]; then
@@ -195,5 +221,6 @@ EOF
 EOF
   fi
 
+echo "<<< Exiting juLog()" >&2
   return "${err}"
 }

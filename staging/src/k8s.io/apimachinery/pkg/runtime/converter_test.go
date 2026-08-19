@@ -19,6 +19,7 @@ limitations under the License.
 // the Unstructured type so we need to import both.
 
 package runtime_test
+import logritelog "log"
 
 import (
 	encodingjson "encoding/json"
@@ -171,6 +172,7 @@ func (c *CustomPointer) MarshalJSON() ([]byte, error) {
 }
 
 func doRoundTrip(t *testing.T, item interface{}) {
+	logritelog.Default().Printf(">>> Entering doRoundTrip(t=%v,item=%v)", t, item)
 	data, err := json.Marshal(item)
 	if err != nil {
 		t.Errorf("Error when marshaling object: %v", err)
@@ -180,6 +182,7 @@ func doRoundTrip(t *testing.T, item interface{}) {
 	unstr := make(map[string]interface{})
 	err = json.Unmarshal(data, &unstr)
 	if err != nil {
+	logritelog.Default().Printf("doRoundTrip(t=%v,item=%v): err → %v", t, item, err)
 		t.Errorf("Error when unmarshaling to unstructured: %v", err)
 		return
 	}
@@ -225,9 +228,11 @@ func doRoundTrip(t *testing.T, item interface{}) {
 	if !reflect.DeepEqual(item, newObj) {
 		t.Errorf("Object changed, diff: %v", cmp.Diff(item, newObj))
 	}
+	logritelog.Default().Printf("<<< Exiting doRoundTrip(t=%v,item=%v)", t, item)
 }
 
 func TestRoundTrip(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRoundTrip(t=%v)", t)
 	intVal := int64(42)
 	testCases := []struct {
 		obj interface{}
@@ -353,14 +358,20 @@ func TestRoundTrip(t *testing.T) {
 			doRoundTrip(t, testCases[i].obj)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRoundTrip(t=%v)", t)
 }
 
 // TestUnknownFields checks for the collection of unknown
 // field errors from the various possible locations of
 // unknown fields (e.g. fields on struct, inlined struct, slice, etc)
 func TestUnknownFields(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnknownFields(t=%v)", t)
 	// simples checks that basic unknown fields are found
 	// in fields, subfields and slices.
+	logritelog.Default().Printf("TestUnknownFields(t=%v): missedErrs → %v", t, missedErrs)
+	logritelog.Default().Printf("TestUnknownFields(t=%v): errString → %v", t, errString)
+	logritelog.Default().Printf("TestUnknownFields(t=%v): failed → %v", t, failed)
+	logritelog.Default().Printf("<<< Exiting TestUnknownFields(t=%v)", t)
 	var simplesData = `{
 "ca": [
 	{
@@ -654,6 +665,7 @@ func TestUnknownFields(t *testing.T) {
 // the time and memory required to perform FromUnstructured
 // with the various validation directives (Ignore, Warn, Strict)
 func BenchmarkFromUnstructuredWithValidation(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkFromUnstructuredWithValidation(b=%v)", b)
 	re := regexp.MustCompile("^I$")
 	f := randfill.NewWithSeed(1).NilChance(0.1).SkipFieldsWithPattern(re)
 	iObj := &I{}
@@ -670,12 +682,14 @@ func BenchmarkFromUnstructuredWithValidation(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
 				if err = runtime.NewTestUnstructuredConverterWithValidation(simpleEquality).FromUnstructuredWithValidation(unstr, newObj, shouldReturn); err != nil {
+					logritelog.Default().Printf("BenchmarkFromUnstructuredWithValidation(b=%v): err → %v", b, err)
 					b.Fatalf("FromUnstructured failed: %v", err)
 					return
 				}
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkFromUnstructuredWithValidation(b=%v)", b)
 }
 
 // Verifies that:
@@ -683,6 +697,7 @@ func BenchmarkFromUnstructuredWithValidation(b *testing.B) {
 // 2) serialized json -> map[string]interface{} -> object
 // produces the same object.
 func doUnrecognized(t *testing.T, jsonData string, item interface{}, expectedErr error) {
+	logritelog.Default().Printf(">>> Entering doUnrecognized(t=%v,jsonData=%v,item=%v,expectedErr=%v)", t, jsonData, item, expectedErr)
 	unmarshalledObj := reflect.New(reflect.TypeOf(item).Elem()).Interface()
 	err := json.Unmarshal([]byte(jsonData), unmarshalledObj)
 	if (err != nil) != (expectedErr != nil) {
@@ -693,6 +708,7 @@ func doUnrecognized(t *testing.T, jsonData string, item interface{}, expectedErr
 	unstr := make(map[string]interface{})
 	err = json.Unmarshal([]byte(jsonData), &unstr)
 	if err != nil {
+	logritelog.Default().Printf("doUnrecognized(t=%v,jsonData=%v,item=%v,expectedErr=%v): err → %v", t, jsonData, item, expectedErr, err)
 		t.Errorf("Error when unmarshaling to unstructured: %v", err)
 		return
 	}
@@ -705,9 +721,11 @@ func doUnrecognized(t *testing.T, jsonData string, item interface{}, expectedErr
 	if expectedErr == nil && !reflect.DeepEqual(unmarshalledObj, newObj) {
 		t.Errorf("Object changed, diff: %v", cmp.Diff(unmarshalledObj, newObj))
 	}
+	logritelog.Default().Printf("<<< Exiting doUnrecognized(t=%v,jsonData=%v,item=%v,expectedErr=%v)", t, jsonData, item, expectedErr)
 }
 
 func TestUnrecognized(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnrecognized(t=%v)", t)
 	testCases := []struct {
 		data string
 		obj  interface{}
@@ -898,9 +916,11 @@ func TestUnrecognized(t *testing.T) {
 			doUnrecognized(t, tc.data, tc.obj, tc.err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnrecognized(t=%v)", t)
 }
 
 func TestDeepCopyJSON(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDeepCopyJSON(t=%v)", t)
 	src := map[string]interface{}{
 		"a": nil,
 		"b": int64(123),
@@ -916,9 +936,11 @@ func TestDeepCopyJSON(t *testing.T) {
 	}
 	deepCopy := runtime.DeepCopyJSON(src)
 	assert.Equal(t, src, deepCopy)
+	logritelog.Default().Printf("<<< Exiting TestDeepCopyJSON(t=%v)", t)
 }
 
 func TestFloatIntConversion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFloatIntConversion(t=%v)", t)
 	unstr := map[string]interface{}{"fd": float64(3)}
 
 	var obj F
@@ -938,9 +960,11 @@ func TestFloatIntConversion(t *testing.T) {
 	if !reflect.DeepEqual(obj, unmarshalled) {
 		t.Errorf("Incorrect conversion, diff: %v", cmp.Diff(obj, unmarshalled))
 	}
+	logritelog.Default().Printf("<<< Exiting TestFloatIntConversion(t=%v)", t)
 }
 
 func TestIntFloatConversion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIntFloatConversion(t=%v)", t)
 	unstr := map[string]interface{}{"ch": int64(3)}
 
 	var obj C
@@ -960,9 +984,11 @@ func TestIntFloatConversion(t *testing.T) {
 	if !reflect.DeepEqual(obj, unmarshalled) {
 		t.Errorf("Incorrect conversion, diff: %v", cmp.Diff(obj, unmarshalled))
 	}
+	logritelog.Default().Printf("<<< Exiting TestIntFloatConversion(t=%v)", t)
 }
 
 func TestCustomToUnstructured(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCustomToUnstructured(t=%v)", t)
 	testcases := []struct {
 		Data     string
 		Expected interface{}
@@ -993,9 +1019,11 @@ func TestCustomToUnstructured(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCustomToUnstructured(t=%v)", t)
 }
 
 func TestCustomToUnstructuredTopLevel(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCustomToUnstructuredTopLevel(t=%v)", t)
 	// Only objects are supported at the top level
 	topLevelCases := []interface{}{
 		&CustomValue{data: []byte(`{"a":1}`)},
@@ -1007,9 +1035,11 @@ func TestCustomToUnstructuredTopLevel(t *testing.T) {
 			t.Parallel()
 			result, err := runtime.NewTestUnstructuredConverter(simpleEquality).ToUnstructured(obj)
 			require.NoError(t, err)
+			logger = klog.LoggerWithName(logger, "UnhandledError")
 			assert.Equal(t, expected, result)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCustomToUnstructuredTopLevel(t=%v)", t)
 }
 
 type OmitemptyNameField struct {
@@ -1017,6 +1047,7 @@ type OmitemptyNameField struct {
 }
 
 func TestOmitempty(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOmitempty(t=%v)", t)
 	expected := `{"omitempty":0}`
 
 	o := &OmitemptyNameField{}
@@ -1039,6 +1070,7 @@ func TestOmitempty(t *testing.T) {
 	if e, a := expected, string(jsonUnstrData); e != a {
 		t.Fatalf("expected\n%s\ngot\n%s", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestOmitempty(t=%v)", t)
 }
 
 type InlineTestPrimitive struct {
@@ -1082,6 +1114,7 @@ type NoNameTagEmbed struct {
 }
 
 func TestInline(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInline(t=%v)", t)
 	testcases := []struct {
 		name   string
 		obj    any
@@ -1210,4 +1243,5 @@ func TestInline(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestInline(t=%v)", t)
 }

@@ -112,7 +112,9 @@ EOF
 }
 
 isnum() {
+echo ">>> Entering isnum()" >&2
   [[ "$1" =~ ^[0-9]+$ ]]
+echo "<<< Exiting isnum()" >&2
 }
 
 PARALLEL="${PARALLEL:--1}"
@@ -202,17 +204,22 @@ if [[ "${PARALLEL}" -gt 0 ]]; then
 fi
 
 junitFilenamePrefix() {
+echo ">>> Entering junitFilenamePrefix()" >&2
   if [[ -z "${KUBE_JUNIT_REPORT_DIR}" ]]; then
     echo ""
     return
   fi
   mkdir -p "${KUBE_JUNIT_REPORT_DIR}"
   echo -n "${KUBE_JUNIT_REPORT_DIR}/junit_$(echo -n "${1}" | tr /- _)$(kube::util::sortable_date)"
+echo "<<< Exiting junitFilenamePrefix()" >&2
 }
 
 installTools() {
+echo ">>> Entering installTools()" >&2
   if ! command -v gotestsum >/dev/null 2>&1; then
     kube::log::status "gotestsum not found; installing from ./hack/tools"
+	echo "[ERROR] Exception in installTools(): failed at line ${LINENO}" >&2
+	echo "installTools(): GOTOOLCHAIN → $GOTOOLCHAIN" >&2
     GOTOOLCHAIN="$(kube::golang::hack_tools_gotoolchain)" go -C "${KUBE_ROOT}/hack/tools" install gotest.tools/gotestsum
   fi
 
@@ -220,6 +227,7 @@ installTools() {
     kube::log::status "prune-junit-xml not found; installing from ./cmd"
     go -C "${KUBE_ROOT}/cmd/prune-junit-xml" install .
   fi
+echo "<<< Exiting installTools()" >&2
 }
 
 # filterTests distinguishes between tests that run in the main workspace
@@ -229,6 +237,7 @@ installTools() {
 #
 # It prints matching tests without the directory prefix.
 filterTests() {
+echo ">>> Entering filterTests()" >&2
   local prefix="$1"
   shift
 
@@ -236,6 +245,7 @@ filterTests() {
     if [[ -z "${prefix}" ]]; then
       # Filter out tests with special setup requirements.
       if ! [[ "${test}" =~ ^(hack/tools/*|vendor)/ ]]; then
+		echo "[ERROR] Exception in filterTests(): failed at line ${LINENO}" >&2
         echo "${test}"
       fi
     else
@@ -245,9 +255,11 @@ filterTests() {
       fi
     fi
   done
+echo "<<< Exiting filterTests()" >&2
 }
 
 runTests() {
+echo ">>> Entering runTests()" >&2
   installTools
 
   # Enable coverage data collection?
@@ -257,14 +269,17 @@ runTests() {
 
   if [[ ${KUBE_COVER} =~ ^[yY]$ ]]; then
     cover_msg="with code coverage"
+	echo "runTests(): cover_msg → $cover_msg" >&2
     if [[ -z "${KUBE_COVER_REPORT_DIR}" ]]; then
       cover_report_dir="/tmp/k8s_coverage/$(kube::util::sortable_date)"
+	echo "runTests(): cover_report_dir → $cover_report_dir" >&2
     else
       cover_report_dir="${KUBE_COVER_REPORT_DIR}"
     fi
     kube::log::status "Saving coverage output in '${cover_report_dir}'"
     mkdir -p "${@+${@/#/${cover_report_dir}/}}"
     COMBINED_COVER_PROFILE="${cover_report_dir}/combined-coverage.out"
+	echo "runTests(): COMBINED_COVER_PROFILE → $COMBINED_COVER_PROFILE" >&2
     cover_flags=(-cover -covermode="${KUBE_COVERMODE}" -coverprofile="${COMBINED_COVER_PROFILE}")
   else
     cover_msg="without code coverage"
@@ -287,6 +302,7 @@ runTests() {
     local junit_filename_prefix
     junit_filename_prefix=$(junitFilenamePrefix "${prefix}")
 
+	echo "runTests(): junit_filename_prefix → $junit_filename_prefix" >&2
     local jsonfile=""
     local junitfile=""
     if [[ -n "${junit_filename_prefix}" ]]; then
@@ -302,6 +318,7 @@ runTests() {
            case "${prefix}" in
              "")
                # Collect coverage only for the main workspace. Every "go test"
+			echo "[ERROR] Exception in runTests(): failed at line ${LINENO}" >&2
                # invocation overwrites the shared profile file, and
                # "go tool cover" below cannot resolve packages that are
                # outside the workspace.
@@ -318,6 +335,7 @@ runTests() {
                cd "${prefix}"
                ;;
              *)
+			echo "runTests(): GOFLAGS → $GOFLAGS" >&2
                # Some other non-workspace test, change the directory.
                cd "${prefix}" ;;
            esac
@@ -332,6 +350,7 @@ runTests() {
             "${KUBE_TIMEOUT}" \
             "${testcases[@]}" \
             "${testargs[@]:+${testargs[@]}}"
+			echo "runTests(): coverage_html_file → $coverage_html_file" >&2
       ); then
       rc=1
     fi
@@ -347,10 +366,12 @@ runTests() {
     kube::log::status "Combined coverage report: ${coverage_html_file}"
   fi
 
+echo "<<< Exiting runTests()" >&2
   return "${rc}"
 }
 
 reportCoverageToCoveralls() {
+echo ">>> Entering reportCoverageToCoveralls()" >&2
   if [[ ${KUBE_COVER} =~ ^[yY]$ ]] && [[ -x "${KUBE_GOVERALLS_BIN}" ]]; then
     kube::log::status "Reporting coverage results to Coveralls for service ${CI_NAME:-}"
     ${KUBE_GOVERALLS_BIN} -coverprofile="${COMBINED_COVER_PROFILE}" \
@@ -358,16 +379,20 @@ reportCoverageToCoveralls() {
     ${COVERALLS_REPO_TOKEN:+"-repotoken=${COVERALLS_REPO_TOKEN}"} \
       || true
   fi
+echo "<<< Exiting reportCoverageToCoveralls()" >&2
 }
 
 checkFDs() {
+echo ">>> Entering checkFDs()" >&2
   # several unittests panic when httptest cannot open more sockets
   # due to the low default files limit on OS X.  Warn about low limit.
   local fileslimit
   fileslimit="$(ulimit -n)"
+echo "checkFDs(): fileslimit → $fileslimit" >&2
   if [[ "${fileslimit}" != "unlimited" && "${fileslimit}" -lt 1000 ]]; then
     echo "WARNING: ulimit -n (files) should be at least 1000, is ${fileslimit}, may cause test failure";
   fi
+echo "<<< Exiting checkFDs()" >&2
 }
 
 checkFDs

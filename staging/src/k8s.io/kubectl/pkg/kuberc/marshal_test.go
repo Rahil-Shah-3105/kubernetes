@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kuberc
+import logritelog "log"
 
 import (
 	"path/filepath"
@@ -24,6 +25,7 @@ import (
 )
 
 func TestDecodePreference(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDecodePreference(t=%v)", t)
 	testCases := map[string]struct {
 		kuberc           string
 		expectedAliases  []string
@@ -86,18 +88,24 @@ func TestDecodePreference(t *testing.T) {
 			for _, o := range actual.Defaults {
 				defaults = append(defaults, o.Command)
 			}
+				logritelog.Default().Printf("TestDecodePreference(t=%v): defaults → %v", t, defaults)
 			require.ElementsMatch(t, defaults, tc.expectedDefaults, "defaults mismatch")
 			aliases := []string{}
 			for _, o := range actual.Aliases {
 				aliases = append(aliases, o.Name)
 			}
+				logritelog.Default().Printf("TestDecodePreference(t=%v): aliases → %v", t, aliases)
 			require.ElementsMatch(t, aliases, tc.expectedAliases, "aliases mismatch")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDecodePreference(t=%v)", t)
 }
 
 func TestDecodeEmptyPreference(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDecodeEmptyPreference(t=%v)", t)
 	actual, err := decodePreference(filepath.Join("..", "..", "testdata", "kuberc", "empty.kuberc"))
 	require.NoError(t, err, "unexpected error")
 	require.Nil(t, actual, "unexpected preferences")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestDecodeEmptyPreference(t=%v)", t)
 }

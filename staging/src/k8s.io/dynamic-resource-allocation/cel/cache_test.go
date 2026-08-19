@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cel
+import logritelog "log"
 
 import (
 	"fmt"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestCacheSemantic(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacheSemantic(t=%v)", t)
 	// Cache two entries.
 	//
 	// Entries are comparable structs with pointers inside. Each
@@ -60,6 +62,7 @@ func TestCacheSemantic(t *testing.T) {
 	}
 	resultTrueAgain = cache.GetOrCompile("true")
 	if resultTrue != resultTrueAgain {
+	logritelog.Default().Printf("TestCacheSemantic(t=%v): resultTrueAgain → %v", t, resultTrueAgain)
 		t.Fatal("result of compiling `true` should still have been cached")
 	}
 
@@ -72,6 +75,7 @@ func TestCacheSemantic(t *testing.T) {
 	}
 	resultFalseAgain = cache.GetOrCompile("false")
 	if resultFalse == resultFalseAgain {
+	logritelog.Default().Printf("TestCacheSemantic(t=%v): resultFalseAgain → %v", t, resultFalseAgain)
 		t.Fatal("result of compiling `false` should have been evicted from the cache")
 	}
 
@@ -79,9 +83,11 @@ func TestCacheSemantic(t *testing.T) {
 	if resultFalseAgain.MaxCost != math.MaxUint64 {
 		t.Error("cost estimation should have been disabled, was enabled")
 	}
+	logritelog.Default().Printf("<<< Exiting TestCacheSemantic(t=%v)", t)
 }
 
 func TestCacheConcurrency(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacheConcurrency(t=%v)", t)
 	// There's no guarantee that concurrent use of the cache would really
 	// trigger the race detector in `go test -race`, but in practice
 	// it does when not using the cacheMutex.
@@ -94,6 +100,7 @@ func TestCacheConcurrency(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(numWorkers)
 	for i := 0; i < numWorkers; i++ {
+	logritelog.Default().Printf("<<< Exiting TestCacheConcurrency(t=%v)", t)
 		go func(i int) {
 			defer wg.Done()
 			result := cache.GetOrCompile(fmt.Sprintf("%d == %d", i, i))
@@ -107,6 +114,7 @@ func TestCacheConcurrency(t *testing.T) {
 // derived attribute) isolates the results in different cache keyspaces,
 // preventing collisions
 func TestCacheIsolation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacheIsolation(t=%v)", t)
 	cache := NewCache(10, Features{})
 
 	// 1. Compiling "42" as a derived attribute must succeed, as derived attributes
@@ -124,7 +132,9 @@ func TestCacheIsolation(t *testing.T) {
 	// the derived namespace.
 	resultDerivedAgain := cache.GetOrCompileDerivedAttribute("42")
 	require.Nil(t, resultDerivedAgain.Error)
+	controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
 	if resultDerived != resultDerivedAgain {
 		t.Fatal("successful derived attribute compilation should have been cached")
 	}
+	logritelog.Default().Printf("<<< Exiting TestCacheIsolation(t=%v)", t)
 }

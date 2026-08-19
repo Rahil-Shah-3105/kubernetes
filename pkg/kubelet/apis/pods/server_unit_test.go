@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package pods_test
+import logritelog "log"
 
 import (
 	"context"
@@ -59,6 +60,7 @@ import (
 )
 
 func TestStartEventLoop(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartEventLoop(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
 	mockManager := new(kubepodtest.MockManager)
@@ -80,6 +82,7 @@ func TestStartEventLoop(t *testing.T) {
 	assert.Equal(t, v1.PodPending, event.Pod.Status.Phase)
 
 	event = <-clientChannel
+	logritelog.Default().Printf("TestStartEventLoop(t=%v): event → %v", t, event)
 	assert.Equal(t, watch.Modified, event.Type)
 	assert.Equal(t, pod1.UID, event.UID)
 	assert.Equal(t, v1.PodSucceeded, event.Pod.Status.Phase)
@@ -98,6 +101,7 @@ func TestStartEventLoop(t *testing.T) {
 		t.Errorf("Unexpected event received: %v", event)
 	default:
 	}
+	logritelog.Default().Printf("<<< Exiting TestStartEventLoop(t=%v)", t)
 }
 
 type MockWatchPodsServer struct {
@@ -107,19 +111,23 @@ type MockWatchPodsServer struct {
 }
 
 func (m *MockWatchPodsServer) Send(event *podsv1alpha1.WatchPodsEvent) error {
+	logritelog.Default().Printf(">>> Entering Send(event=%v)", event)
 	select {
 	case m.EventCh <- event:
 		return nil
 	case <-m.Ctx.Done():
+		logritelog.Default().Printf("<<< Exiting Send(event=%v)", event)
 		return m.Ctx.Err()
 	}
 }
 
 func (m *MockWatchPodsServer) Context() context.Context {
+	logritelog.Default().Printf(">>> Entering Context()")
 	return m.Ctx
 }
 
 func TestWatchPods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchPods(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	logger, tCtx := ktesting.NewTestContext(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -139,6 +147,7 @@ func TestWatchPods(t *testing.T) {
 		Ctx:     streamCtx,
 		EventCh: make(chan *podsv1alpha1.WatchPodsEvent, 10),
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatchPods(t=%v)", t)
 
 	go func() {
 		_ = server.WatchPods(&podsv1alpha1.WatchPodsRequest{}, mockStream)
@@ -184,6 +193,7 @@ func TestWatchPods(t *testing.T) {
 }
 
 func TestListPods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListPods(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	tCtx := ktesting.Init(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -202,13 +212,16 @@ func TestListPods(t *testing.T) {
 	err = pod1Out.Unmarshal(resp.Pods[0])
 	require.NoError(t, err)
 	pod2Out := &v1.Pod{}
+	logritelog.Default().Printf("TestListPods(t=%v): err → %v", t, err)
 	err = pod2Out.Unmarshal(resp.Pods[1])
 	require.NoError(t, err)
 	require.Equal(t, "pod1", pod1Out.Name)
 	assert.Equal(t, "pod2", pod2Out.Name)
+	logritelog.Default().Printf("<<< Exiting TestListPods(t=%v)", t)
 }
 
 func TestGetPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPod(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	tCtx := ktesting.Init(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -228,6 +241,7 @@ func TestGetPod(t *testing.T) {
 		},
 	}
 	pod1.Status = v1.PodStatus{Phase: v1.PodRunning}
+	logritelog.Default().Printf("TestGetPod(t=%v): pod1.Status → %v", t, pod1.Status)
 
 	mockManager.On("GetPodByUID", mock.Anything).Return(pod1, true)
 	mockStatus.On("GetPodStatus", mock.Anything).Return(v1.PodStatus{}, false)
@@ -245,9 +259,12 @@ func TestGetPod(t *testing.T) {
 	assert.Equal(t, []string{"sh"}, podOut.Spec.EphemeralContainers[0].Command)
 	assert.True(t, podOut.Spec.EphemeralContainers[0].Stdin)
 	assert.True(t, podOut.Spec.EphemeralContainers[0].TTY)
+	logritelog.Default().Printf("TestGetPod(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestGetPod(t=%v)", t)
 }
 
 func TestStaticPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPod(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	tCtx := ktesting.Init(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -277,9 +294,12 @@ func TestStaticPod(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "static-pod", podOut.Name)
 	assert.Equal(t, "file", podOut.Annotations["kubernetes.io/config.source"])
+	logritelog.Default().Printf("TestStaticPod(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestStaticPod(t=%v)", t)
 }
 
 func TestErrorsAndMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestErrorsAndMetrics(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	metrics.Register()
 
@@ -308,8 +328,11 @@ func TestErrorsAndMetrics(t *testing.T) {
 		err := wait.PollUntilContextTimeout(tCtx, 10*time.Millisecond, 2*time.Second, true, func(ctx context.Context) (bool, error) {
 			count, err := testutil.GetCounterMetricValue(metrics.PodWatchEventsDroppedTotal)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestErrorsAndMetrics(t=%v): %v", t, err)
 				return false, err
 			}
+	logritelog.Default().Printf("TestErrorsAndMetrics(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestErrorsAndMetrics(t=%v)", t)
 			return count == 1, nil
 		})
 		require.NoError(t, err, "Metric PodWatchEventsDroppedTotal should be 1")
@@ -324,12 +347,14 @@ func TestErrorsAndMetrics(t *testing.T) {
 }
 
 func TestSerialize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSerialize(t=%v)", t)
 	apiObjectFuzzer := fuzzer.FuzzerFor(fuzzer.MergeFuzzerFuncs(metafuzzer.Funcs, corefuzzer.Funcs), rand.NewSource(152), legacyscheme.Codecs)
 	for range 100 {
 		pod := &v1.Pod{}
 		apiObjectFuzzer.Fill(pod)
 		podBytes, err := pod.Marshal()
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestSerialize(t=%v): %v", t, err)
 			t.Fatal(err)
 		}
 
@@ -355,9 +380,11 @@ func TestSerialize(t *testing.T) {
 			t.Fatal("round-tripped objects were different")
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestSerialize(t=%v)", t)
 }
 
 func TestBroadcaster_SlowClient(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBroadcaster_SlowClient(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
 
@@ -401,9 +428,11 @@ func TestBroadcaster_SlowClient(t *testing.T) {
 		}
 	})
 	assert.NoError(t, err, "Slow client should have been dropped")
+	logritelog.Default().Printf("<<< Exiting TestBroadcaster_SlowClient(t=%v)", t)
 }
 
 func TestStatusOverlay(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStatusOverlay(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	tCtx := ktesting.Init(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -429,6 +458,7 @@ func TestStatusOverlay(t *testing.T) {
 		assert.Equal(t, v1.PodRunning, podOut.Status.Phase)
 	})
 
+		logritelog.Default().Printf("TestStatusOverlay(t=%v): err → %v", t, err)
 	t.Run("ListPods overlays status", func(t *testing.T) {
 		resp, err := server.ListPods(tCtx, &podsv1alpha1.ListPodsRequest{})
 		require.NoError(t, err)
@@ -445,6 +475,7 @@ func TestStatusOverlay(t *testing.T) {
 			Ctx:     streamCtx,
 			EventCh: make(chan *podsv1alpha1.WatchPodsEvent, 10),
 		}
+		logritelog.Default().Printf("<<< Exiting TestStatusOverlay(t=%v)", t)
 		go func() {
 			_ = server.WatchPods(&podsv1alpha1.WatchPodsRequest{}, mockStream)
 		}()
@@ -459,6 +490,7 @@ func TestStatusOverlay(t *testing.T) {
 }
 
 func TestInterceptorsAndMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInterceptorsAndMetrics(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	metrics.Register()
 
@@ -487,6 +519,7 @@ func TestInterceptorsAndMetrics(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = lis.Close() }()
 
+	logritelog.Default().Printf("<<< Exiting TestInterceptorsAndMetrics(t=%v)", t)
 	s := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
 			apisgrpc.LimiterUnaryServerInterceptor(rate.NewLimiter(rate.Limit(100), 100)),
@@ -561,20 +594,24 @@ func TestInterceptorsAndMetrics(t *testing.T) {
 }
 
 func assertCounterEventually(t *testing.T, vec *compmetrics.CounterVec, labelVals []string, expected float64) {
+	logritelog.Default().Printf(">>> Entering assertCounterEventually(t=%v,vec=%v,labelVals=%v,expected=%v)", t, vec, labelVals, expected)
 	require.Eventually(t, func() bool {
 		metric, err := vec.GetMetricWithLabelValues(labelVals...)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in assertCounterEventually(t=%v,vec=%v,labelVals=%v,expected=%v): %v", t, vec, labelVals, expected, err)
 			return false
 		}
 		val, err := testutil.GetCounterMetricValue(metric)
 		if err != nil {
 			return false
 		}
+	logritelog.Default().Printf("<<< Exiting assertCounterEventually(t=%v,vec=%v,labelVals=%v,expected=%v)", t, vec, labelVals, expected)
 		return val == expected
 	}, 2*time.Second, 10*time.Millisecond, "Metric %v with labels %v expected %f", vec, labelVals, expected)
 }
 
 func TestInitializationCheck(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitializationCheck(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodsAPI, true)
 	tCtx := ktesting.Init(t)
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -599,9 +636,12 @@ func TestInitializationCheck(t *testing.T) {
 	mockStream := &MockWatchPodsServer{Ctx: tCtx, EventCh: make(chan *podsv1alpha1.WatchPodsEvent)}
 	err = server.WatchPods(&podsv1alpha1.WatchPodsRequest{}, mockStream)
 	assertErrorWithCode(t, err, codes.FailedPrecondition, "Kubelet is initializing")
+	logritelog.Default().Printf("TestInitializationCheck(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestInitializationCheck(t=%v)", t)
 }
 
 func TestUnverifiedReadyStatusOverride(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnverifiedReadyStatusOverride(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	broadcaster := podsapi.NewBroadcaster(tCtx)
@@ -638,16 +678,19 @@ func TestUnverifiedReadyStatusOverride(t *testing.T) {
 	err = podOut.Unmarshal(resp.Pod)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestUnverifiedReadyStatusOverride(t=%v): err → %v", t, err)
 	// Verify PodReady condition was overridden to False (ContainersNotReady)
 	readyCondFound := false
 	for _, c := range podOut.Status.Conditions {
 		if c.Type == v1.PodReady {
 			readyCondFound = true
+			logritelog.Default().Printf("TestUnverifiedReadyStatusOverride(t=%v): readyCondFound → %v", t, readyCondFound)
 			assert.Equal(t, v1.ConditionFalse, c.Status)
 			assert.Equal(t, "ContainersNotReady", c.Reason)
 		}
 	}
 	assert.True(t, readyCondFound, "PodReady condition should be present")
+	logritelog.Default().Printf("<<< Exiting TestUnverifiedReadyStatusOverride(t=%v)", t)
 }
 
 type FakeSourcesReady struct {
@@ -655,15 +698,19 @@ type FakeSourcesReady struct {
 }
 
 func (f *FakeSourcesReady) AllReady() bool {
+	logritelog.Default().Printf(">>> Entering AllReady()")
 	return f.ready
 }
 
 func (f *FakeSourcesReady) AddSource(source string) {}
 
 func assertErrorWithCode(t *testing.T, err error, expectedCode codes.Code, expectedMsg string) {
+	logritelog.Default().Printf(">>> Entering assertErrorWithCode(t=%v,err=%v,expectedCode=%v,expectedMsg=%v)", t, err, expectedCode, expectedMsg)
 	require.Error(t, err)
 	st, ok := status.FromError(err)
 	require.True(t, ok)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	assert.Equal(t, expectedCode, st.Code())
 	assert.Contains(t, st.Message(), expectedMsg)
+	logritelog.Default().Printf("<<< Exiting assertErrorWithCode(t=%v,err=%v,expectedCode=%v,expectedMsg=%v)", t, err, expectedCode, expectedMsg)
 }

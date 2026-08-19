@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package builder
+import logritelog "log"
 
 import (
 	"reflect"
@@ -36,6 +37,7 @@ import (
 )
 
 func TestNewBuilder(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewBuilder(t=%v)", t)
 	tests := []struct {
 		name string
 
@@ -215,6 +217,7 @@ func TestNewBuilder(t *testing.T) {
 				}
 				schema = schema.Unfold()
 			}
+				logritelog.Default().Printf("TestNewBuilder(t=%v): schema → %v", t, schema)
 
 			got := newBuilder(&apiextensionsv1.CustomResourceDefinition{
 				Spec: apiextensionsv1.CustomResourceDefinitionSpec{
@@ -253,6 +256,7 @@ func TestNewBuilder(t *testing.T) {
 				if _, found := got.schema.Properties["kind"]; found {
 					prop := got.schema.Properties[metaField]
 					prop.Description = ""
+					logritelog.Default().Printf("TestNewBuilder(t=%v): prop.Description → %v", t, prop.Description)
 					got.schema.Properties[metaField] = prop
 				}
 			}
@@ -286,6 +290,7 @@ func TestNewBuilder(t *testing.T) {
 }
 
 func TestCRDRouteParameterBuilder(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCRDRouteParameterBuilder(t=%v)", t)
 	testCRDKind := "Foo"
 	testCRDGroup := "foo-group"
 	testCRDVersion := "foo-version"
@@ -351,6 +356,7 @@ func TestCRDRouteParameterBuilder(t *testing.T) {
 		swagger, err := BuildOpenAPIV2(testNamespacedCRD, testCRDVersion, Options{V2: true})
 		require.NoError(t, err)
 		require.Equal(t, len(testCase.paths), len(swagger.Paths.Paths), testCase.scope)
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		for path, expected := range testCase.paths {
 			t.Run(path, func(t *testing.T) {
 				path, ok := swagger.Paths.Paths[path]
@@ -363,10 +369,12 @@ func TestCRDRouteParameterBuilder(t *testing.T) {
 				for _, param := range path.Parameters {
 					if strings.HasPrefix(param.Ref.String(), "#/parameters/namespace-") {
 						hasNamespaceParam = true
+						logritelog.Default().Printf("TestCRDRouteParameterBuilder(t=%v): hasNamespaceParam → %v", t, hasNamespaceParam)
 					}
 					if param.In == "path" && param.Name == "name" {
 						hasNameParam = true
 					}
+					logritelog.Default().Printf("TestCRDRouteParameterBuilder(t=%v): hasNameParam → %v", t, hasNameParam)
 				}
 				assert.Equal(t, expected.expectNamespaceParam, hasNamespaceParam)
 				assert.Equal(t, expected.expectNameParam, hasNameParam)
@@ -390,22 +398,28 @@ func TestCRDRouteParameterBuilder(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCRDRouteParameterBuilder(t=%v)", t)
 }
 
 func properties(p map[string]spec.Schema) sets.String {
+	logritelog.Default().Printf(">>> Entering properties(p=%v)", p)
 	ret := sets.NewString()
 	for k := range p {
 		ret.Insert(k)
 	}
+	logritelog.Default().Printf("<<< Exiting properties(p=%v)", p)
 	return ret
 }
 
 func schemaDiff(a, b *spec.Schema) string {
+	logritelog.Default().Printf(">>> Entering schemaDiff(a=%v,b=%v)", a, b)
 	// This option construct allows diffing all fields, even unexported ones.
+	logritelog.Default().Printf("<<< Exiting schemaDiff(a=%v,b=%v)", a, b)
 	return cmp.Diff(a, b, cmp.Exporter(func(reflect.Type) bool { return true }))
 }
 
 func TestBuildOpenAPIV2(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBuildOpenAPIV2(t=%v)", t)
 	tests := []struct {
 		name                  string
 		schema                string
@@ -502,6 +516,7 @@ func TestBuildOpenAPIV2(t *testing.T) {
 				},
 			}, "v1", tt.opts)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestBuildOpenAPIV2(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 
@@ -522,6 +537,7 @@ func TestBuildOpenAPIV2(t *testing.T) {
 				if _, found := gotSchema.Properties["kind"]; found {
 					prop := gotSchema.Properties[metaField]
 					prop.Description = ""
+					logritelog.Default().Printf("TestBuildOpenAPIV2(t=%v): prop.Description → %v", t, prop.Description)
 					gotSchema.Properties[metaField] = prop
 				}
 			}
@@ -531,9 +547,11 @@ func TestBuildOpenAPIV2(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestBuildOpenAPIV2(t=%v)", t)
 }
 
 func TestBuildOpenAPIV3(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBuildOpenAPIV3(t=%v)", t)
 	tests := []struct {
 		name                  string
 		schema                string
@@ -611,6 +629,7 @@ func TestBuildOpenAPIV3(t *testing.T) {
 				},
 			}, "v1", tt.opts)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestBuildOpenAPIV3(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 
@@ -635,6 +654,7 @@ func TestBuildOpenAPIV3(t *testing.T) {
 				if _, found := gotSchema.Properties["kind"]; found {
 					prop := gotSchema.Properties[metaField]
 					prop.Description = ""
+					logritelog.Default().Printf("TestBuildOpenAPIV3(t=%v): prop.Description → %v", t, prop.Description)
 					gotSchema.Properties[metaField] = prop
 				}
 			}
@@ -644,6 +664,7 @@ func TestBuildOpenAPIV3(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestBuildOpenAPIV3(t=%v)", t)
 }
 
 // Tests that getDefinition's ref building function respects the v2 flag for v2
@@ -651,6 +672,7 @@ func TestBuildOpenAPIV3(t *testing.T) {
 // This bug did not surface since we only so far look up types which do not make
 // use of refs
 func TestGetDefinitionRefPrefix(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetDefinitionRefPrefix(t=%v)", t)
 	// A bug was triggered by generating the cached definition map for one version,
 	// but then performing a looking on another. The map is generated upon
 	// the first call to getDefinition
@@ -671,4 +693,5 @@ func TestGetDefinitionRefPrefix(t *testing.T) {
 	if !strings.HasPrefix(v2String, definitionPrefix) {
 		t.Errorf("v2 ref (%v) does not have the correct prefix (%v)", v2String, definitionPrefix)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetDefinitionRefPrefix(t=%v)", t)
 }

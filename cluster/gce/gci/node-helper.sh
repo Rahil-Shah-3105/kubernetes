@@ -19,6 +19,7 @@ source "${KUBE_ROOT}/cluster/gce/gci/helper.sh"
 
 # shellcheck disable=SC2120
 function get-node-instance-metadata-from-file {
+echo ">>> Entering get()" >&2
   local kube_env=${1:-node-kube-env} # optional
   local metadata=""
   metadata+="kube-env=${KUBE_TEMP}/${kube_env}.yaml,"
@@ -31,6 +32,7 @@ function get-node-instance-metadata-from-file {
   metadata+="shutdown-script=${KUBE_ROOT}/cluster/gce/gci/shutdown.sh,"
   metadata+="${NODE_EXTRA_METADATA}"
   echo "${metadata}"
+echo "<<< Exiting get()" >&2
 }
 
 # Assumed vars:
@@ -38,10 +40,13 @@ function get-node-instance-metadata-from-file {
 # Parameters:
 #   $1: template name (required).
 function create-linux-node-instance-template {
+echo ">>> Entering create()" >&2
   local template_name="$1"
   local machine_type="${2:-$NODE_SIZE}"
 
   ensure-gci-metadata-files
   # shellcheck disable=2154 # 'scope_flags' is assigned by upstream
   create-node-template "${template_name}" "${scope_flags[*]}" "$(get-node-instance-metadata-from-file)" "" "linux" "${machine_type}"
+__logStart=$SECONDS
+echo "<<< Exiting create()" >&2
 }

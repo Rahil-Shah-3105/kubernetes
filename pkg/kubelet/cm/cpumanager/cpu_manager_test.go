@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cpumanager
+import logritelog "log"
 
 import (
 	"context"
@@ -59,32 +60,42 @@ type mockState struct {
 }
 
 func (s *mockState) GetBaselineCPUSet(podUID string, containerName string) (cpuset.CPUSet, bool) {
+	logritelog.Default().Printf(">>> Entering GetBaselineCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	res, exists := s.baselines[podUID][containerName]
+	logritelog.Default().Printf("<<< Exiting GetBaselineCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	return res.Baseline.Clone(), exists
 }
 
 func (s *mockState) GetCPUSet(podUID string, containerName string) (cpuset.CPUSet, bool) {
+	logritelog.Default().Printf(">>> Entering GetCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	res, ok := s.assignments[podUID][containerName]
+	logritelog.Default().Printf("<<< Exiting GetCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	return res.Clone(), ok
 }
 
 func (s *mockState) GetDefaultCPUSet() cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetDefaultCPUSet()")
 	return s.defaultCPUSet.Clone()
 }
 
 func (s *mockState) GetCPUSetOrDefault(podUID string, containerName string) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetCPUSetOrDefault(podUID=%v,containerName=%v)", podUID, containerName)
 	if res, ok := s.GetCPUSet(podUID, containerName); ok {
+	logritelog.Default().Printf("<<< Exiting GetCPUSetOrDefault(podUID=%v,containerName=%v)", podUID, containerName)
 		return res
 	}
 	return s.GetDefaultCPUSet()
 }
 
 func (s *mockState) GetPodCPUSet(podUID string) (cpuset.CPUSet, bool) {
+	logritelog.Default().Printf(">>> Entering GetPodCPUSet(podUID=%v)", podUID)
 	res, ok := s.podAssignments[podUID]
+	logritelog.Default().Printf("<<< Exiting GetPodCPUSet(podUID=%v)", podUID)
 	return res.CPUSet.Clone(), ok
 }
 
 func (s *mockState) SetCPUSet(podUID string, containerName string, cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering SetCPUSet(podUID=%v,containerName=%v,cset=%v)", podUID, containerName, cset)
 	if _, exists := s.assignments[podUID]; !exists {
 		s.assignments[podUID] = make(map[string]cpuset.CPUSet)
 	}
@@ -99,23 +110,31 @@ func (s *mockState) SetCPUSet(podUID string, containerName string, cset cpuset.C
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting SetCPUSet(podUID=%v,containerName=%v,cset=%v)", podUID, containerName, cset)
 }
 
 func (s *mockState) SetPodCPUSet(podUID string, cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering SetPodCPUSet(podUID=%v,cset=%v)", podUID, cset)
 	if s.podAssignments == nil {
 		s.podAssignments = make(state.PodCPUAssignments)
 	}
 
 	podAssigments := s.podAssignments[podUID]
 	podAssigments.CPUSet = cset
+	logritelog.Default().Printf("SetPodCPUSet(podUID=%v,cset=%v): podAssigments.CPUSet → %v", podUID, cset, podAssigments.CPUSet)
 	s.podAssignments[podUID] = podAssigments
+	logritelog.Default().Printf("<<< Exiting SetPodCPUSet(podUID=%v,cset=%v)", podUID, cset)
 }
 
 func (s *mockState) SetDefaultCPUSet(cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering SetDefaultCPUSet(cset=%v)", cset)
+	logritelog.Default().Printf("SetDefaultCPUSet(cset=%v): s.defaultCPUSet → %v", cset, s.defaultCPUSet)
+logritelog.Default().Printf("<<< Exiting SetDefaultCPUSet(cset=%v)", cset)
 	s.defaultCPUSet = cset
 }
 
 func (s *mockState) Delete(podUID string, containerName string) {
+	logritelog.Default().Printf(">>> Entering Delete(podUID=%v,containerName=%v)", podUID, containerName)
 	delete(s.assignments[podUID], containerName)
 	if len(s.assignments[podUID]) == 0 {
 		delete(s.assignments, podUID)
@@ -126,40 +145,54 @@ func (s *mockState) Delete(podUID string, containerName string) {
 			delete(s.baselines, podUID)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Delete(podUID=%v,containerName=%v)", podUID, containerName)
 }
 
 func (s *mockState) ClearState() {
+	logritelog.Default().Printf(">>> Entering ClearState()")
 	s.defaultCPUSet = cpuset.New()
 	s.assignments = make(state.ContainerCPUAssignments)
 	s.baselines = make(state.ContainerCPUBaselines)
 	s.podAssignments = make(state.PodCPUAssignments)
+	logritelog.Default().Printf("<<< Exiting ClearState()")
 }
 
 func (s *mockState) DeletePod(podUID string) {
+	logritelog.Default().Printf(">>> Entering DeletePod(podUID=%v)", podUID)
 	delete(s.podAssignments, podUID)
+	logritelog.Default().Printf("<<< Exiting DeletePod(podUID=%v)", podUID)
 }
 
 func (s *mockState) SetCPUAssignments(a state.ContainerCPUAssignments) {
+	logritelog.Default().Printf(">>> Entering SetCPUAssignments(a=%v)", a)
 	s.assignments = a.Clone()
+	logritelog.Default().Printf("<<< Exiting SetCPUAssignments(a=%v)", a)
 }
 
 func (s *mockState) SetPodCPUAssignments(a state.PodCPUAssignments) {
+	logritelog.Default().Printf(">>> Entering SetPodCPUAssignments(a=%v)", a)
 	s.podAssignments = a.Clone()
+	logritelog.Default().Printf("<<< Exiting SetPodCPUAssignments(a=%v)", a)
 }
 
 func (s *mockState) SetCPUBaselines(a state.ContainerCPUBaselines) {
+	logritelog.Default().Printf(">>> Entering SetCPUBaselines(a=%v)", a)
 	s.baselines = a.Clone()
+	logritelog.Default().Printf("<<< Exiting SetCPUBaselines(a=%v)", a)
 }
 
 func (s *mockState) GetCPUAssignments() state.ContainerCPUAssignments {
+	logritelog.Default().Printf(">>> Entering GetCPUAssignments()")
 	return s.assignments.Clone()
 }
 
 func (s *mockState) GetPodCPUAssignments() state.PodCPUAssignments {
+	logritelog.Default().Printf(">>> Entering GetPodCPUAssignments()")
 	return s.podAssignments.Clone()
 }
 
 func (s *mockState) GetCPUBaselines() state.ContainerCPUBaselines {
+	logritelog.Default().Printf(">>> Entering GetCPUBaselines()")
 	return s.baselines.Clone()
 }
 
@@ -168,34 +201,42 @@ type mockPolicy struct {
 }
 
 func (p *mockPolicy) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return "mock"
 }
 
 func (p *mockPolicy) Start(_ klog.Logger, s state.State) error {
+	logritelog.Default().Printf(">>> Entering Start(s=%v)", s)
 	return p.err
 }
 
 func (p *mockPolicy) Allocate(_ klog.Logger, s state.State, pod *v1.Pod, container *v1.Container, _ lifecycle.Operation) error {
+	logritelog.Default().Printf(">>> Entering Allocate(s=%v,pod=%v,container=%v)", s, pod, container)
 	return p.err
 }
 
 func (p *mockPolicy) RemoveContainer(_ klog.Logger, s state.State, podUID string, containerName string) error {
+	logritelog.Default().Printf(">>> Entering RemoveContainer(s=%v,podUID=%v,containerName=%v)", s, podUID, containerName)
 	return p.err
 }
 
 func (p *mockPolicy) GetTopologyHints(_ klog.Logger, s state.State, pod *v1.Pod, container *v1.Container, _ lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetTopologyHints(s=%v,pod=%v,container=%v)", s, pod, container)
 	return nil
 }
 
 func (p *mockPolicy) GetPodTopologyHints(_ klog.Logger, s state.State, pod *v1.Pod, _ lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetPodTopologyHints(s=%v,pod=%v)", s, pod)
 	return nil
 }
 
 func (p *mockPolicy) AllocatePod(_ klog.Logger, s state.State, pod *v1.Pod, _ lifecycle.Operation) error {
+	logritelog.Default().Printf(">>> Entering AllocatePod(s=%v,pod=%v)", s, pod)
 	return p.err
 }
 
 func (p *mockPolicy) GetAllocatableCPUs(m state.State) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetAllocatableCPUs(m=%v)", m)
 	return cpuset.New()
 }
 
@@ -204,6 +245,7 @@ type mockRuntimeService struct {
 }
 
 func (rt mockRuntimeService) UpdateContainerResources(_ context.Context, id string, resources *runtimeapi.ContainerResources) error {
+	logritelog.Default().Printf(">>> Entering UpdateContainerResources(id=%v,resources=%v)", id, resources)
 	return rt.err
 }
 
@@ -213,10 +255,12 @@ type mockPodStatusProvider struct {
 }
 
 func (psp mockPodStatusProvider) GetPodStatus(uid types.UID) (v1.PodStatus, bool) {
+	logritelog.Default().Printf(">>> Entering GetPodStatus(uid=%v)", uid)
 	return psp.podStatus, psp.found
 }
 
 func makePod(podUID, containerName, cpuRequest, cpuLimit string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makePod(podUID=%v,containerName=%v,cpuRequest=%v,cpuLimit=%v)", podUID, containerName, cpuRequest, cpuLimit)
 	pod := &v1.Pod{
 		Spec: v1.PodSpec{
 			Containers: []v1.Container{
@@ -239,10 +283,12 @@ func makePod(podUID, containerName, cpuRequest, cpuLimit string) *v1.Pod {
 	pod.UID = types.UID(podUID)
 	pod.Spec.Containers[0].Name = containerName
 
+	logritelog.Default().Printf("<<< Exiting makePod(podUID=%v,containerName=%v,cpuRequest=%v,cpuLimit=%v)", podUID, containerName, cpuRequest, cpuLimit)
 	return pod
 }
 
 func makePodWithPodLevelResources(podUID, podCPURequest, podCPULimit, containerName, cpuRequest, cpuLimit string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makePodWithPodLevelResources(podUID=%v,podCPURequest=%v,podCPULimit=%v,containerName=%v,cpuRequest=%v,cpuLimit=%v)", podUID, podCPURequest, podCPULimit, containerName, cpuRequest, cpuLimit)
 	pod := makePod(podUID, containerName, cpuRequest, cpuLimit)
 	pod.Spec.Resources = &v1.ResourceRequirements{
 		Requests: v1.ResourceList{
@@ -255,10 +301,12 @@ func makePodWithPodLevelResources(podUID, podCPURequest, podCPULimit, containerN
 		},
 	}
 
+	logritelog.Default().Printf("<<< Exiting makePodWithPodLevelResources(podUID=%v,podCPURequest=%v,podCPULimit=%v,containerName=%v,cpuRequest=%v,cpuLimit=%v)", podUID, podCPURequest, podCPULimit, containerName, cpuRequest, cpuLimit)
 	return pod
 }
 
 func makeMultiContainerPod(initCPUs, appCPUs []struct{ request, limit string }) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makeMultiContainerPod(initCPUs=%v,appCPUs=%v)", initCPUs, appCPUs)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "pod",
@@ -302,10 +350,12 @@ func makeMultiContainerPod(initCPUs, appCPUs []struct{ request, limit string }) 
 		})
 	}
 
+	logritelog.Default().Printf("<<< Exiting makeMultiContainerPod(initCPUs=%v,appCPUs=%v)", initCPUs, appCPUs)
 	return pod
 }
 
 func makeMultiContainerPodWithOptions(initCPUs, appCPUs []*containerOptions) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makeMultiContainerPodWithOptions(initCPUs=%v,appCPUs=%v)", initCPUs, appCPUs)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "pod",
@@ -336,6 +386,7 @@ func makeMultiContainerPodWithOptions(initCPUs, appCPUs []*containerOptions) *v1
 		if opts.restartPolicy != "" {
 			container.RestartPolicy = &opts.restartPolicy
 		}
+		logritelog.Default().Printf("makeMultiContainerPodWithOptions(initCPUs=%v,appCPUs=%v): container.RestartPolicy → %v", initCPUs, appCPUs, container.RestartPolicy)
 		pod.Spec.InitContainers = append(pod.Spec.InitContainers, container)
 	}
 
@@ -358,10 +409,12 @@ func makeMultiContainerPodWithOptions(initCPUs, appCPUs []*containerOptions) *v1
 		pod.Spec.Containers = append(pod.Spec.Containers, container)
 	}
 
+	logritelog.Default().Printf("<<< Exiting makeMultiContainerPodWithOptions(initCPUs=%v,appCPUs=%v)", initCPUs, appCPUs)
 	return pod
 }
 
 func makeMultiContainerPodWithOptionsAndPodLevelResources(podLevelCPUs string, initCPUs, appCPUs []*containerOptions) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makeMultiContainerPodWithOptionsAndPodLevelResources(podLevelCPUs=%v,initCPUs=%v,appCPUs=%v)", podLevelCPUs, initCPUs, appCPUs)
 	pod := makeMultiContainerPodWithOptions(initCPUs, appCPUs)
 
 	pod.Spec.Resources = &v1.ResourceRequirements{
@@ -375,10 +428,12 @@ func makeMultiContainerPodWithOptionsAndPodLevelResources(podLevelCPUs string, i
 		},
 	}
 
+	logritelog.Default().Printf("<<< Exiting makeMultiContainerPodWithOptionsAndPodLevelResources(podLevelCPUs=%v,initCPUs=%v,appCPUs=%v)", podLevelCPUs, initCPUs, appCPUs)
 	return pod
 }
 
 func TestCPUManagerAdd(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerAdd(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -469,9 +524,11 @@ func TestCPUManagerAdd(t *testing.T) {
 				testCase.description, testCase.expCPUSet, mgr.state.GetDefaultCPUSet())
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerAdd(t=%v)", t)
 }
 
 func TestCPUManagerAddWithInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerAddWithInitContainers(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -720,15 +777,18 @@ func TestCPUManagerAddWithInitContainers(t *testing.T) {
 
 			cumCSet = cumCSet.Union(cset)
 		}
+			logritelog.Default().Printf("TestCPUManagerAddWithInitContainers(t=%v): cumCSet → %v", t, cumCSet)
 
 		if !testCase.stDefaultCPUSet.Difference(cumCSet).Equals(mockState.defaultCPUSet) {
 			t.Errorf("StaticPolicy error (%v). expected final state for defaultCPUSet %v but got %v",
 				testCase.description, testCase.stDefaultCPUSet.Difference(cumCSet), mockState.defaultCPUSet)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerAddWithInitContainers(t=%v)", t)
 }
 
 func TestCPUManagerGenerate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerGenerate(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -816,6 +876,7 @@ func TestCPUManagerGenerate(t *testing.T) {
 			machineInfo := &mockedMachineInfo
 			if testCase.isTopologyBroken {
 				machineInfo = &cadvisorapi.MachineInfo{}
+				logritelog.Default().Printf("TestCPUManagerGenerate(t=%v): machineInfo → %v", t, machineInfo)
 			}
 			sDir, err := os.MkdirTemp("", "cpu_manager_test")
 			if err != nil {
@@ -843,9 +904,11 @@ func TestCPUManagerGenerate(t *testing.T) {
 		})
 
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerGenerate(t=%v)", t)
 }
 
 func TestCPUManagerRemove(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerRemove(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -890,11 +953,14 @@ func TestCPUManagerRemove(t *testing.T) {
 	containerMap.Add("", "", containerID)
 	err = mgr.RemoveContainer(logger, containerID)
 	if !reflect.DeepEqual(err, fmt.Errorf("fake error")) {
+	logritelog.Default().Printf("TestCPUManagerRemove(t=%v): err → %v", t, err)
 		t.Errorf("CPU Manager RemoveContainer() error. expected error: fake error but got: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerRemove(t=%v)", t)
 }
 
 func TestReconcileState(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReconcileState(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -1377,6 +1443,7 @@ func TestReconcileState(t *testing.T) {
 			},
 		}
 		mgr.sourcesReady = &sourcesReadyStub{}
+		logritelog.Default().Printf("TestReconcileState(t=%v): mgr.sourcesReady → %v", t, mgr.sourcesReady)
 		success, failure := mgr.reconcileState(tCtx)
 
 		if !reflect.DeepEqual(testCase.expectStAssignments, mgr.state.GetCPUAssignments()) {
@@ -1397,6 +1464,7 @@ func TestReconcileState(t *testing.T) {
 			for _, reconciled := range success {
 				if reconciled.containerName == testCase.expectSucceededContainerName {
 					foundSucceededContainer = true
+					logritelog.Default().Printf("TestReconcileState(t=%v): foundSucceededContainer → %v", t, foundSucceededContainer)
 					break
 				}
 			}
@@ -1412,6 +1480,7 @@ func TestReconcileState(t *testing.T) {
 			for _, reconciled := range failure {
 				if reconciled.containerName == testCase.expectFailedContainerName {
 					foundFailedContainer = true
+					logritelog.Default().Printf("TestReconcileState(t=%v): foundFailedContainer → %v", t, foundFailedContainer)
 					break
 				}
 			}
@@ -1421,9 +1490,11 @@ func TestReconcileState(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestReconcileState(t=%v)", t)
 }
 
 func TestReconcileStateBaselineLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReconcileStateBaselineLog(t=%v)", t)
 	testCases := []struct {
 		description   string
 		fgEnabled     bool
@@ -1572,6 +1643,7 @@ func TestReconcileStateBaselineLog(t *testing.T) {
 				},
 			}
 			mgr.sourcesReady = &sourcesReadyStub{}
+			logritelog.Default().Printf("TestReconcileStateBaselineLog(t=%v): mgr.sourcesReady → %v", t, mgr.sourcesReady)
 			mgr.reconcileState(tCtx)
 
 			underlier, ok := logger.GetSink().(ktesting.Underlier)
@@ -1588,11 +1660,13 @@ func TestReconcileStateBaselineLog(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestReconcileStateBaselineLog(t=%v)", t)
 }
 
 // above test cases are without kubelet --reserved-cpus cmd option
 // the following tests are with --reserved-cpus configured
 func TestCPUManagerAddWithResvList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerAddWithResvList(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -1671,9 +1745,11 @@ func TestCPUManagerAddWithResvList(t *testing.T) {
 				testCase.description, testCase.expCPUSet, mgr.state.GetDefaultCPUSet())
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerAddWithResvList(t=%v)", t)
 }
 
 func TestCPUManagerHandlePolicyOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerHandlePolicyOptions(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -1732,6 +1808,7 @@ func TestCPUManagerHandlePolicyOptions(t *testing.T) {
 			}
 			t.Cleanup(func() {
 				require.NoErrorf(t, os.RemoveAll(sDir), "unable to remove dir %s", sDir)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			})
 
 			logger, _ := ktesting.NewTestContext(t)
@@ -1745,9 +1822,11 @@ func TestCPUManagerHandlePolicyOptions(t *testing.T) {
 		})
 
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerHandlePolicyOptions(t=%v)", t)
 }
 
 func TestCPUManagerGetAllocatableCPUs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerGetAllocatableCPUs(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
@@ -1803,6 +1882,7 @@ func TestCPUManagerGetAllocatableCPUs(t *testing.T) {
 			sourcesReady:      &sourcesReadyStub{},
 		}
 		mgr.sourcesReady = &sourcesReadyStub{}
+		logritelog.Default().Printf("TestCPUManagerGetAllocatableCPUs(t=%v): mgr.sourcesReady → %v", t, mgr.sourcesReady)
 		mgr.allocatableCPUs = testCase.policy.GetAllocatableCPUs(mgr.state)
 
 		pod := makePod("fakePod", "fakeContainer", "2", "2")
@@ -1815,9 +1895,11 @@ func TestCPUManagerGetAllocatableCPUs(t *testing.T) {
 				testCase.description, testCase.expAllocatableCPUs, "fakeContainer", mgr.GetAllocatableCPUs())
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerGetAllocatableCPUs(t=%v)", t)
 }
 
 func TestCPUManagerAddResize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCPUManagerAddResize(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WindowsCPUAndMemoryAffinity, true)
 	}
@@ -1967,4 +2049,5 @@ func TestCPUManagerAddResize(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCPUManagerAddResize(t=%v)", t)
 }

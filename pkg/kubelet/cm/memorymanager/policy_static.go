@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package memorymanager
+import logritelog "log"
 
 import (
 	"context"
@@ -75,6 +76,7 @@ var _ Policy = &staticPolicy{}
 
 // NewPolicyStatic returns new static policy instance
 func NewPolicyStatic(logger klog.Logger, machineInfo *cadvisorapi.MachineInfo, reserved systemReservedMemory, affinity topologymanager.Store) (Policy, error) {
+	logritelog.Default().Printf(">>> Entering NewPolicyStatic(logger=%v,machineInfo=%v,reserved=%v,affinity=%v)", logger, machineInfo, reserved, affinity)
 	var totalSystemReserved uint64
 	for _, node := range reserved {
 		if _, ok := node[v1.ResourceMemory]; !ok {
@@ -85,6 +87,7 @@ func NewPolicyStatic(logger klog.Logger, machineInfo *cadvisorapi.MachineInfo, r
 
 	// check if we have some reserved memory for the system
 	if totalSystemReserved <= 0 {
+	logritelog.Default().Printf("<<< Exiting NewPolicyStatic(logger=%v,machineInfo=%v,reserved=%v,affinity=%v)", logger, machineInfo, reserved, affinity)
 		return nil, fmt.Errorf("[memorymanager] you should specify the system reserved memory")
 	}
 
@@ -97,12 +100,15 @@ func NewPolicyStatic(logger klog.Logger, machineInfo *cadvisorapi.MachineInfo, r
 }
 
 func (p *staticPolicy) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return string(PolicyTypeStatic)
 }
 
 func (p *staticPolicy) Start(logger klog.Logger, s state.State) error {
+	logritelog.Default().Printf(">>> Entering Start(logger=%v,s=%v)", logger, s)
 	if err := p.validateState(logger, s); err != nil {
 		logger.Error(err, "Invalid state, please drain node and remove policy state file")
+	logritelog.Default().Printf("<<< Exiting Start(logger=%v,s=%v)", logger, s)
 		return err
 	}
 	return nil
@@ -115,8 +121,12 @@ func (p *staticPolicy) Start(logger klog.Logger, s state.State) error {
 // containers in the shared pool having no memory allocated, causing them to
 // fail.
 func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod) error {
+	logritelog.Default().Printf(">>> Entering validatePodScopeResources(logger=%v,pod=%v)", logger, pod)
 	podTotalMemory, err := getPodRequestedResources(logger, pod)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in validatePodScopeResources(logger=%v,pod=%v): %v", logger, pod, err)
+		logritelog.Default().Printf(">>> Entering getPodRequestedResources(logger=%v,pod=%v)", logger, pod)
+		logritelog.Default().Printf("<<< Exiting getPodRequestedResources(logger=%v,pod=%v)", logger, pod)
 		return err
 	}
 
@@ -130,6 +140,8 @@ func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod
 	for _, container := range pod.Spec.InitContainers {
 		containerReqs, err := getContainerRequestedResources(logger, pod, &container)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering getContainerRequestedResources(logger=%v,pod=%v,container=%v)", logger, pod, container)
+			logritelog.Default().Printf("<<< Exiting getContainerRequestedResources(logger=%v,pod=%v,container=%v)", logger, pod, container)
 			return err
 		}
 
@@ -183,6 +195,7 @@ func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting validatePodScopeResources(logger=%v,pod=%v)", logger, pod)
 	return nil
 }
 
@@ -191,6 +204,7 @@ func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod
 // The logic here allocates a single NUMA-aligned "bubble" of memory for the
 // entire pod. All containers within the pod will share this NUMA binding.
 func (p *staticPolicy) AllocatePod(logger klog.Logger, s state.State, pod *v1.Pod, operation lifecycle.Operation) (rerr error) {
+	logritelog.Default().Printf(">>> Entering AllocatePod(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "operation", operation)
 	logger.V(4).Info("AllocatePod called for pod-level managed pod")
 	if operation != lifecycle.AddOperation {
@@ -235,6 +249,8 @@ func (p *staticPolicy) AllocatePod(logger klog.Logger, s state.State, pod *v1.Po
 	if bestHint.NUMANodeAffinity == nil {
 		defaultHint, err := p.getDefaultHint(machineState, pod, podTotalMemory)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering getDefaultHint(machineState=%v,pod=%v,requestedResources=%v)", machineState, pod, requestedResources)
+			logritelog.Default().Printf("<<< Exiting getDefaultHint(machineState=%v,pod=%v,requestedResources=%v)", machineState, pod, requestedResources)
 			return err
 		}
 		if !defaultHint.Preferred && bestHint.Preferred {
@@ -246,6 +262,9 @@ func (p *staticPolicy) AllocatePod(logger klog.Logger, s state.State, pod *v1.Po
 	if !isAffinitySatisfyRequest(machineState, bestHint.NUMANodeAffinity, podTotalMemory) {
 		extendedHint, err := p.extendTopologyManagerHint(machineState, pod, podTotalMemory, bestHint.NUMANodeAffinity)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering extendTopologyManagerHint(machineState=%v,pod=%v,requestedResources=%v,mask=%v)", machineState, pod, requestedResources, mask)
+			logritelog.Default().Printf("extendTopologyManagerHint(machineState=%v,pod=%v,requestedResources=%v,mask=%v): filteredHints → %v", machineState, pod, requestedResources, mask, filteredHints)
+			logritelog.Default().Printf("<<< Exiting extendTopologyManagerHint(machineState=%v,pod=%v,requestedResources=%v,mask=%v)", machineState, pod, requestedResources, mask)
 			return err
 		}
 		if !extendedHint.Preferred && bestHint.Preferred {
@@ -403,10 +422,12 @@ func (p *staticPolicy) AllocatePod(logger klog.Logger, s state.State, pod *v1.Po
 	}
 
 	s.SetMachineState(machineState)
+	logritelog.Default().Printf("<<< Exiting AllocatePod(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 	return nil
 }
 
 func podMemoryAllocationToString(alloc map[string][]state.Block) string {
+	logritelog.Default().Printf(">>> Entering podMemoryAllocationToString(alloc=%v)", alloc)
 	if len(alloc) == 0 {
 		return ""
 	}
@@ -416,10 +437,12 @@ func podMemoryAllocationToString(alloc map[string][]state.Block) string {
 	}
 	// if we have gone so far, it means we have at least 1 alloc, so the cut is safe
 	repr := sb.String()[1:]
+	logritelog.Default().Printf("<<< Exiting podMemoryAllocationToString(alloc=%v)", alloc)
 	return "<" + repr + ">"
 }
 
 func memoryBlocksToString(blocks []state.Block) string {
+	logritelog.Default().Printf(">>> Entering memoryBlocksToString(blocks=%v)", blocks)
 	if len(blocks) == 0 {
 		return "[]"
 	}
@@ -430,11 +453,13 @@ func memoryBlocksToString(blocks []state.Block) string {
 	}
 	// Cut the leading comma
 	repr := sb.String()[1:]
+	logritelog.Default().Printf("<<< Exiting memoryBlocksToString(blocks=%v)", blocks)
 	return "[" + repr + "]"
 }
 
 // Allocate call is idempotent
 func (p *staticPolicy) Allocate(ctx context.Context, s state.State, pod *v1.Pod, container *v1.Container, operation lifecycle.Operation) (rerr error) {
+	logritelog.Default().Printf(">>> Entering Allocate(ctx=%v,s=%v,pod=%v,container=%v,operation=%v)", ctx, s, pod, container, operation)
 	// allocate the memory only for guaranteed pods
 	logger := klog.LoggerWithValues(klog.FromContext(ctx), "pod", klog.KObj(pod), "containerName", container.Name, "operation", operation)
 
@@ -562,10 +587,12 @@ func (p *staticPolicy) Allocate(ctx context.Context, s state.State, pod *v1.Pod,
 	metrics.ResourceManagerContainerAssignments.WithLabelValues(metrics.ResourceManagerMemory, metrics.ResourceManagerExclusiveNode).Inc()
 
 	logger.V(4).Info("Allocated exclusive memory")
+	logritelog.Default().Printf("<<< Exiting Allocate(ctx=%v,s=%v,pod=%v,container=%v,operation=%v)", ctx, s, pod, container, operation)
 	return nil
 }
 
 func (p *staticPolicy) updateMachineState(machineState state.NUMANodeMap, numaAffinity []int, resourceName v1.ResourceName, requestedSize uint64) {
+	logritelog.Default().Printf(">>> Entering updateMachineState(machineState=%v,numaAffinity=%v,resourceName=%v,requestedSize=%v)", machineState, numaAffinity, resourceName, requestedSize)
 	for _, nodeID := range numaAffinity {
 		machineState[nodeID].NumberOfAssignments++
 		machineState[nodeID].Cells = numaAffinity
@@ -593,10 +620,13 @@ func (p *staticPolicy) updateMachineState(machineState state.NUMANodeMap, numaAf
 		requestedSize -= nodeResourceMemoryState.Free
 		nodeResourceMemoryState.Reserved += nodeResourceMemoryState.Free
 		nodeResourceMemoryState.Free = 0
+		logritelog.Default().Printf("updateMachineState(machineState=%v,numaAffinity=%v,resourceName=%v,requestedSize=%v): nodeResourceMemoryState.Free → %v", machineState, numaAffinity, resourceName, requestedSize, nodeResourceMemoryState.Free)
 	}
+	logritelog.Default().Printf("<<< Exiting updateMachineState(machineState=%v,numaAffinity=%v,resourceName=%v,requestedSize=%v)", machineState, numaAffinity, resourceName, requestedSize)
 }
 
 func (p *staticPolicy) getPodReusableMemory(pod *v1.Pod, numaAffinity bitmask.BitMask, resourceName v1.ResourceName) uint64 {
+	logritelog.Default().Printf(">>> Entering getPodReusableMemory(pod=%v,numaAffinity=%v,resourceName=%v)", pod, numaAffinity, resourceName)
 	podReusableMemory, ok := p.initContainersReusableMemory[string(pod.UID)]
 	if !ok {
 		return 0
@@ -604,6 +634,7 @@ func (p *staticPolicy) getPodReusableMemory(pod *v1.Pod, numaAffinity bitmask.Bi
 
 	numaReusableMemory, ok := podReusableMemory[numaAffinity.String()]
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting getPodReusableMemory(pod=%v,numaAffinity=%v,resourceName=%v)", pod, numaAffinity, resourceName)
 		return 0
 	}
 
@@ -612,6 +643,7 @@ func (p *staticPolicy) getPodReusableMemory(pod *v1.Pod, numaAffinity bitmask.Bi
 
 // RemoveContainer call is idempotent
 func (p *staticPolicy) RemoveContainer(logger klog.Logger, s state.State, podUID string, containerName string) {
+	logritelog.Default().Printf(">>> Entering RemoveContainer(logger=%v,s=%v,podUID=%v,containerName=%v)", logger, s, podUID, containerName)
 	logger = klog.LoggerWithValues(logger, "podUID", podUID, "containerName", containerName)
 	logger.Info("RemoveContainer", "podUID", podUID, "containerName", containerName)
 
@@ -639,9 +671,11 @@ func (p *staticPolicy) RemoveContainer(logger klog.Logger, s state.State, podUID
 
 	p.releaseMemory(s, blocks)
 	logger.Info("Released container-level memory")
+	logritelog.Default().Printf("<<< Exiting RemoveContainer(logger=%v,s=%v,podUID=%v,containerName=%v)", logger, s, podUID, containerName)
 }
 
 func (p *staticPolicy) releaseMemory(s state.State, blocks []state.Block) {
+	logritelog.Default().Printf(">>> Entering releaseMemory(s=%v,blocks=%v)", s, blocks)
 	// Mutate machine memory state to update free and reserved memory
 	machineState := s.GetMachineState()
 	for _, b := range blocks {
@@ -672,6 +706,7 @@ func (p *staticPolicy) releaseMemory(s state.State, blocks []state.Block) {
 				releasedSize -= nodeResourceMemoryState.Reserved
 				nodeResourceMemoryState.Free += nodeResourceMemoryState.Reserved
 				nodeResourceMemoryState.Reserved = 0
+				logritelog.Default().Printf("releaseMemory(s=%v,blocks=%v): nodeResourceMemoryState.Reserved → %v", s, blocks, nodeResourceMemoryState.Reserved)
 				continue
 			}
 
@@ -683,9 +718,11 @@ func (p *staticPolicy) releaseMemory(s state.State, blocks []state.Block) {
 	}
 
 	s.SetMachineState(machineState)
+	logritelog.Default().Printf("<<< Exiting releaseMemory(s=%v,blocks=%v)", s, blocks)
 }
 
 func regenerateHints(logger klog.Logger, pod *v1.Pod, ctn *v1.Container, ctnBlocks []state.Block, reqRsrc map[v1.ResourceName]uint64) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering regenerateHints(logger=%v,pod=%v,ctn=%v,ctnBlocks=%v,reqRsrc=%v)", logger, pod, ctn, ctnBlocks, reqRsrc)
 	hints := map[string][]topologymanager.TopologyHint{}
 	for resourceName := range reqRsrc {
 		hints[string(resourceName)] = []topologymanager.TopologyHint{}
@@ -719,6 +756,7 @@ func regenerateHints(logger klog.Logger, pod *v1.Pod, ctn *v1.Container, ctnBloc
 			Preferred:        true,
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting regenerateHints(logger=%v,pod=%v,ctn=%v,ctnBlocks=%v,reqRsrc=%v)", logger, pod, ctn, ctnBlocks, reqRsrc)
 	return hints
 }
 
@@ -797,6 +835,7 @@ func getPodRequestedResources(logger klog.Logger, pod *v1.Pod) (map[v1.ResourceN
 }
 
 func (p *staticPolicy) GetPodTopologyHints(logger klog.Logger, s state.State, pod *v1.Pod, operation lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetPodTopologyHints(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "operation", operation)
 	if operation != lifecycle.AddOperation {
 		logger.V(2).Info("GetPodTopologyHints skipped, memory manager with static policy supports only add operation")
@@ -852,6 +891,7 @@ func (p *staticPolicy) GetPodTopologyHints(logger klog.Logger, s state.State, po
 	}
 
 	// the pod topology hints calculated only once for all containers, so no need to pass re-usable state
+	logritelog.Default().Printf("<<< Exiting GetPodTopologyHints(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 	return p.calculateHints(s.GetMachineState(), pod, reqRsrcs)
 }
 
@@ -859,6 +899,7 @@ func (p *staticPolicy) GetPodTopologyHints(logger klog.Logger, s state.State, po
 // and is consulted to achieve NUMA aware resource alignment among this
 // and other resource controllers.
 func (p *staticPolicy) GetTopologyHints(logger klog.Logger, s state.State, pod *v1.Pod, container *v1.Container, operation lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetTopologyHints(logger=%v,s=%v,pod=%v,container=%v,operation=%v)", logger, s, pod, container, operation)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "operation", operation)
 	if operation != lifecycle.AddOperation {
 		logger.V(2).Info("GetTopologyHints skipped, memory manager with static policy supports only add operation")
@@ -890,6 +931,7 @@ func (p *staticPolicy) GetTopologyHints(logger klog.Logger, s state.State, pod *
 	// memory allocated for the container. This might happen after a
 	// kubelet restart, for example.
 	if containerBlocks != nil {
+	logritelog.Default().Printf("<<< Exiting GetTopologyHints(logger=%v,s=%v,pod=%v,container=%v,operation=%v)", logger, s, pod, container, operation)
 		return regenerateHints(logger, pod, container, containerBlocks, requestedResources)
 	}
 
@@ -921,10 +963,12 @@ func getContainerRequestedResources(logger klog.Logger, pod *v1.Pod, container *
 }
 
 func (p *staticPolicy) calculateHints(machineState state.NUMANodeMap, pod *v1.Pod, requestedResources map[v1.ResourceName]uint64) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering calculateHints(machineState=%v,pod=%v,requestedResources=%v)", machineState, pod, requestedResources)
 	var numaNodes []int
 	for n := range machineState {
 		numaNodes = append(numaNodes, n)
 	}
+		logritelog.Default().Printf("calculateHints(machineState=%v,pod=%v,requestedResources=%v): numaNodes → %v", machineState, pod, requestedResources, numaNodes)
 	sort.Ints(numaNodes)
 
 	// Initialize minAffinitySize to include all NUMA Cells.
@@ -963,6 +1007,7 @@ func (p *staticPolicy) calculateHints(machineState state.NUMANodeMap, pod *v1.Po
 		if mask.Count() < minAffinitySize {
 			minAffinitySize = mask.Count()
 		}
+			logritelog.Default().Printf("calculateHints(machineState=%v,pod=%v,requestedResources=%v): minAffinitySize → %v", machineState, pod, requestedResources, minAffinitySize)
 
 		// the node already in group with another node, it can not be used for the single NUMA node allocation
 		if singleNUMAHint && len(machineState[maskBits[0]].Cells) > 1 {
@@ -1012,14 +1057,17 @@ func (p *staticPolicy) calculateHints(machineState state.NUMANodeMap, pod *v1.Po
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting calculateHints(machineState=%v,pod=%v,requestedResources=%v)", machineState, pod, requestedResources)
 	return hints
 }
 
 func (p *staticPolicy) isHintPreferred(maskBits []int, minAffinitySize int) bool {
+	logritelog.Default().Printf(">>> Entering isHintPreferred(maskBits=%v,minAffinitySize=%v)", maskBits, minAffinitySize)
 	return len(maskBits) == minAffinitySize
 }
 
 func areGroupsEqual(group1, group2 []int) bool {
+	logritelog.Default().Printf(">>> Entering areGroupsEqual(group1=%v,group2=%v)", group1, group2)
 	sort.Ints(group1)
 	sort.Ints(group2)
 
@@ -1032,10 +1080,12 @@ func areGroupsEqual(group1, group2 []int) bool {
 			return false
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting areGroupsEqual(group1=%v,group2=%v)", group1, group2)
 	return true
 }
 
 func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
+	logritelog.Default().Printf(">>> Entering validateState(logger=%v,s=%v)", logger, s)
 	machineState := s.GetMachineState()
 	memoryAssignments := s.GetMemoryAssignments()
 
@@ -1065,6 +1115,8 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 
 		for containerName, blocks := range container {
 			if err := p.updateExpectedMachineState(expectedMachineState, blocks, pod, containerName); err != nil {
+				logritelog.Default().Printf(">>> Entering getDefaultMachineState()")
+				logritelog.Default().Printf("<<< Exiting getDefaultMachineState()")
 				return err
 			}
 		}
@@ -1075,6 +1127,7 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 	// - adding or removing physical memory bank from the node
 	// - change of kubelet system-reserved, kube-reserved or pre-reserved-memory-zone parameters
 	if !areMachineStatesEqual(logger, machineState, expectedMachineState) {
+	logritelog.Default().Printf("<<< Exiting validateState(logger=%v,s=%v)", logger, s)
 		return fmt.Errorf("[memorymanager] the expected machine state is different from the real one")
 	}
 
@@ -1082,6 +1135,7 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 }
 
 func (p *staticPolicy) updateExpectedMachineState(expectedMachineState state.NUMANodeMap, blocks []state.Block, podUID, containerName string) error {
+	logritelog.Default().Printf(">>> Entering updateExpectedMachineState(expectedMachineState=%v,blocks=%v,podUID=%v,containerName=%v)", expectedMachineState, blocks, podUID, containerName)
 	for _, b := range blocks {
 		requestedSize := b.Size
 		for _, nodeID := range b.NUMAAffinity {
@@ -1092,6 +1146,7 @@ func (p *staticPolicy) updateExpectedMachineState(expectedMachineState state.NUM
 
 			nodeState.NumberOfAssignments++
 			nodeState.Cells = b.NUMAAffinity
+			logritelog.Default().Printf("updateExpectedMachineState(expectedMachineState=%v,blocks=%v,podUID=%v,containerName=%v): nodeState.Cells → %v", expectedMachineState, blocks, podUID, containerName, nodeState.Cells)
 
 			memoryState, ok := nodeState.MemoryMap[b.Type]
 			if !ok {
@@ -1119,12 +1174,15 @@ func (p *staticPolicy) updateExpectedMachineState(expectedMachineState state.NUM
 			requestedSize -= memoryState.Free
 			memoryState.Reserved += memoryState.Free
 			memoryState.Free = 0
+			logritelog.Default().Printf("updateExpectedMachineState(expectedMachineState=%v,blocks=%v,podUID=%v,containerName=%v): memoryState.Free → %v", expectedMachineState, blocks, podUID, containerName, memoryState.Free)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting updateExpectedMachineState(expectedMachineState=%v,blocks=%v,podUID=%v,containerName=%v)", expectedMachineState, blocks, podUID, containerName)
 	return nil
 }
 
 func areMachineStatesEqual(logger klog.Logger, ms1, ms2 state.NUMANodeMap) bool {
+	logritelog.Default().Printf(">>> Entering areMachineStatesEqual(logger=%v,ms1=%v,ms2=%v)", logger, ms1, ms2)
 	if len(ms1) != len(ms2) {
 		logger.Info("Node states were different", "lengthNode1", len(ms1), "lengthNode2", len(ms2))
 		return false
@@ -1182,10 +1240,12 @@ func areMachineStatesEqual(logger klog.Logger, ms1, ms2 state.NUMANodeMap) bool 
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting areMachineStatesEqual(logger=%v,ms1=%v,ms2=%v)", logger, ms1, ms2)
 	return true
 }
 
 func areMemoryStatesEqual(logger klog.Logger, memoryState1, memoryState2 *state.MemoryTable, nodeID int, resourceName v1.ResourceName) bool {
+	logritelog.Default().Printf(">>> Entering areMemoryStatesEqual(logger=%v,memoryState1=%v,memoryState2=%v,nodeID=%v,resourceName=%v)", logger, memoryState1, memoryState2, nodeID, resourceName)
 	loggerWithValues := klog.LoggerWithValues(logger, "node", nodeID, "resource", resourceName, "memoryState1", *memoryState1, "memoryState2", *memoryState2)
 	if memoryState1.TotalMemSize != memoryState2.TotalMemSize {
 		logger.Info("Memory states for the NUMA node and resource are different", "field", "TotalMemSize", "TotalMemSize1", memoryState1.TotalMemSize, "TotalMemSize2", memoryState2.TotalMemSize)
@@ -1199,6 +1259,7 @@ func areMemoryStatesEqual(logger klog.Logger, memoryState1, memoryState2 *state.
 
 	if memoryState1.Allocatable != memoryState2.Allocatable {
 		loggerWithValues.Info("Memory states for the NUMA node and resource are different", "field", "Allocatable", "Allocatable1", memoryState1.Allocatable, "Allocatable2", memoryState2.Allocatable)
+	logritelog.Default().Printf("<<< Exiting areMemoryStatesEqual(logger=%v,memoryState1=%v,memoryState2=%v,nodeID=%v,resourceName=%v)", logger, memoryState1, memoryState2, nodeID, resourceName)
 		return false
 	}
 	return true
@@ -1254,12 +1315,15 @@ func (p *staticPolicy) getDefaultMachineState() state.NUMANodeMap {
 }
 
 func (p *staticPolicy) getResourceSystemReserved(nodeID int, resourceName v1.ResourceName) uint64 {
+	logritelog.Default().Printf(">>> Entering getResourceSystemReserved(nodeID=%v,resourceName=%v)", nodeID, resourceName)
 	var systemReserved uint64
 	if nodeSystemReserved, ok := p.systemReserved[nodeID]; ok {
 		if nodeMemorySystemReserved, ok := nodeSystemReserved[resourceName]; ok {
 			systemReserved = nodeMemorySystemReserved
+			logritelog.Default().Printf("getResourceSystemReserved(nodeID=%v,resourceName=%v): systemReserved → %v", nodeID, resourceName, systemReserved)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting getResourceSystemReserved(nodeID=%v,resourceName=%v)", nodeID, resourceName)
 	return systemReserved
 }
 
@@ -1274,6 +1338,7 @@ func (p *staticPolicy) getDefaultHint(machineState state.NUMANodeMap, pod *v1.Po
 }
 
 func isAffinitySatisfyRequest(machineState state.NUMANodeMap, mask bitmask.BitMask, requestedResources map[v1.ResourceName]uint64) bool {
+	logritelog.Default().Printf(">>> Entering isAffinitySatisfyRequest(machineState=%v,mask=%v,requestedResources=%v)", machineState, mask, requestedResources)
 	totalFreeSize := map[v1.ResourceName]uint64{}
 	for _, nodeID := range mask.GetBits() {
 		for resourceName := range requestedResources {
@@ -1291,6 +1356,7 @@ func isAffinitySatisfyRequest(machineState state.NUMANodeMap, mask bitmask.BitMa
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting isAffinitySatisfyRequest(machineState=%v,mask=%v,requestedResources=%v)", machineState, mask, requestedResources)
 	return true
 }
 
@@ -1320,6 +1386,7 @@ func (p *staticPolicy) extendTopologyManagerHint(machineState state.NUMANodeMap,
 }
 
 func isHintInGroup(hint []int, group []int) bool {
+	logritelog.Default().Printf(">>> Entering isHintInGroup(hint=%v,group=%v)", hint, group)
 	sort.Ints(hint)
 	sort.Ints(group)
 
@@ -1335,15 +1402,18 @@ func isHintInGroup(hint []int, group []int) bool {
 		hintIndex++
 	}
 
+	logritelog.Default().Printf("<<< Exiting isHintInGroup(hint=%v,group=%v)", hint, group)
 	return hintIndex == len(hint)
 }
 
 func findBestHint(hints []topologymanager.TopologyHint) *topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering findBestHint(hints=%v)", hints)
 	// try to find the preferred hint with the minimal number of NUMA nodes, relevant for the restricted policy
 	bestHint := topologymanager.TopologyHint{}
 	for _, hint := range hints {
 		if bestHint.NUMANodeAffinity == nil {
 			bestHint = hint
+			logritelog.Default().Printf("findBestHint(hints=%v): bestHint → %v", hints, bestHint)
 			continue
 		}
 
@@ -1358,11 +1428,13 @@ func findBestHint(hints []topologymanager.TopologyHint) *topologymanager.Topolog
 			bestHint = hint
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting findBestHint(hints=%v)", hints)
 	return &bestHint
 }
 
 // GetAllocatableMemory returns the amount of allocatable memory for each NUMA node
 func (p *staticPolicy) GetAllocatableMemory(s state.State) []state.Block {
+	logritelog.Default().Printf(">>> Entering GetAllocatableMemory(s=%v)", s)
 	var allocatableMemory []state.Block
 	machineState := s.GetMachineState()
 	for numaNodeID, numaNodeState := range machineState {
@@ -1378,11 +1450,14 @@ func (p *staticPolicy) GetAllocatableMemory(s state.State) []state.Block {
 			}
 			allocatableMemory = append(allocatableMemory, block)
 		}
+			logritelog.Default().Printf("GetAllocatableMemory(s=%v): allocatableMemory → %v", s, allocatableMemory)
 	}
+	logritelog.Default().Printf("<<< Exiting GetAllocatableMemory(s=%v)", s)
 	return allocatableMemory
 }
 
 func (p *staticPolicy) updatePodReusableMemory(pod *v1.Pod, container *v1.Container, memoryBlocks []state.Block) {
+	logritelog.Default().Printf(">>> Entering updatePodReusableMemory(pod=%v,container=%v,memoryBlocks=%v)", pod, container, memoryBlocks)
 	podUID := string(pod.UID)
 
 	// If pod entries to m.initContainersReusableMemory other than the current pod exist, delete them.
@@ -1411,6 +1486,8 @@ func (p *staticPolicy) updatePodReusableMemory(pod *v1.Pod, container *v1.Contai
 		}
 
 		return
+		logritelog.Default().Printf(">>> Entering isRegularInitContainer(pod=%v,container=%v)", pod, container)
+		logritelog.Default().Printf("<<< Exiting isRegularInitContainer(pod=%v,container=%v)", pod, container)
 	}
 
 	// update re-usable memory once it used by the app container
@@ -1424,9 +1501,11 @@ func (p *staticPolicy) updatePodReusableMemory(pod *v1.Pod, container *v1.Contai
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting updatePodReusableMemory(pod=%v,container=%v,memoryBlocks=%v)", pod, container, memoryBlocks)
 }
 
 func (p *staticPolicy) updateInitContainersMemoryBlocks(logger klog.Logger, s state.State, pod *v1.Pod, container *v1.Container, containerMemoryBlocks []state.Block) {
+	logritelog.Default().Printf(">>> Entering updateInitContainersMemoryBlocks(logger=%v,s=%v,pod=%v,container=%v,containerMemoryBlocks=%v)", logger, s, pod, container, containerMemoryBlocks)
 	podUID := string(pod.UID)
 
 	for _, containerBlock := range containerMemoryBlocks {
@@ -1472,25 +1551,30 @@ func (p *staticPolicy) updateInitContainersMemoryBlocks(logger klog.Logger, s st
 				} else {
 					blockSize -= initContainerBlock.Size
 					initContainerBlock.Size = 0
+					logritelog.Default().Printf("updateInitContainersMemoryBlocks(logger=%v,s=%v,pod=%v,container=%v,containerMemoryBlocks=%v): initContainerBlock.Size → %v", logger, s, pod, container, containerMemoryBlocks, initContainerBlock.Size)
 				}
 			}
 
 			s.SetMemoryBlocks(podUID, initContainer.Name, initContainerBlocks)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting updateInitContainersMemoryBlocks(logger=%v,s=%v,pod=%v,container=%v,containerMemoryBlocks=%v)", logger, s, pod, container, containerMemoryBlocks)
 }
 
 func isRegularInitContainer(pod *v1.Pod, container *v1.Container) bool {
+	logritelog.Default().Printf(">>> Entering isRegularInitContainer(pod=%v,container=%v)", pod, container)
 	for _, initContainer := range pod.Spec.InitContainers {
 		if initContainer.Name == container.Name {
 			return !podutil.IsRestartableInitContainer(&initContainer)
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting isRegularInitContainer(pod=%v,container=%v)", pod, container)
 	return false
 }
 
 func isNUMAAffinitiesEqual(logger klog.Logger, numaAffinity1, numaAffinity2 []int) bool {
+	logritelog.Default().Printf(">>> Entering isNUMAAffinitiesEqual(logger=%v,numaAffinity1=%v,numaAffinity2=%v)", logger, numaAffinity1, numaAffinity2)
 	bitMask1, err := bitmask.NewBitMask(numaAffinity1...)
 	if err != nil {
 		logger.Error(err, "failed to create bit mask", "numaAffinity1", numaAffinity1)
@@ -1500,6 +1584,7 @@ func isNUMAAffinitiesEqual(logger klog.Logger, numaAffinity1, numaAffinity2 []in
 	bitMask2, err := bitmask.NewBitMask(numaAffinity2...)
 	if err != nil {
 		logger.Error(err, "failed to create bit mask", "numaAffinity2", numaAffinity2)
+	logritelog.Default().Printf("<<< Exiting isNUMAAffinitiesEqual(logger=%v,numaAffinity1=%v,numaAffinity2=%v)", logger, numaAffinity1, numaAffinity2)
 		return false
 	}
 
@@ -1507,6 +1592,7 @@ func isNUMAAffinitiesEqual(logger klog.Logger, numaAffinity1, numaAffinity2 []in
 }
 
 func isAffinityViolatingNUMAAllocations(machineState state.NUMANodeMap, mask bitmask.BitMask) bool {
+	logritelog.Default().Printf(">>> Entering isAffinityViolatingNUMAAllocations(machineState=%v,mask=%v)", machineState, mask)
 	maskBits := mask.GetBits()
 	singleNUMAHint := len(maskBits) == 1
 	for _, nodeID := range mask.GetBits() {
@@ -1526,5 +1612,6 @@ func isAffinityViolatingNUMAAllocations(machineState state.NUMANodeMap, mask bit
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting isAffinityViolatingNUMAAllocations(machineState=%v,mask=%v)", machineState, mask)
 	return false
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"fmt"
@@ -39,20 +40,27 @@ type recordingTypedHandler struct {
 }
 
 func (r *recordingTypedHandler) OnAdd(obj *v1.Pod, isInInitialList bool) {
+	logritelog.Default().Printf(">>> Entering OnAdd(obj=%v,isInInitialList=%v)", obj, isInInitialList)
 	r.added = append(r.added, obj)
 	r.addedInitial = append(r.addedInitial, isInInitialList)
+	logritelog.Default().Printf("<<< Exiting OnAdd(obj=%v,isInInitialList=%v)", obj, isInInitialList)
 }
 
 func (r *recordingTypedHandler) OnUpdate(oldObj, newObj *v1.Pod) {
+	logritelog.Default().Printf(">>> Entering OnUpdate(oldObj=%v,newObj=%v)", oldObj, newObj)
 	r.updatedOld = append(r.updatedOld, oldObj)
 	r.updatedNew = append(r.updatedNew, newObj)
+	logritelog.Default().Printf("<<< Exiting OnUpdate(oldObj=%v,newObj=%v)", oldObj, newObj)
 }
 
 func (r *recordingTypedHandler) OnDelete(obj DeletedObject[*v1.Pod]) {
+	logritelog.Default().Printf(">>> Entering OnDelete(obj=%v)", obj)
 	r.deleted = append(r.deleted, obj)
+	logritelog.Default().Printf("<<< Exiting OnDelete(obj=%v)", obj)
 }
 
 func TestTypedResourceEventHandlerFuncs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedResourceEventHandlerFuncs(t=%v)", t)
 	pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod"}}
 	oldPod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "old-pod"}}
 
@@ -67,16 +75,19 @@ func TestTypedResourceEventHandlerFuncs(t *testing.T) {
 				added = append(added, obj)
 			},
 			UpdateFunc: func(o, n *v1.Pod) {
+				logritelog.Default().Printf("TestTypedResourceEventHandlerFuncs(t=%v): added → %v", t, added)
 				updatedOld, updatedNew = o, n
 			},
 			DeleteFunc: func(obj DeletedObject[*v1.Pod]) {
 				deleted = obj
+				logritelog.Default().Printf("TestTypedResourceEventHandlerFuncs(t=%v): deleted → %v", t, deleted)
 			},
 		}
 
 		funcs.OnAdd(pod, true)
 		assert.Equal(t, []*v1.Pod{pod}, added)
 		addedInitial = true // AddFunc doesn't get isInInitialList, only presence is checked above
+		logritelog.Default().Printf("TestTypedResourceEventHandlerFuncs(t=%v): addedInitial → %v", t, addedInitial)
 		_ = addedInitial
 
 		funcs.OnUpdate(oldPod, pod)
@@ -98,9 +109,11 @@ func TestTypedResourceEventHandlerFuncs(t *testing.T) {
 
 	// Compile-time and runtime check that the type implements the interface.
 	var _ TypedResourceEventHandler[*v1.Pod] = TypedResourceEventHandlerFuncs[*v1.Pod]{}
+	logritelog.Default().Printf("<<< Exiting TestTypedResourceEventHandlerFuncs(t=%v)", t)
 }
 
 func TestTypedResourceEventHandlerDetailedFuncs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedResourceEventHandlerDetailedFuncs(t=%v)", t)
 	pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod"}}
 	oldPod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "old-pod"}}
 
@@ -113,6 +126,8 @@ func TestTypedResourceEventHandlerDetailedFuncs(t *testing.T) {
 		funcs := TypedResourceEventHandlerDetailedFuncs[*v1.Pod]{
 			AddFunc: func(obj *v1.Pod, isInInitialList bool) {
 				added = obj
+				logritelog.Default().Printf("TestTypedResourceEventHandlerDetailedFuncs(t=%v): added → %v", t, added)
+				logritelog.Default().Printf("TestTypedResourceEventHandlerDetailedFuncs(t=%v): addedInitial → %v", t, addedInitial)
 				addedInitial = isInInitialList
 			},
 			UpdateFunc: func(o, n *v1.Pod) {
@@ -120,6 +135,7 @@ func TestTypedResourceEventHandlerDetailedFuncs(t *testing.T) {
 			},
 			DeleteFunc: func(obj DeletedObject[*v1.Pod]) {
 				deleted = obj
+				logritelog.Default().Printf("TestTypedResourceEventHandlerDetailedFuncs(t=%v): deleted → %v", t, deleted)
 			},
 		}
 
@@ -148,9 +164,11 @@ func TestTypedResourceEventHandlerDetailedFuncs(t *testing.T) {
 	})
 
 	var _ TypedResourceEventHandler[*v1.Pod] = TypedResourceEventHandlerDetailedFuncs[*v1.Pod]{}
+	logritelog.Default().Printf("<<< Exiting TestTypedResourceEventHandlerDetailedFuncs(t=%v)", t)
 }
 
 func TestTypedFilteringResourceEventHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedFilteringResourceEventHandler(t=%v)", t)
 	oldPod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "old"}}
 	newPod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "new"}}
 
@@ -264,9 +282,11 @@ func TestTypedFilteringResourceEventHandler(t *testing.T) {
 
 	// Compile-time and runtime check that the type implements the interface.
 	var _ TypedResourceEventHandler[*v1.Pod] = TypedFilteringResourceEventHandler[*v1.Pod]{}
+	logritelog.Default().Printf("<<< Exiting TestTypedFilteringResourceEventHandler(t=%v)", t)
 }
 
 func TestTypedResourceEventHandlerAdapter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedResourceEventHandlerAdapter(t=%v)", t)
 	pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod"}}
 	oldPod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "old-pod"}}
 
@@ -321,9 +341,11 @@ func TestTypedResourceEventHandlerAdapter(t *testing.T) {
 	})
 
 	var _ ResourceEventHandler = &typedResourceEventHandler[*v1.Pod]{}
+	logritelog.Default().Printf("<<< Exiting TestTypedResourceEventHandlerAdapter(t=%v)", t)
 }
 
 func TestTypedIndexer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedIndexer(t=%v)", t)
 	pod1 := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "pod1", Labels: map[string]string{"foo": "bar"}}}
 	pod2 := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "pod2", Labels: map[string]string{"foo": "bar"}}}
 
@@ -368,6 +390,7 @@ func TestTypedIndexer(t *testing.T) {
 	})
 
 	var _ TypedIndexer[*v1.Pod] = typedIndexer[*v1.Pod]{}
+	logritelog.Default().Printf("<<< Exiting TestTypedIndexer(t=%v)", t)
 }
 
 // fakeSharedIndexInformer is a minimal SharedIndexInformer stand-in that
@@ -385,20 +408,27 @@ type fakeSharedIndexInformer struct {
 }
 
 func (f *fakeSharedIndexInformer) AddEventHandlerWithOptions(handler ResourceEventHandler, options HandlerOptions) (ResourceEventHandlerRegistration, error) {
+	logritelog.Default().Printf(">>> Entering AddEventHandlerWithOptions(handler=%v,options=%v)", handler, options)
 	f.handlerOptions = append(f.handlerOptions, options)
+	logritelog.Default().Printf("<<< Exiting AddEventHandlerWithOptions(handler=%v,options=%v)", handler, options)
 	return nil, nil
 }
 
 func (f *fakeSharedIndexInformer) AddIndexers(indexers Indexers) error {
+	logritelog.Default().Printf(">>> Entering AddIndexers(indexers=%v)", indexers)
+	logritelog.Default().Printf("AddIndexers(indexers=%v): f.addedIndexers → %v", indexers, f.addedIndexers)
+	logritelog.Default().Printf("<<< Exiting AddIndexers(indexers=%v)", indexers)
 	f.addedIndexers = indexers
 	return f.addIndexersErr
 }
 
 func (f *fakeSharedIndexInformer) GetIndexer() Indexer {
+	logritelog.Default().Printf(">>> Entering GetIndexer()")
 	return f.indexer
 }
 
 func TestTypedSharedIndexInformerAddTypedEventHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedSharedIndexInformerAddTypedEventHandler(t=%v)", t)
 	period := time.Minute
 
 	for _, tc := range []struct {
@@ -437,9 +467,11 @@ func TestTypedSharedIndexInformerAddTypedEventHandler(t *testing.T) {
 			assert.Equal(t, tc.want, fake.handlerOptions[0])
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestTypedSharedIndexInformerAddTypedEventHandler(t=%v)", t)
 }
 
 func TestTypedSharedIndexInformerAddTypedIndexers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedSharedIndexInformerAddTypedIndexers(t=%v)", t)
 	pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod"}}
 
 	fake := &fakeSharedIndexInformer{}
@@ -460,9 +492,12 @@ func TestTypedSharedIndexInformerAddTypedIndexers(t *testing.T) {
 	fake.addIndexersErr = fmt.Errorf("boom")
 	err = typed.AddTypedIndexers(TypedIndexers[*v1.Pod]{})
 	assert.EqualError(t, err, "boom")
+	logritelog.Default().Printf("TestTypedSharedIndexInformerAddTypedIndexers(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestTypedSharedIndexInformerAddTypedIndexers(t=%v)", t)
 }
 
 func TestTypedSharedIndexInformerGetTypedIndexer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedSharedIndexInformerGetTypedIndexer(t=%v)", t)
 	pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "pod"}}
 	raw := NewIndexer(MetaNamespaceKeyFunc, Indexers{
 		"name": func(obj interface{}) ([]string, error) {
@@ -482,9 +517,11 @@ func TestTypedSharedIndexInformerGetTypedIndexer(t *testing.T) {
 	res, err = typedIndexer.ByTypedIndex("name", "pod")
 	require.NoError(t, err)
 	assert.Equal(t, []*v1.Pod{pod}, res)
+	logritelog.Default().Printf("<<< Exiting TestTypedSharedIndexInformerGetTypedIndexer(t=%v)", t)
 }
 
 func TestTypedIndexersToIndexers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypedIndexersToIndexers(t=%v)", t)
 	pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod"}}
 
 	untyped := TypedIndexersToIndexers(TypedIndexers[*v1.Pod]{
@@ -495,5 +532,7 @@ func TestTypedIndexersToIndexers(t *testing.T) {
 	require.Contains(t, untyped, "name")
 	values, err := untyped["name"](pod)
 	require.NoError(t, err)
+	logger = klog.LoggerWithName(logger, "TestLogger")
 	assert.Equal(t, []string{"pod"}, values)
+	logritelog.Default().Printf("<<< Exiting TestTypedIndexersToIndexers(t=%v)", t)
 }

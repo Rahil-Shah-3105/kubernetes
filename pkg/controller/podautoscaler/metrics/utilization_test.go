@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"fmt"
@@ -37,6 +38,7 @@ type resourceUtilizationRatioTestCase struct {
 }
 
 func TestResourceUtilizationRatio(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceUtilizationRatio(t=%v)", t)
 	testCases := []resourceUtilizationRatioTestCase{
 		{
 			name: "base case",
@@ -103,11 +105,13 @@ func TestResourceUtilizationRatio(t *testing.T) {
 				return
 			}
 			require.NoError(t, actualErr, "there should be no error retrieving the utilization ratio")
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.InEpsilon(t, tc.expectedUtilizationRatio, actualUtilizationRatio, 0.01, "the utilization ratios should be as expected")
 			assert.Equal(t, tc.expectedCurrentUtilization, actualCurrentUtilization, "the current utilization should be as expected")
 			assert.Equal(t, tc.expectedRawAverageValue, actualRawAverageValue, "the raw average value should be as expected")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestResourceUtilizationRatio(t=%v)", t)
 }
 
 type metricUsageRatioTestCase struct {
@@ -120,6 +124,7 @@ type metricUsageRatioTestCase struct {
 }
 
 func TestMetricUsageRatio(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMetricUsageRatio(t=%v)", t)
 	// TODO: add more unit tests
 	testCases := []metricUsageRatioTestCase{
 		{
@@ -139,4 +144,5 @@ func TestMetricUsageRatio(t *testing.T) {
 			assert.Equal(t, tc.expectedCurrentUsage, actualCurrentUsage, "the current usage should be as expected")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMetricUsageRatio(t=%v)", t)
 }

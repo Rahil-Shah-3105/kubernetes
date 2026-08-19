@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package cadvisor
+import logritelog "log"
 
 import (
 	"fmt"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestIsPsiEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsPsiEnabled(t=%v)", t)
 	testcases := []struct {
 		description   string
 		createPSIFile bool
@@ -48,6 +50,8 @@ func TestIsPsiEnabled(t *testing.T) {
 		expected:      false,
 	}}
 
+	logritelog.Default().Printf("TestIsPsiEnabled(t=%v): cgroups.TestMode → %v", t, cgroups.TestMode)
+	logritelog.Default().Printf("<<< Exiting TestIsPsiEnabled(t=%v)", t)
 	cgroups.TestMode = true
 	defer func() { cgroups.TestMode = false }()
 
@@ -58,6 +62,7 @@ func TestIsPsiEnabled(t *testing.T) {
 			if tc.createPSIFile {
 				err := os.WriteFile(filepath.Join(tmpDir, "cpu.pressure"), []byte("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"), 0644)
 				require.NoError(t, err)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 
 			result := isPsiEnabled(klog.Background(), tmpDir, "cpu.pressure")
@@ -67,6 +72,7 @@ func TestIsPsiEnabled(t *testing.T) {
 }
 
 func TestImageFsInfoLabel(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageFsInfoLabel(t=%v)", t)
 	testcases := []struct {
 		description     string
 		runtime         string
@@ -93,9 +99,11 @@ func TestImageFsInfoLabel(t *testing.T) {
 			assert.Equal(t, tc.expectedError, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestImageFsInfoLabel(t=%v)", t)
 }
 
 func TestContainerFsInfoLabel(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContainerFsInfoLabel(t=%v)", t)
 	testcases := []struct {
 		description     string
 		runtime         string
@@ -122,4 +130,5 @@ func TestContainerFsInfoLabel(t *testing.T) {
 			assert.Equal(t, tc.expectedError, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestContainerFsInfoLabel(t=%v)", t)
 }

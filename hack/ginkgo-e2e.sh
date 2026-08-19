@@ -59,6 +59,7 @@ export KUBECTL KUBE_CONFIG_FILE
 source "${KUBE_ROOT}/cluster/kube-util.sh"
 
 function detect-master-from-kubeconfig() {
+	echo ">>> Entering detect()" >&2
     export KUBECONFIG=${KUBECONFIG:-$DEFAULT_KUBECONFIG}
 
     local cc
@@ -69,6 +70,7 @@ function detect-master-from-kubeconfig() {
     local cluster
     cluster=$("${KUBE_ROOT}/cluster/kubectl.sh" config view -o jsonpath="{.contexts[?(@.name == \"${cc}\")].context.cluster}")
     KUBE_MASTER_URL=$("${KUBE_ROOT}/cluster/kubectl.sh" config view -o jsonpath="{.clusters[?(@.name == \"${cluster}\")].cluster.server}")
+	echo "<<< Exiting detect()" >&2
 }
 
 # ---- Do cloud-provider-specific setup
@@ -233,7 +235,9 @@ fi
 # without having to kill the test run.
 GINKGO_CLI_PID=
 signal_handler() {
+echo ">>> Entering signal_handler()" >&2
   if [ -n "${GINKGO_CLI_PID}" ]; then
+	echo "<<< Exiting signal_handler()" >&2
     cat <<EOF
 
 *** $0: received $1 signal -> asking Ginkgo to stop.

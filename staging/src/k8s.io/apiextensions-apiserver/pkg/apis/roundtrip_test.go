@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package api
+import logritelog "log"
 
 import (
 	"reflect"
@@ -42,9 +43,11 @@ var groups = []runtime.SchemeBuilder{
 }
 
 func TestCompatibility(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCompatibility(t=%v)", t)
 	scheme := runtime.NewScheme()
 	for _, builder := range groups {
 		require.NoError(t, builder.AddToScheme(scheme))
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	}
 
 	opts := roundtrip.NewCompatibilityTestOptions(scheme)
@@ -67,13 +70,17 @@ func TestCompatibility(t *testing.T) {
 		if gvk.Group == apiextensionsv1.SchemeGroupVersion.Group {
 			filteredKinds = append(filteredKinds, gvk)
 		}
+			logritelog.Default().Printf("TestCompatibility(t=%v): filteredKinds → %v", t, filteredKinds)
 	}
 	opts.Kinds = filteredKinds
+	logritelog.Default().Printf("TestCompatibility(t=%v): opts.Kinds → %v", t, opts.Kinds)
 
 	opts.Run(t)
+	logritelog.Default().Printf("<<< Exiting TestCompatibility(t=%v)", t)
 }
 
 func TestRoundtripToUnstructured(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRoundtripToUnstructured(t=%v)", t)
 	scheme := runtime.NewScheme()
 	install.Install(scheme)
 	roundtrip.RoundtripToUnstructured(t, scheme,
@@ -127,4 +134,5 @@ func TestRoundtripToUnstructured(t *testing.T) {
 			apiextensionsv1beta1.SchemeGroupVersion.WithKind("ConversionReview"),
 		),
 	)
+	logritelog.Default().Printf("<<< Exiting TestRoundtripToUnstructured(t=%v)", t)
 }

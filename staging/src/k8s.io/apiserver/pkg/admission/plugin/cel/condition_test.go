@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cel
+import logritelog "log"
 
 import (
 	"context"
@@ -51,14 +52,17 @@ type testCondition struct {
 }
 
 func (tc *testCondition) GetExpression() string {
+	logritelog.Default().Printf(">>> Entering GetExpression()")
 	return tc.Expression
 }
 
 func (tc *testCondition) ReturnTypes() []*celgo.Type {
+	logritelog.Default().Printf(">>> Entering ReturnTypes()")
 	return []*celgo.Type{celgo.BoolType}
 }
 
 func TestCompile(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCompile(t=%v)", t)
 	cases := []struct {
 		name             string
 		validation       []ExpressionAccessor
@@ -125,11 +129,14 @@ func TestCompile(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCompile(t=%v)", t)
 }
 
 func TestCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCondition(t=%v)", t)
 	simpleLabelSelector, err := labels.NewRequirement("apple", selection.Equals, []string{"banana"})
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestCondition(t=%v): %v", t, err)
 		panic(err)
 	}
 
@@ -858,6 +865,7 @@ func TestCondition(t *testing.T) {
 
 			if tc.testPerCallLimit == 0 {
 				tc.testPerCallLimit = celconfig.PerCallLimit
+				logritelog.Default().Printf("TestCondition(t=%v): tc.testPerCallLimit → %v", t, tc.testPerCallLimit)
 			}
 			compatibilityVersion := tc.compatibilityVersion
 			if compatibilityVersion == nil {
@@ -917,9 +925,11 @@ func TestCondition(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCondition(t=%v)", t)
 }
 
 func TestRuntimeCELCostBudget(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeCELCostBudget(t=%v)", t)
 	checkCost := int64(350000)
 
 	configMapParams := &corev1.ConfigMap{
@@ -1295,11 +1305,13 @@ func TestRuntimeCELCostBudget(t *testing.T) {
 
 			versionedAttr, err := admission.NewVersionedAttributes(tc.attributes, tc.attributes.GetKind(), newObjectInterfacesForTest())
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestRuntimeCELCostBudget(t=%v): %v", t, err)
 				t.Fatalf("unexpected error on conversion: %v", err)
 			}
 
 			if tc.testRuntimeCELCostBudget < 0 {
 				tc.testRuntimeCELCostBudget = celconfig.RuntimeCELCostBudget
+				logritelog.Default().Printf("TestRuntimeCELCostBudget(t=%v): tc.testRuntimeCELCostBudget → %v", t, tc.testRuntimeCELCostBudget)
 			}
 			optionalVars := OptionalVariableBindings{VersionedParams: tc.params, Authorizer: tc.authorizer}
 			ctx := context.TODO()
@@ -1309,6 +1321,7 @@ func TestRuntimeCELCostBudget(t *testing.T) {
 				for _, evalResult := range evalResults {
 					if evalResult.Error != nil && strings.Contains(evalResult.Error.Error(), "operation cancelled: actual cost limit exceeded") {
 						hasCostErr = true
+						logritelog.Default().Printf("TestRuntimeCELCostBudget(t=%v): hasCostErr → %v", t, hasCostErr)
 						break
 					}
 				}
@@ -1336,16 +1349,20 @@ func TestRuntimeCELCostBudget(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRuntimeCELCostBudget(t=%v)", t)
 }
 
 // newObjectInterfacesForTest returns an ObjectInterfaces appropriate for test cases in this file.
 func newObjectInterfacesForTest() admission.ObjectInterfaces {
+	logritelog.Default().Printf(">>> Entering newObjectInterfacesForTest()")
 	scheme := runtime.NewScheme()
 	corev1.AddToScheme(scheme)
+	logritelog.Default().Printf("<<< Exiting newObjectInterfacesForTest()")
 	return admission.NewObjectInterfacesFromScheme(scheme)
 }
 
 func newValidAttribute(object runtime.Object, isDelete bool) admission.Attributes {
+	logritelog.Default().Printf(">>> Entering newValidAttribute(object=%v,isDelete=%v)", object, isDelete)
 	var oldObject runtime.Object
 	if !isDelete {
 		if object == nil {
@@ -1370,11 +1387,13 @@ func newValidAttribute(object runtime.Object, isDelete bool) admission.Attribute
 			},
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting newValidAttribute(object=%v,isDelete=%v)", object, isDelete)
 	return admission.NewAttributesRecord(object, oldObject, schema.GroupVersionKind{}, "default", "foo", schema.GroupVersionResource{}, "", admission.Create, &metav1.CreateOptions{}, false, nil)
 
 }
 
 func TestCompilationErrors(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCompilationErrors(t=%v)", t)
 	cases := []struct {
 		name     string
 		results  []CompilationResult
@@ -1459,6 +1478,7 @@ func TestCompilationErrors(t *testing.T) {
 				t.Fatalf("unexpected nil value returned")
 			}
 			require.Equal(t, len(compilationErrors), len(tc.expected))
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 
 			for i, expectedError := range tc.expected {
 				if expectedError.Error() != compilationErrors[i].Error() {
@@ -1467,12 +1487,14 @@ func TestCompilationErrors(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCompilationErrors(t=%v)", t)
 }
 
 var denyAll = fakeAuthorizer{defaultResult: authorizerResult{decision: authorizer.DecisionDeny, reason: "fake reason", err: nil}}
 var errorAll = fakeAuthorizer{defaultResult: authorizerResult{decision: authorizer.DecisionNoOpinion, reason: "", err: fmt.Errorf("fake authz error")}}
 
 func newAuthzAllowMatch(match authorizer.AttributesRecord) fakeAuthorizer {
+	logritelog.Default().Printf(">>> Entering newAuthzAllowMatch(match=%v)", match)
 	return fakeAuthorizer{
 		match: &authorizerMatch{
 			match:            match,
@@ -1499,6 +1521,7 @@ type authorizerMatch struct {
 }
 
 func (f fakeAuthorizer) Authorize(ctx context.Context, a authorizer.Attributes) (authorizer.Decision, string, error) {
+	logritelog.Default().Printf(">>> Entering Authorize(ctx=%v,a=%v)", ctx, a)
 	if f.match != nil {
 		other, ok := a.(*authorizer.AttributesRecord)
 		if !ok {
@@ -1511,10 +1534,12 @@ func (f fakeAuthorizer) Authorize(ctx context.Context, a authorizer.Attributes) 
 			return f.match.decision, f.match.reason, f.match.err
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Authorize(ctx=%v,a=%v)", ctx, a)
 	return f.defaultResult.decision, f.defaultResult.reason, f.defaultResult.err
 }
 
 func endpointCreateAttributes() admission.Attributes {
+	logritelog.Default().Printf(">>> Entering endpointCreateAttributes()")
 	name := "endpoints1"
 	namespace := "default"
 	var object, oldObject runtime.Object
@@ -1534,11 +1559,14 @@ func endpointCreateAttributes() admission.Attributes {
 	}
 	gvk := schema.GroupVersionKind{Group: "", Version: "v1", Kind: "Endpoints"}
 	gvr := schema.GroupVersionResource{Group: "", Version: "v1", Resource: "endpoints"}
+	logritelog.Default().Printf("<<< Exiting endpointCreateAttributes()")
 	return admission.NewAttributesRecord(object, oldObject, gvk, namespace, name, gvr, "", admission.Create, &metav1.CreateOptions{}, false, nil)
 }
 
 func endpointStatusUpdateAttributes() admission.Attributes {
+	logritelog.Default().Printf(">>> Entering endpointStatusUpdateAttributes()")
 	attrs := endpointCreateAttributes()
+	logritelog.Default().Printf("<<< Exiting endpointStatusUpdateAttributes()")
 	return admission.NewAttributesRecord(
 		attrs.GetObject(), attrs.GetObject(), attrs.GetKind(), attrs.GetNamespace(), attrs.GetName(),
 		attrs.GetResource(), "status", admission.Update, &metav1.UpdateOptions{}, false, nil)

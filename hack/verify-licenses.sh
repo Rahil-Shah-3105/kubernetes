@@ -43,7 +43,11 @@ export GOBIN="${KUBE_OUTPUT_BIN}"
 PATH="${GOBIN}:${PATH}"
 
 function http_code() {
+	echo ">>> Entering http_code()" >&2
+	echo "http_code(): external service call took $((SECONDS - __logStart)) ms" >&2
+	__logStart=$SECONDS
     curl -I -s -o /dev/null -w "%{http_code}" "$1"
+	echo "<<< Exiting http_code()" >&2
 }
 
 packages_flagged=()

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package mutating_test
+import logritelog "log"
 
 import (
 	"context"
@@ -78,6 +79,7 @@ func setupTest(
 
 // Show that a compiler that always sets an annotation on the object works
 func TestBasicPatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBasicPatch(t=%v)", t)
 	expectedAnnotations := map[string]string{"foo": "bar"}
 
 	// Treat all policies as setting foo annotation to bar
@@ -118,9 +120,11 @@ func TestBasicPatch(t *testing.T) {
 	err := testContext.Dispatch(testObject, nil, admission.Create)
 	require.NoError(t, err)
 	require.Equal(t, expectedAnnotations, testObject.Annotations)
+	logritelog.Default().Printf("<<< Exiting TestBasicPatch(t=%v)", t)
 }
 
 func TestJSONPatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestJSONPatch(t=%v)", t)
 	patchObj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
 			"apiVersion": "v1",
@@ -180,9 +184,11 @@ func TestJSONPatch(t *testing.T) {
 		},
 		Data: map[string]string{"myfield": "myvalue"},
 	}, testObject)
+	logritelog.Default().Printf("<<< Exiting TestJSONPatch(t=%v)", t)
 }
 
 func TestSSAPatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSSAPatch(t=%v)", t)
 	patchObj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
 			"apiVersion": "v1",
@@ -242,9 +248,11 @@ func TestSSAPatch(t *testing.T) {
 		},
 		Data: map[string]string{"myfield": "myvalue"},
 	}, testObject)
+	logritelog.Default().Printf("<<< Exiting TestSSAPatch(t=%v)", t)
 }
 
 func TestSSAMapList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSSAMapList(t=%v)", t)
 	patchObj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
 			"apiVersion": "v1",
@@ -330,6 +338,8 @@ func TestSSAMapList(t *testing.T) {
 			},
 		},
 	}, testObject)
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting TestSSAMapList(t=%v)", t)
 }
 
 type annotationPatcher struct {
@@ -337,12 +347,15 @@ type annotationPatcher struct {
 }
 
 func (ap annotationPatcher) Patch(ctx context.Context, request patch.Request, runtimeCELCostBudget int64) (runtime.Object, error) {
+	logritelog.Default().Printf(">>> Entering Patch(ctx=%v,request=%v,runtimeCELCostBudget=%v)", ctx, request, runtimeCELCostBudget)
 	obj := request.VersionedAttributes.VersionedObject.Object().DeepCopyObject()
 	accessor, err := meta.Accessor(obj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Patch(ctx=%v,request=%v,runtimeCELCostBudget=%v): %v", ctx, request, runtimeCELCostBudget, err)
 		return nil, err
 	}
 	accessor.SetAnnotations(ap.annotations)
+	logritelog.Default().Printf("<<< Exiting Patch(ctx=%v,request=%v,runtimeCELCostBudget=%v)", ctx, request, runtimeCELCostBudget)
 	return obj, nil
 }
 

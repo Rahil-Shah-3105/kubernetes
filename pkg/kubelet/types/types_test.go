@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package types
+import logritelog "log"
 
 import (
 	"reflect"
@@ -27,12 +28,15 @@ import (
 )
 
 func TestConvertToTimestamp(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToTimestamp(t=%v)", t)
 	timestamp := "2017-02-17T15:34:49.830882016+08:00"
 	convertedTimeStamp := ConvertToTimestamp(timestamp).GetString()
 	assert.Equal(t, timestamp, convertedTimeStamp)
+	logritelog.Default().Printf("<<< Exiting TestConvertToTimestamp(t=%v)", t)
 }
 
 func TestLen(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLen(t=%v)", t)
 	var cases = []struct {
 		statuses SortedContainerStatuses
 		expected int
@@ -49,9 +53,11 @@ func TestLen(t *testing.T) {
 	for _, data := range cases {
 		assert.Equal(t, data.expected, data.statuses.Len())
 	}
+	logritelog.Default().Printf("<<< Exiting TestLen(t=%v)", t)
 }
 
 func TestSwap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSwap(t=%v)", t)
 	var cases = []struct {
 		statuses SortedContainerStatuses
 		expected SortedContainerStatuses
@@ -71,9 +77,11 @@ func TestSwap(t *testing.T) {
 			)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestSwap(t=%v)", t)
 }
 
 func TestLess(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLess(t=%v)", t)
 	var cases = []struct {
 		statuses SortedContainerStatuses
 		expected bool
@@ -97,9 +105,11 @@ func TestLess(t *testing.T) {
 			)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestLess(t=%v)", t)
 }
 
 func TestSortInitContainerStatuses(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortInitContainerStatuses(t=%v)", t)
 	pod := v1.Pod{
 		Spec: v1.PodSpec{},
 	}
@@ -137,9 +147,11 @@ func TestSortInitContainerStatuses(t *testing.T) {
 				data.containers, data.sortedStatuses, data.statuses)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestSortInitContainerStatuses(t=%v)", t)
 }
 
 func TestSortStatusesOfInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortStatusesOfInitContainers(t=%v)", t)
 	pod := v1.Pod{
 		Spec: v1.PodSpec{},
 	}
@@ -173,12 +185,16 @@ func TestSortStatusesOfInitContainers(t *testing.T) {
 		pod.Spec.InitContainers = data.containers
 		result := SortStatusesOfInitContainers(&pod, data.statusMap)
 		require.Equal(t, result, data.expectStatuses, "Unexpected result from SortStatusesOfInitContainers: %v", result)
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	}
+	logritelog.Default().Printf("<<< Exiting TestSortStatusesOfInitContainers(t=%v)", t)
 }
 
 func TestNewTimestamp(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewTimestamp(t=%v)", t)
 	timeStart := time.Now()
 	timestamp := NewTimestamp()
 	timeEnd := time.Now()
 	assert.WithinDuration(t, timestamp.Get(), timeStart, timeEnd.Sub(timeStart))
+	logritelog.Default().Printf("<<< Exiting TestNewTimestamp(t=%v)", t)
 }

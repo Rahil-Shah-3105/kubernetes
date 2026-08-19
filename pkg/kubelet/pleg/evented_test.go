@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package pleg
+import logritelog "log"
 
 import (
 	"context"
@@ -40,14 +41,18 @@ type fakePodRelister struct {
 }
 
 func newFakePodRelister() *fakePodRelister {
+	logritelog.Default().Printf(">>> Entering newFakePodRelister()")
 	return &fakePodRelister{}
 }
 
 func (f *fakePodRelister) RequestRelist(logger klog.Logger, podUID types.UID) {
+	logritelog.Default().Printf(">>> Entering RequestRelist(logger=%v,podUID=%v)", logger, podUID)
 	f.relistRequests = append(f.relistRequests, podUID)
+	logritelog.Default().Printf("<<< Exiting RequestRelist(logger=%v,podUID=%v)", logger, podUID)
 }
 
 func newTestEventedPLEG(podRelister *fakePodRelister) *EventedPLEG {
+	logritelog.Default().Printf(">>> Entering newTestEventedPLEG(podRelister=%v)", podRelister)
 	return NewEventedPLEG(nil, podRelister, 5)
 }
 
@@ -60,21 +65,25 @@ type erroringRuntimeService struct {
 func (f *erroringRuntimeService) GetContainerEvents(context.Context, chan *v1.ContainerEventResponse, func(v1.RuntimeService_GetContainerEventsClient)) error {
 	err := f.streamErrors[f.calls]
 	f.calls++
+	logritelog.Default().Printf("<<< Exiting GetContainerEvents(ctx=%v)", ctx)
 	return err
 }
 
 func TestEventedPLEGRetryExhaustionClosesEventChannelAndLogsLastError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEventedPLEGRetryExhaustionClosesEventChannelAndLogsLastError(t=%v)", t)
 	firstErr := errors.New("first stream failure")
 	lastErr := errors.New("last stream failure")
 	runtimeService := &erroringRuntimeService{streamErrors: []error{firstErr, lastErr}}
 	pleg := newTestEventedPLEG(newFakePodRelister())
 	pleg.runtimeService = runtimeService
+	logritelog.Default().Printf("TestEventedPLEGRetryExhaustionClosesEventChannelAndLogsLastError(t=%v): pleg.runtimeService → %v", t, pleg.runtimeService)
 	pleg.eventedPlegMaxStreamRetries = len(runtimeService.streamErrors)
 
 	logger := ktesting.NewLogger(t, ktesting.NewConfig(ktesting.BufferLogs(true), ktesting.Verbosity(0)))
 	ctx := klog.NewContext(t.Context(), logger)
 	done := make(chan struct{})
 	go func() {
+	logritelog.Default().Printf("<<< Exiting TestEventedPLEGRetryExhaustionClosesEventChannelAndLogsLastError(t=%v)", t)
 		defer close(done)
 		pleg.watchEventsChannel(ctx)
 	}()
@@ -100,15 +109,18 @@ func TestEventedPLEGRetryExhaustionClosesEventChannelAndLogsLastError(t *testing
 }
 
 func TestEventedPLEGWatcherRetriesWhenStreamClosesWithoutError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEventedPLEGWatcherRetriesWhenStreamClosesWithoutError(t=%v)", t)
 	runtimeService := &erroringRuntimeService{streamErrors: []error{nil}}
 	pleg := newTestEventedPLEG(newFakePodRelister())
 	pleg.runtimeService = runtimeService
+	logritelog.Default().Printf("TestEventedPLEGWatcherRetriesWhenStreamClosesWithoutError(t=%v): pleg.runtimeService → %v", t, pleg.runtimeService)
 	pleg.eventedPlegMaxStreamRetries = len(runtimeService.streamErrors)
 
 	logger := ktesting.NewLogger(t, ktesting.NewConfig(ktesting.BufferLogs(true), ktesting.Verbosity(0)))
 	ctx := klog.NewContext(t.Context(), logger)
 	done := make(chan struct{})
 	go func() {
+	logritelog.Default().Printf("<<< Exiting TestEventedPLEGWatcherRetriesWhenStreamClosesWithoutError(t=%v)", t)
 		defer close(done)
 		pleg.watchEventsChannel(ctx)
 	}()
@@ -127,6 +139,7 @@ func TestEventedPLEGWatcherRetriesWhenStreamClosesWithoutError(t *testing.T) {
 		}
 		terminalLogs++
 		require.ErrorIs(t, entry.Err, errEventedPLEGStreamClosed)
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	}
 	assert.Equal(t, 1, terminalLogs)
 }
@@ -143,14 +156,17 @@ func (f *blockingRuntimeService) GetContainerEvents(ctx context.Context, _ chan 
 }
 
 func TestEventedPLEGWatcherStopsWhenContextIsCanceled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEventedPLEGWatcherStopsWhenContextIsCanceled(t=%v)", t)
 	runtimeService := &blockingRuntimeService{started: make(chan struct{})}
 	pleg := newTestEventedPLEG(newFakePodRelister())
 	pleg.runtimeService = runtimeService
+	logritelog.Default().Printf("TestEventedPLEGWatcherStopsWhenContextIsCanceled(t=%v): pleg.runtimeService → %v", t, pleg.runtimeService)
 
 	logger := ktesting.NewLogger(t, ktesting.NewConfig(ktesting.BufferLogs(true), ktesting.Verbosity(0)))
 	ctx, cancel := context.WithCancel(klog.NewContext(t.Context(), logger))
 	done := make(chan struct{})
 	go func() {
+	logritelog.Default().Printf("<<< Exiting TestEventedPLEGWatcherStopsWhenContextIsCanceled(t=%v)", t)
 		defer close(done)
 		pleg.watchEventsChannel(ctx)
 	}()
@@ -174,6 +190,7 @@ func TestEventedPLEGWatcherStopsWhenContextIsCanceled(t *testing.T) {
 }
 
 func TestProcessCRIEventsRequestsRelistOnlyForStoppedEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestProcessCRIEventsRequestsRelistOnlyForStoppedEvents(t=%v)", t)
 	tests := []struct {
 		name       string
 		event      *v1.ContainerEventResponse
@@ -257,9 +274,11 @@ func TestProcessCRIEventsRequestsRelistOnlyForStoppedEvents(t *testing.T) {
 			assert.Equal(t, test.wantRelist, podRelister.relistRequests)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestProcessCRIEventsRequestsRelistOnlyForStoppedEvents(t=%v)", t)
 }
 
 func newContainerEvent(podUID types.UID, containerID string, eventType v1.ContainerEventType, statuses ...*v1.ContainerStatus) *v1.ContainerEventResponse {
+	logritelog.Default().Printf(">>> Entering newContainerEvent(podUID=%v,containerID=%v,eventType=%v,statuses=%v)", podUID, containerID, eventType, statuses)
 	return &v1.ContainerEventResponse{
 		ContainerId:        containerID,
 		ContainerEventType: eventType,

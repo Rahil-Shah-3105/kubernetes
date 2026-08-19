@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package discovery
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -45,6 +46,7 @@ import (
 )
 
 func TestGetServerVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetServerVersion(t=%v)", t)
 	expect := version.Info{
 		Major:     "foo",
 		Minor:     "bar",
@@ -73,9 +75,11 @@ func TestGetServerVersion(t *testing.T) {
 	if e, a := expect, *got; !reflect.DeepEqual(e, a) {
 		t.Errorf("expected %v, got %v", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetServerVersion(t=%v)", t)
 }
 
 func TestGetServerGroupsWithV1Server(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetServerGroupsWithV1Server(t=%v)", t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var obj interface{}
 		switch req.URL.Path {
@@ -122,9 +126,11 @@ func TestGetServerGroupsWithV1Server(t *testing.T) {
 	if !reflect.DeepEqual(groupVersions, []string{"v1", "extensions/v1beta1"}) {
 		t.Errorf("expected: %q, got: %q", []string{"v1", "extensions/v1beta1"}, groupVersions)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetServerGroupsWithV1Server(t=%v)", t)
 }
 
 func TestDiscoveryToleratesMissingCoreGroup(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiscoveryToleratesMissingCoreGroup(t=%v)", t)
 	// Discovery tolerates 404 from /api. Aggregated api servers can do this.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var obj interface{}
@@ -166,9 +172,11 @@ func TestDiscoveryToleratesMissingCoreGroup(t *testing.T) {
 	if !reflect.DeepEqual(groupVersions, []string{"extensions/v1beta1"}) {
 		t.Errorf("expected: %q, got: %q", []string{"extensions/v1beta1"}, groupVersions)
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiscoveryToleratesMissingCoreGroup(t=%v)", t)
 }
 
 func TestDiscoveryFailsWhenNonCoreGroupsMissing(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiscoveryFailsWhenNonCoreGroupsMissing(t=%v)", t)
 	// Discovery fails when /apis returns 404.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var obj interface{}
@@ -200,9 +208,11 @@ func TestDiscoveryFailsWhenNonCoreGroupsMissing(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, received none")
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiscoveryFailsWhenNonCoreGroupsMissing(t=%v)", t)
 }
 
 func TestGetServerGroupsWithBrokenServer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetServerGroupsWithBrokenServer(t=%v)", t)
 	// 404 Not Found errors because discovery at /apis returns an error.
 	// 403 Forbidden errors because discovery at both /api and /apis returns error.
 	for _, statusCode := range []int{http.StatusNotFound, http.StatusForbidden} {
@@ -216,15 +226,19 @@ func TestGetServerGroupsWithBrokenServer(t *testing.T) {
 			t.Fatal("expected error, received none")
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetServerGroupsWithBrokenServer(t=%v)", t)
 }
 
 func TestTimeoutIsSet(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTimeoutIsSet(t=%v)", t)
 	cfg := &restclient.Config{}
 	setDiscoveryDefaults(cfg)
 	assert.Equal(t, defaultTimeout, cfg.Timeout)
+	logritelog.Default().Printf("<<< Exiting TestTimeoutIsSet(t=%v)", t)
 }
 
 func TestGetServerResourcesForGroupVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetServerResourcesForGroupVersion(t=%v)", t)
 	stable := metav1.APIResourceList{
 		GroupVersion: "v1",
 		APIResources: []metav1.APIResource{
@@ -299,6 +313,7 @@ func TestGetServerResourcesForGroupVersion(t *testing.T) {
 		switch req.URL.Path {
 		case "/api/v1":
 			list = &stable
+			logritelog.Default().Printf("TestGetServerResourcesForGroupVersion(t=%v): list → %v", t, list)
 		case "/apis/extensions/v1beta1":
 			list = &beta
 		case "/apis/extensions/v1beta2":
@@ -453,9 +468,11 @@ func TestGetServerResourcesForGroupVersion(t *testing.T) {
 	if !reflect.DeepEqual(expectedGroupVersions, serverGroupVersions) {
 		t.Errorf("unexpected group versions: %v", cmp.Diff(expectedGroupVersions, serverGroupVersions))
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetServerResourcesForGroupVersion(t=%v)", t)
 }
 
 func returnedOpenAPI() *openapi_v2.Document {
+	logritelog.Default().Printf(">>> Entering returnedOpenAPI()")
 	return &openapi_v2.Document{
 		Definitions: &openapi_v2.Definitions{
 			AdditionalProperties: []*openapi_v2.NamedSchema{
@@ -508,6 +525,7 @@ func returnedOpenAPI() *openapi_v2.Document {
 }
 
 func openapiSchemaFakeServer(t *testing.T) (*httptest.Server, error) {
+	logritelog.Default().Printf(">>> Entering openapiSchemaFakeServer(t=%v)", t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path != "/openapi/v2" {
 			errMsg := fmt.Sprintf("Unexpected url %v", req.URL)
@@ -544,18 +562,22 @@ func openapiSchemaFakeServer(t *testing.T) (*httptest.Server, error) {
 		w.Write(output)
 	}))
 
+	logritelog.Default().Printf("<<< Exiting openapiSchemaFakeServer(t=%v)", t)
 	return server, nil
 }
 
 func openapiV3SchemaFakeServer(t *testing.T) (*httptest.Server, map[string]*spec3.OpenAPI, error) {
+	logritelog.Default().Printf(">>> Entering openapiV3SchemaFakeServer(t=%v)", t)
 	res, err := testutil.NewFakeOpenAPIV3Server("testdata")
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting openapiV3SchemaFakeServer(t=%v)", t)
 		return nil, nil, err
 	}
 	return res.HttpServer, res.ServedDocuments, nil
 }
 
 func TestGetOpenAPISchema(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetOpenAPISchema(t=%v)", t)
 	server, err := openapiSchemaFakeServer(t)
 	if err != nil {
 		t.Errorf("unexpected error starting fake server: %v", err)
@@ -570,9 +592,11 @@ func TestGetOpenAPISchema(t *testing.T) {
 	if e, a := returnedOpenAPI(), got; !golangproto.Equal(e, a) {
 		t.Errorf("expected \n%v, got \n%v", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetOpenAPISchema(t=%v)", t)
 }
 
 func TestGetOpenAPISchemaV3(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetOpenAPISchemaV3(t=%v)", t)
 	server, testV3Specs, err := openapiV3SchemaFakeServer(t)
 	if err != nil {
 		t.Errorf("unexpected error starting fake server: %v", err)
@@ -649,9 +673,11 @@ func TestGetOpenAPISchemaV3(t *testing.T) {
 
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetOpenAPISchemaV3(t=%v)", t)
 }
 
 func TestServerPreferredResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServerPreferredResources(t=%v)", t)
 	stable := metav1.APIResourceList{
 		GroupVersion: "v1",
 		APIResources: []metav1.APIResource{
@@ -676,6 +702,7 @@ func TestServerPreferredResources(t *testing.T) {
 					return
 				case "/api/v1":
 					list = &stable
+					logritelog.Default().Printf("TestServerPreferredResources(t=%v): list → %v", t, list)
 				case "/api":
 					list = &metav1.APIVersions{
 						Versions: []string{
@@ -778,9 +805,11 @@ func TestServerPreferredResources(t *testing.T) {
 		}
 		server.Close()
 	}
+	logritelog.Default().Printf("<<< Exiting TestServerPreferredResources(t=%v)", t)
 }
 
 func TestServerPreferredResourcesRetries(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServerPreferredResourcesRetries(t=%v)", t)
 	stable := metav1.APIResourceList{
 		GroupVersion: "v1",
 		APIResources: []metav1.APIResource{
@@ -806,6 +835,7 @@ func TestServerPreferredResourcesRetries(t *testing.T) {
 					return
 				}
 				list = &beta
+				logritelog.Default().Printf("TestServerPreferredResourcesRetries(t=%v): list → %v", t, list)
 			case "/api/v1":
 				list = &stable
 			case "/api":
@@ -881,9 +911,11 @@ func TestServerPreferredResourcesRetries(t *testing.T) {
 		}
 		server.Close()
 	}
+	logritelog.Default().Printf("<<< Exiting TestServerPreferredResourcesRetries(t=%v)", t)
 }
 
 func TestServerPreferredNamespacedResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServerPreferredNamespacedResources(t=%v)", t)
 	stable := metav1.APIResourceList{
 		GroupVersion: "v1",
 		APIResources: []metav1.APIResource{
@@ -1074,10 +1106,12 @@ func TestServerPreferredNamespacedResources(t *testing.T) {
 		}
 		server.Close()
 	}
+	logritelog.Default().Printf("<<< Exiting TestServerPreferredNamespacedResources(t=%v)", t)
 }
 
 // Tests of the aggregated discovery format.
 func TestAggregatedServerGroups(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAggregatedServerGroups(t=%v)", t)
 	tests := []struct {
 		name                      string
 		corev1                    *apidiscovery.APIGroupDiscoveryList
@@ -1315,6 +1349,7 @@ func TestAggregatedServerGroups(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestAggregatedServerGroups(t=%v): agg → %v", t, agg)
 			case "/apis":
 				agg = test.apis
 			default:
@@ -1323,6 +1358,7 @@ func TestAggregatedServerGroups(t *testing.T) {
 			}
 			output, err = json.Marshal(agg)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestAggregatedServerGroups(t=%v): %v", t, err)
 				t.Errorf("unexpected error %v", err)
 				return
 			}
@@ -1356,9 +1392,11 @@ func TestAggregatedServerGroups(t *testing.T) {
 		assert.True(t, expectedPreferredVersions.Equal(actualPreferredVersions),
 			"%s: Expected preferred group/version (%s), got (%s)", test.name, expectedPreferredVersions.List(), actualPreferredVersions.List())
 	}
+	logritelog.Default().Printf("<<< Exiting TestAggregatedServerGroups(t=%v)", t)
 }
 
 func TestAggregatedServerGroupsAndResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAggregatedServerGroupsAndResources(t=%v)", t)
 	tests := []struct {
 		name                  string
 		corev1                *apidiscovery.APIGroupDiscoveryList
@@ -1913,6 +1951,7 @@ func TestAggregatedServerGroupsAndResources(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestAggregatedServerGroupsAndResources(t=%v): agg → %v", t, agg)
 			case "/apis":
 				agg = test.apis
 			default:
@@ -1970,9 +2009,11 @@ func TestAggregatedServerGroupsAndResources(t *testing.T) {
 		assert.True(t, expectedGVKs.Equal(actualGVKs),
 			"%s: Expected GVKs (%s), got (%s)", test.name, expectedGVKs.List(), actualGVKs.List())
 	}
+	logritelog.Default().Printf("<<< Exiting TestAggregatedServerGroupsAndResources(t=%v)", t)
 }
 
 func TestAggregatedServerGroupsAndResourcesWithErrors(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAggregatedServerGroupsAndResourcesWithErrors(t=%v)", t)
 	tests := []struct {
 		name              string
 		corev1            *apidiscovery.APIGroupDiscoveryList
@@ -2061,6 +2102,8 @@ func TestAggregatedServerGroupsAndResourcesWithErrors(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestAggregatedServerGroupsAndResourcesWithErrors(t=%v): agg → %v", t, agg)
+				logritelog.Default().Printf("TestAggregatedServerGroupsAndResourcesWithErrors(t=%v): status → %v", t, status)
 				status = test.coreHttpStatus
 			case "/apis":
 				agg = test.apis
@@ -2071,6 +2114,7 @@ func TestAggregatedServerGroupsAndResourcesWithErrors(t *testing.T) {
 			}
 			output, err = json.Marshal(agg)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestAggregatedServerGroupsAndResourcesWithErrors(t=%v): %v", t, err)
 				t.Errorf("unexpected error %v", err)
 				return
 			}
@@ -2105,9 +2149,11 @@ func TestAggregatedServerGroupsAndResourcesWithErrors(t *testing.T) {
 		assert.True(t, expectedGVKs.Equal(actualGVKs),
 			"%s: Expected GVKs (%s), got (%s)", test.name, expectedGVKs.List(), actualGVKs.List())
 	}
+	logritelog.Default().Printf("<<< Exiting TestAggregatedServerGroupsAndResourcesWithErrors(t=%v)", t)
 }
 
 func TestAggregatedServerPreferredResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAggregatedServerPreferredResources(t=%v)", t)
 	tests := []struct {
 		name              string
 		corev1            *apidiscovery.APIGroupDiscoveryList
@@ -2681,6 +2727,7 @@ func TestAggregatedServerPreferredResources(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestAggregatedServerPreferredResources(t=%v): agg → %v", t, agg)
 			case "/apis":
 				agg = test.apis
 			default:
@@ -2689,6 +2736,7 @@ func TestAggregatedServerPreferredResources(t *testing.T) {
 			}
 			output, err = json.Marshal(agg)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestAggregatedServerPreferredResources(t=%v): %v", t, err)
 				t.Errorf("unexpected error %v", err)
 				return
 			}
@@ -2712,6 +2760,7 @@ func TestAggregatedServerPreferredResources(t *testing.T) {
 				"%s: Expected Failed GVs (%s), got (%s)", test.name, expectedFailedGVs, actualFailedGVs)
 		} else {
 			require.NoError(t, err)
+			logger = klog.LoggerWithName(logger, "TestLogger")
 		}
 		// Test the expected preferred GVKs are returned from the aggregated discovery.
 		expectedGVKs := sets.NewString(test.expectedGVKs...)
@@ -2719,9 +2768,11 @@ func TestAggregatedServerPreferredResources(t *testing.T) {
 		assert.True(t, expectedGVKs.Equal(actualGVKs),
 			"%s: Expected GVKs (%s), got (%s)", test.name, expectedGVKs.List(), actualGVKs.List())
 	}
+	logritelog.Default().Printf("<<< Exiting TestAggregatedServerPreferredResources(t=%v)", t)
 }
 
 func TestDiscoveryContentTypeVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiscoveryContentTypeVersion(t=%v)", t)
 	v2 := schema.GroupVersionKind{Group: "apidiscovery.k8s.io", Version: "v2", Kind: "APIGroupDiscoveryList"}
 	tests := []struct {
 		contentType string
@@ -2793,9 +2844,11 @@ func TestDiscoveryContentTypeVersion(t *testing.T) {
 		assert.Equal(t, test.expectErr, err != nil)
 		assert.Equal(t, test.match, match)
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiscoveryContentTypeVersion(t=%v)", t)
 }
 
 func TestUseLegacyDiscovery(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUseLegacyDiscovery(t=%v)", t)
 	// Default client sends aggregated discovery accept format (first) as well as legacy format.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		acceptHeader := req.Header.Get("Accept")
@@ -2806,59 +2859,74 @@ func TestUseLegacyDiscovery(t *testing.T) {
 	client.ServerGroups()
 	// When "UseLegacyDiscovery" field is set, only the legacy discovery format is requested.
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		logritelog.Default().Printf("TestUseLegacyDiscovery(t=%v): server → %v", t, server)
 		acceptHeader := req.Header.Get("Accept")
 		assert.Equal(t, AcceptV1, acceptHeader)
 	}))
 	defer server.Close()
 	client = NewDiscoveryClientForConfigOrDie(&restclient.Config{Host: server.URL})
 	client.UseLegacyDiscovery = true
+	logritelog.Default().Printf("TestUseLegacyDiscovery(t=%v): client → %v", t, client)
+	logritelog.Default().Printf("TestUseLegacyDiscovery(t=%v): client.UseLegacyDiscovery → %v", t, client.UseLegacyDiscovery)
 	client.ServerGroups()
+	logritelog.Default().Printf("<<< Exiting TestUseLegacyDiscovery(t=%v)", t)
 }
 
 func groupNames(groups []*metav1.APIGroup) []string {
+	logritelog.Default().Printf(">>> Entering groupNames(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups {
 		result = append(result, group.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting groupNames(groups=%v)", groups)
 	return result
 }
 
 func groupNamesFromList(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering groupNamesFromList(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		result = append(result, group.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting groupNamesFromList(groups=%v)", groups)
 	return result
 }
 
 func preferredVersionsFromList(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering preferredVersionsFromList(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		preferredGV := group.PreferredVersion.GroupVersion
 		result = append(result, preferredGV)
 	}
+	logritelog.Default().Printf("<<< Exiting preferredVersionsFromList(groups=%v)", groups)
 	return result
 }
 
 func groupVersions(resources []*metav1.APIResourceList) []string {
+	logritelog.Default().Printf(">>> Entering groupVersions(resources=%v)", resources)
 	result := []string{}
 	for _, resourceList := range resources {
 		result = append(result, resourceList.GroupVersion)
 	}
+	logritelog.Default().Printf("<<< Exiting groupVersions(resources=%v)", resources)
 	return result
 }
 
 func groupVersionsFromGroups(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering groupVersionsFromGroups(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		for _, version := range group.Versions {
 			result = append(result, version.GroupVersion)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting groupVersionsFromGroups(groups=%v)", groups)
 	return result
 }
 
 func groupVersionKinds(resources []*metav1.APIResourceList) []string {
+	logritelog.Default().Printf(">>> Entering groupVersionKinds(resources=%v)", resources)
 	result := []string{}
 	for _, resourceList := range resources {
 		for _, resource := range resourceList.APIResources {
@@ -2866,10 +2934,12 @@ func groupVersionKinds(resources []*metav1.APIResourceList) []string {
 			result = append(result, gvk)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting groupVersionKinds(resources=%v)", resources)
 	return result
 }
 
 func failedGroupVersions(err error) []string {
+	logritelog.Default().Printf(">>> Entering failedGroupVersions(err=%v)", err)
 	result := []string{}
 	ferr, ok := err.(*ErrGroupDiscoveryFailed)
 	if !ok {
@@ -2878,5 +2948,6 @@ func failedGroupVersions(err error) []string {
 	for gv := range ferr.Groups {
 		result = append(result, gv.String())
 	}
+	logritelog.Default().Printf("<<< Exiting failedGroupVersions(err=%v)", err)
 	return result
 }

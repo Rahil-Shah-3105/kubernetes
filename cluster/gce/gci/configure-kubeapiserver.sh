@@ -16,6 +16,7 @@
 
 # Configures etcd related flags of kube-apiserver.
 function configure-etcd-params {
+echo ">>> Entering configure()" >&2
   local -n params_ref=$1
 
   if [[ -n "${ETCD_APISERVER_CA_KEY:-}" && -n "${ETCD_APISERVER_CA_CERT:-}" && -n "${ETCD_APISERVER_SERVER_KEY:-}" && -n "${ETCD_APISERVER_SERVER_CERT:-}" && -n "${ETCD_APISERVER_CLIENT_KEY:-}" && -n "${ETCD_APISERVER_CLIENT_CERT:-}" ]]; then
@@ -48,6 +49,7 @@ function configure-etcd-params {
   if [[ -n "${ETCD_COMPACTION_INTERVAL_SEC:-}" ]]; then
     params_ref+=" --etcd-compaction-interval=${ETCD_COMPACTION_INTERVAL_SEC}s"
   fi
+echo "<<< Exiting configure()" >&2
 }
 
 # Starts kubernetes apiserver.
@@ -58,6 +60,7 @@ function configure-etcd-params {
 #   DOCKER_REGISTRY
 #   INSECURE_PORT_MAPPING
 function start-kube-apiserver {
+echo ">>> Entering start()" >&2
   echo "Start kubernetes api-server"
   prepare-log-file "${KUBE_API_SERVER_LOG_PATH:-/var/log/kube-apiserver.log}" "${KUBE_API_SERVER_RUNASUSER:-0}"
   prepare-log-file "${KUBE_API_SERVER_AUDIT_LOG_PATH:-/var/log/kube-apiserver-audit.log}" "${KUBE_API_SERVER_RUNASUSER:-0}"
@@ -229,6 +232,7 @@ function start-kube-apiserver {
   if [[ "${ENABLE_APISERVER_DYNAMIC_AUDIT:-}" == "true" ]]; then
     params+=" --audit-dynamic-configuration"
     RUNTIME_CONFIG="${RUNTIME_CONFIG},auditconfiguration.k8s.io/v1alpha1=true"
+	echo "start(): RUNTIME_CONFIG → $RUNTIME_CONFIG" >&2
   fi
 
   if [[ "${ENABLE_APISERVER_LOGS_HANDLER:-}" == "false" ]]; then
@@ -414,6 +418,7 @@ function start-kube-apiserver {
   fi
 
   cp "${src_file}" "${ETC_MANIFESTS:-/etc/kubernetes/manifests}"
+echo "<<< Exiting start()" >&2
 }
 
 
@@ -432,6 +437,7 @@ function start-kube-apiserver {
 # CLOUD_KMS_INTEGRATION
 # ENCRYPTION_PROVIDER_CONFIG_PATH (will default to /etc/srv/kubernetes/encryption-provider-config.yml)
 function setup-etcd-encryption {
+echo ">>> Entering setup()" >&2
   local kube_apiserver_template_path
   local -n kube_api_server_params
   local default_encryption_provider_config_vol
@@ -446,12 +452,14 @@ function setup-etcd-encryption {
   local encryption_provider_config_path
 
   kube_apiserver_template_path="$1"
+echo "setup(): kube_apiserver_template_path → $kube_apiserver_template_path" >&2
   if [[ -z "${ENCRYPTION_PROVIDER_CONFIG:-}" ]]; then
     sed -i -e " {
       s@{{encryption_provider_mount}}@@
       s@{{encryption_provider_volume}}@@
       s@{{kms_socket_mount}}@@
       s@{{kms_socket_volume}}@@
+	echo "<<< Exiting setup()" >&2
     } " "${kube_apiserver_template_path}"
     return
   fi

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"context"
@@ -56,44 +57,56 @@ type testListener struct {
 }
 
 func newTestListener(name string, resyncPeriod time.Duration, expected ...string) *testListener {
+	logritelog.Default().Printf(">>> Entering newTestListener(name=%v,resyncPeriod=%v,expected=%v)", name, resyncPeriod, expected)
 	l := &testListener{
 		resyncPeriod:      resyncPeriod,
 		expectedItemNames: sets.New(expected...),
 		name:              name,
 	}
+	logritelog.Default().Printf("<<< Exiting newTestListener(name=%v,resyncPeriod=%v,expected=%v)", name, resyncPeriod, expected)
 	return l
 }
 
 func (l *testListener) OnAdd(obj interface{}, isInInitialList bool) {
+	logritelog.Default().Printf(">>> Entering OnAdd(obj=%v,isInInitialList=%v)", obj, isInInitialList)
 	l.handle(obj)
+	logritelog.Default().Printf("<<< Exiting OnAdd(obj=%v,isInInitialList=%v)", obj, isInInitialList)
 }
 
 func (l *testListener) OnUpdate(old, new interface{}) {
+	logritelog.Default().Printf(">>> Entering OnUpdate(old=%v,new=%v)", old, new)
 	l.handle(new)
+	logritelog.Default().Printf("<<< Exiting OnUpdate(old=%v,new=%v)", old, new)
 }
 
 func (l *testListener) OnDelete(obj interface{}) {
+logritelog.Default().Printf(">>> Entering OnDelete(obj=%v)", obj)
 }
 
 func (l *testListener) println(msg string) {
+	logritelog.Default().Printf(">>> Entering println(msg=%v)", msg)
 	msg = l.name + ": " + msg
 	if l.printlnFunc != nil {
 		l.printlnFunc(msg)
 	} else {
 		fmt.Println(msg)
 	}
+	logritelog.Default().Printf("<<< Exiting println(msg=%v)", msg)
 }
 
 func (l *testListener) handle(obj interface{}) {
+	logritelog.Default().Printf(">>> Entering handle(obj=%v)", obj)
 	key, _ := MetaNamespaceKeyFunc(obj)
 	l.println(fmt.Sprintf("handle: %v", key))
 	l.lock.Lock()
 	defer l.lock.Unlock()
 	objectMeta, _ := meta.Accessor(obj)
 	l.receivedItemNames = append(l.receivedItemNames, objectMeta.GetName())
+	logritelog.Default().Printf("<<< Exiting handle(obj=%v)", obj)
 }
 
 func (l *testListener) ok() bool {
+	logritelog.Default().Printf(">>> Entering ok()")
 	l.println("polling")
 	err := wait.PollImmediate(100*time.Millisecond, 2*time.Second, func() (bool, error) {
 		if l.satisfiedExpectations() {
@@ -109,42 +122,55 @@ func (l *testListener) ok() bool {
 	l.println("sleeping")
 	time.Sleep(1 * time.Second)
 	l.println("final check")
+	logritelog.Default().Printf("<<< Exiting ok()")
 	return l.satisfiedExpectations()
 }
 
 func (l *testListener) satisfiedExpectations() bool {
+	logritelog.Default().Printf(">>> Entering satisfiedExpectations()")
 	l.lock.RLock()
 	defer l.lock.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting satisfiedExpectations()")
 	return sets.New(l.receivedItemNames...).Equal(l.expectedItemNames)
 }
 
 func (l *testListener) reset() {
+	logritelog.Default().Printf(">>> Entering reset()")
 	l.lock.Lock()
 	defer l.lock.Unlock()
 	l.receivedItemNames = nil
+	logritelog.Default().Printf("reset(): l.receivedItemNames → %v", l.receivedItemNames)
+logritelog.Default().Printf("<<< Exiting reset()")
 }
 
 func eventHandlerCount(i SharedInformer) int {
+	logritelog.Default().Printf(">>> Entering eventHandlerCount(i=%v)", i)
 	s := i.(*sharedIndexInformer)
 	s.startedLock.Lock()
 	defer s.startedLock.Unlock()
+	logritelog.Default().Printf("<<< Exiting eventHandlerCount(i=%v)", i)
 	return len(s.processor.listeners)
 }
 
 func isStarted(i SharedInformer) bool {
+	logritelog.Default().Printf(">>> Entering isStarted(i=%v)", i)
 	s := i.(*sharedIndexInformer)
 	s.startedLock.Lock()
 	defer s.startedLock.Unlock()
+	logritelog.Default().Printf("<<< Exiting isStarted(i=%v)", i)
 	return s.started
 }
 
 func isRegistered(i SharedInformer, h ResourceEventHandlerRegistration) bool {
+	logritelog.Default().Printf(">>> Entering isRegistered(i=%v,h=%v)", i, h)
 	s := i.(*sharedIndexInformer)
+	logritelog.Default().Printf("<<< Exiting isRegistered(i=%v,h=%v)", i, h)
 	return s.processor.getListener(h) != nil
 }
 
 func TestIndexer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIndexer(t=%v)", t)
 	assert := assert.New(t)
 	// source simulates an apiserver object endpoint.
 	source := newFakeControllerSource(t)
@@ -162,6 +188,7 @@ func TestIndexer(t *testing.T) {
 			for k := range obj.(*v1.Pod).Labels {
 				res = append(res, k)
 			}
+				logritelog.Default().Printf("TestIndexer(t=%v): res → %v", t, res)
 			return res, nil
 		},
 	})
@@ -222,13 +249,17 @@ func TestIndexer(t *testing.T) {
 	if got := informer.GetIndexer().ListIndexFuncValues("labels-again"); !sets.New(got...).Equal(sets.New("a", "b")) {
 		t.Fatalf("got %v", got)
 	}
+	logritelog.Default().Printf("<<< Exiting TestIndexer(t=%v)", t)
 }
 
 func TestListenerResyncPeriods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListenerResyncPeriods(t=%v)", t)
 	synctest.Test(t, func(t *testing.T) { testListenerResyncPeriods(t, 0) })
+	logritelog.Default().Printf("<<< Exiting TestListenerResyncPeriods(t=%v)", t)
 }
 
 func TestListenerResyncPeriodsDelayed(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListenerResyncPeriodsDelayed(t=%v)", t)
 	// sharedProcessor used to deadlock when sharedProcessor.run happened
 	// to be reached after the first sharedProcessor.distribute.
 	// This artififical delay simulates that situation.
@@ -236,9 +267,11 @@ func TestListenerResyncPeriodsDelayed(t *testing.T) {
 	// Must not run in parallel to other tests, but it doesn't need to:
 	// it doesn't sleep in real-world time and therefore completes quickly.
 	synctest.Test(t, func(t *testing.T) { testListenerResyncPeriods(t, time.Second) })
+	logritelog.Default().Printf("<<< Exiting TestListenerResyncPeriodsDelayed(t=%v)", t)
 }
 
 func testListenerResyncPeriods(t *testing.T, startupDelay time.Duration) {
+	logritelog.Default().Printf(">>> Entering testListenerResyncPeriods(t=%v,startupDelay=%v)", t, startupDelay)
 	start := time.Now()
 	println := func(msg string) {
 		delta := time.Since(start)
@@ -264,16 +297,19 @@ func testListenerResyncPeriods(t *testing.T, startupDelay time.Duration) {
 	// listener 1, never resync
 	listener1 := newTestListener("listener1", 0, "pod1", "pod2")
 	listener1.printlnFunc = println
+	logritelog.Default().Printf("testListenerResyncPeriods(t=%v,startupDelay=%v): listener1.printlnFunc → %v", t, startupDelay, listener1.printlnFunc)
 	informer.AddEventHandlerWithResyncPeriod(listener1, listener1.resyncPeriod)
 
 	// listener 2, resync every 2s
 	listener2 := newTestListener("listener2", 2*time.Second, "pod1", "pod2")
 	listener2.printlnFunc = println
+	logritelog.Default().Printf("testListenerResyncPeriods(t=%v,startupDelay=%v): listener2.printlnFunc → %v", t, startupDelay, listener2.printlnFunc)
 	informer.AddEventHandlerWithResyncPeriod(listener2, listener2.resyncPeriod)
 
 	// listener 3, resync every 3s
 	listener3 := newTestListener("listener3", 3*time.Second, "pod1", "pod2")
 	listener3.printlnFunc = println
+	logritelog.Default().Printf("testListenerResyncPeriods(t=%v,startupDelay=%v): listener3.printlnFunc → %v", t, startupDelay, listener3.printlnFunc)
 	informer.AddEventHandlerWithResyncPeriod(listener3, listener3.resyncPeriod)
 	listeners := []*testListener{listener1, listener2, listener3}
 
@@ -281,6 +317,7 @@ func testListenerResyncPeriods(t *testing.T, startupDelay time.Duration) {
 	stop := make(chan struct{})
 	wg.StartWithChannel(stop, informer.Run)
 	defer func() {
+	logritelog.Default().Printf("<<< Exiting testListenerResyncPeriods(t=%v,startupDelay=%v)", t, startupDelay)
 		close(stop)
 		wg.Wait()
 	}()
@@ -348,6 +385,7 @@ func testListenerResyncPeriods(t *testing.T, startupDelay time.Duration) {
 }
 
 func TestResyncCheckPeriod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResyncCheckPeriod(t=%v)", t)
 	// source simulates an apiserver object endpoint.
 	source := newFakeControllerSource(t)
 
@@ -357,6 +395,7 @@ func TestResyncCheckPeriod(t *testing.T) {
 
 	clock := testingclock.NewFakeClock(time.Now())
 	informer.clock = clock
+	logritelog.Default().Printf("TestResyncCheckPeriod(t=%v): informer.clock → %v", t, informer.clock)
 	informer.processor.clock = clock
 
 	// listener 1, never resync
@@ -417,10 +456,12 @@ func TestResyncCheckPeriod(t *testing.T) {
 	if e, a := 5*time.Second, gl(handler4).resyncPeriod; e != a {
 		t.Errorf("expected %d, got %d", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestResyncCheckPeriod(t=%v)", t)
 }
 
 // verify that https://github.com/kubernetes/kubernetes/issues/59822 is fixed
 func TestSharedInformerInitializationRace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerInitializationRace(t=%v)", t)
 	source := newFakeControllerSource(t)
 	informer := NewSharedInformer(source, &v1.Pod{}, 1*time.Second).(*sharedIndexInformer)
 	listener := newTestListener("raceListener", 0)
@@ -430,6 +471,7 @@ func TestSharedInformerInitializationRace(t *testing.T) {
 	stop := make(chan struct{})
 	wg.StartWithChannel(stop, informer.Run)
 	defer func() {
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerInitializationRace(t=%v)", t)
 		close(stop)
 		wg.Wait()
 	}()
@@ -439,6 +481,7 @@ func TestSharedInformerInitializationRace(t *testing.T) {
 // with updates to the store during that time. We ensure that handlers with
 // resync and no resync see the expected state.
 func TestSharedInformerWatchDisruption(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerWatchDisruption(t=%v)", t)
 	// source simulates an apiserver object endpoint.
 	source := newFakeControllerSource(t)
 
@@ -450,6 +493,7 @@ func TestSharedInformerWatchDisruption(t *testing.T) {
 
 	clock := testingclock.NewFakeClock(time.Now())
 	informer.clock = clock
+	logritelog.Default().Printf("TestSharedInformerWatchDisruption(t=%v): informer.clock → %v", t, informer.clock)
 	informer.processor.clock = clock
 
 	// listener, never resync
@@ -464,6 +508,7 @@ func TestSharedInformerWatchDisruption(t *testing.T) {
 	stop := make(chan struct{})
 	wg.StartWithChannel(stop, informer.Run)
 	defer func() {
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerWatchDisruption(t=%v)", t)
 		close(stop)
 		wg.Wait()
 	}()
@@ -518,6 +563,7 @@ func TestSharedInformerWatchDisruption(t *testing.T) {
 }
 
 func TestSharedInformerErrorHandling(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerErrorHandling(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 	source.ListError = fmt.Errorf("Access Denied")
@@ -533,6 +579,7 @@ func TestSharedInformerErrorHandling(t *testing.T) {
 	stop := make(chan struct{})
 	wg.StartWithChannel(stop, informer.Run)
 	defer func() {
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerErrorHandling(t=%v)", t)
 		close(stop)
 		wg.Wait()
 	}()
@@ -550,6 +597,7 @@ func TestSharedInformerErrorHandling(t *testing.T) {
 // TestSharedInformerStartRace is a regression test to ensure there is no race between
 // Run and SetWatchErrorHandler, and Run and SetTransform.
 func TestSharedInformerStartRace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerStartRace(t=%v)", t)
 	source := newFakeControllerSource(t)
 	informer := NewSharedInformer(source, &v1.Pod{}, 1*time.Second).(*sharedIndexInformer)
 	stop := make(chan struct{})
@@ -575,9 +623,11 @@ func TestSharedInformerStartRace(t *testing.T) {
 		close(stop)
 		wg.Wait()
 	}()
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerStartRace(t=%v)", t)
 }
 
 func TestSharedInformerTransformer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerTransformer(t=%v)", t)
 	// source simulates an apiserver object endpoint.
 	source := newFakeControllerSource(t)
 
@@ -611,9 +661,11 @@ func TestSharedInformerTransformer(t *testing.T) {
 	if !listenerTransformer.ok() {
 		t.Errorf("%s: expected %v, got %v", listenerTransformer.name, listenerTransformer.expectedItemNames, listenerTransformer.receivedItemNames)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerTransformer(t=%v)", t)
 }
 
 func TestSharedInformerRemoveHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerRemoveHandler(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -649,9 +701,11 @@ func TestSharedInformerRemoveHandler(t *testing.T) {
 	if eventHandlerCount(informer) != 0 {
 		t.Errorf("informer still has registered handlers after removing both handlers")
 	}
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerRemoveHandler(t=%v)", t)
 }
 
 func TestSharedInformerRemoveForeignHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerRemoveForeignHandler(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -731,9 +785,11 @@ func TestSharedInformerRemoveForeignHandler(t *testing.T) {
 	if eventHandlerCount(informer) != 0 {
 		t.Errorf("informer still has registered handlers after removing both handlers")
 	}
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerRemoveForeignHandler(t=%v)", t)
 }
 
 func TestSharedInformerMultipleRegistration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerMultipleRegistration(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -799,9 +855,11 @@ func TestSharedInformerMultipleRegistration(t *testing.T) {
 	if eventHandlerCount(informer) != 0 {
 		t.Errorf("informer has unexpected number (%d) of handlers after removal of second handler registrations", eventHandlerCount(informer))
 	}
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerMultipleRegistration(t=%v)", t)
 }
 
 func TestRemovingRemovedSharedInformer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemovingRemovedSharedInformer(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -826,6 +884,7 @@ func TestRemovingRemovedSharedInformer(t *testing.T) {
 	}
 	if isRegistered(informer, reg) {
 		t.Errorf("handle is still active after second remove")
+		logritelog.Default().Printf("<<< Exiting TestRemovingRemovedSharedInformer(t=%v)", t)
 		return
 	}
 }
@@ -834,6 +893,7 @@ func TestRemovingRemovedSharedInformer(t *testing.T) {
 // listeners without tripping it up. There are not really many assertions in this
 // test. Meant to be run with -race to find race conditions
 func TestSharedInformerHandlerAbuse(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharedInformerHandlerAbuse(t=%v)", t)
 	source := newFakeControllerSource(t)
 	informer := NewSharedInformer(source, &v1.Pod{}, 1*time.Second).(*sharedIndexInformer)
 
@@ -947,9 +1007,11 @@ func TestSharedInformerHandlerAbuse(t *testing.T) {
 
 	// wait for workers to finish since they may throw errors
 	wg.Wait()
+	logritelog.Default().Printf("<<< Exiting TestSharedInformerHandlerAbuse(t=%v)", t)
 }
 
 func TestStateSharedInformer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStateSharedInformer(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -996,11 +1058,13 @@ func TestStateSharedInformer(t *testing.T) {
 	}
 	if !isStarted(informer) {
 		t.Errorf("informer reports not to be started after it has been started and stopped")
+		logritelog.Default().Printf("<<< Exiting TestStateSharedInformer(t=%v)", t)
 		return
 	}
 }
 
 func TestAddOnStoppedSharedInformer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddOnStoppedSharedInformer(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -1031,11 +1095,13 @@ func TestAddOnStoppedSharedInformer(t *testing.T) {
 	}
 	if !strings.HasSuffix(err.Error(), "was not added to shared informer because it has stopped already") {
 		t.Errorf("adding handler to a stopped informer yields unexpected error: %s", err)
+		logritelog.Default().Printf("<<< Exiting TestAddOnStoppedSharedInformer(t=%v)", t)
 		return
 	}
 }
 
 func TestRemoveOnStoppedSharedInformer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveOnStoppedSharedInformer(t=%v)", t)
 	source := newFakeControllerSource(t)
 	source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 
@@ -1060,12 +1126,15 @@ func TestRemoveOnStoppedSharedInformer(t *testing.T) {
 	}
 	err = informer.RemoveEventHandler(handle)
 	if err != nil {
+	logritelog.Default().Printf("TestRemoveOnStoppedSharedInformer(t=%v): err → %v", t, err)
 		t.Errorf("informer does not remove handler on stopped informer")
+		logritelog.Default().Printf("<<< Exiting TestRemoveOnStoppedSharedInformer(t=%v)", t)
 		return
 	}
 }
 
 func TestRemoveWhileActive(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveWhileActive(t=%v)", t)
 	// source simulates an apiserver object endpoint.
 	source := newFakeControllerSource(t)
 
@@ -1101,11 +1170,13 @@ func TestRemoveWhileActive(t *testing.T) {
 
 	if !listener.ok() {
 		t.Errorf("unexpected event occurred")
+		logritelog.Default().Printf("<<< Exiting TestRemoveWhileActive(t=%v)", t)
 		return
 	}
 }
 
 func TestAddWhileActive(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddWhileActive(t=%v)", t)
 	// source simulates an apiserver object endpoint.
 	source := newFakeControllerSource(t)
 
@@ -1173,6 +1244,7 @@ func TestAddWhileActive(t *testing.T) {
 	listener1.expectedItemNames = listener2.expectedItemNames
 	if !listener1.ok() {
 		t.Errorf("events on listener1 did not occur")
+		logritelog.Default().Printf("<<< Exiting TestAddWhileActive(t=%v)", t)
 		return
 	}
 }
@@ -1180,6 +1252,7 @@ func TestAddWhileActive(t *testing.T) {
 // TestShutdown depends on goleak.VerifyTestMain in main_test.go to verify that
 // all goroutines really have stopped in the different scenarios.
 func TestShutdown(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShutdown(t=%v)", t)
 	t.Run("no-context", func(t *testing.T) {
 		source := newFakeControllerSource(t)
 
@@ -1189,6 +1262,7 @@ func TestShutdown(t *testing.T) {
 		})
 		require.NoError(t, err)
 		defer func() {
+		logritelog.Default().Printf("<<< Exiting TestShutdown(t=%v)", t)
 			assert.NoError(t, informer.RemoveEventHandler(handler))
 		}()
 
@@ -1238,6 +1312,7 @@ func TestShutdown(t *testing.T) {
 }
 
 func TestEventPanics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEventPanics(t=%v)", t)
 	// timeInUTC := time.Date(2009, 12, 1, 13, 30, 40, 42000, time.UTC)
 	// timeString := "1201 13:30:40.000042"
 	// Initialized by init.
@@ -1259,12 +1334,15 @@ func TestEventPanics(t *testing.T) {
 			textlogger.Output(&buffer),
 		))
 		oldReallyCrash := utilruntime.ReallyCrash
+		logritelog.Default().Printf("TestEventPanics(t=%v): logger → %v", t, logger)
 		utilruntime.ReallyCrash = false
+		logritelog.Default().Printf("TestEventPanics(t=%v): utilruntime.ReallyCrash → %v", t, utilruntime.ReallyCrash)
 		t.Cleanup(func() { utilruntime.ReallyCrash = oldReallyCrash })
 
 		source = newFakeControllerSource(t)
 		source.Add(&v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod1"}})
 	}
+		logritelog.Default().Printf("TestEventPanics(t=%v): source → %v", t, source)
 
 	newHandler := func(ctx context.Context) ResourceEventHandlerFuncs {
 		logger := klog.FromContext(ctx)
@@ -1372,9 +1450,11 @@ func TestEventPanics(t *testing.T) {
 		// gets closed.
 		assert.GreaterOrEqual(t, time.Since(start), time.Duration(numPods-1)*time.Second, "Delay in processorListener.run")
 	})
+	logritelog.Default().Printf("<<< Exiting TestEventPanics(t=%v)", t)
 }
 
 func numOccurrences(hay, needle string) int {
+	logritelog.Default().Printf(">>> Entering numOccurrences(hay=%v,needle=%v)", hay, needle)
 	count := 0
 	for {
 		index := strings.Index(hay, needle)
@@ -1384,14 +1464,17 @@ func numOccurrences(hay, needle string) int {
 		count++
 		hay = hay[index+len(needle):]
 	}
+	logritelog.Default().Printf("<<< Exiting numOccurrences(hay=%v,needle=%v)", hay, needle)
 }
 
 func TestRemoveEventHandler_AsynchronousPanic(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveEventHandler_AsynchronousPanic(t=%v)", t)
 	source := newFakeControllerSource(t)
 	informer := NewSharedInformer(source, &v1.Pod{}, 0).(*sharedIndexInformer)
 
 	stop := make(chan struct{})
 	var wg wait.Group
+	logritelog.Default().Printf("<<< Exiting TestRemoveEventHandler_AsynchronousPanic(t=%v)", t)
 	wg.StartWithChannel(stop, informer.Run)
 	defer func() {
 		close(stop)
@@ -1453,11 +1536,13 @@ func TestRemoveEventHandler_AsynchronousPanic(t *testing.T) {
 }
 
 func TestRemoveEventHandler_SynchronousShutdown(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveEventHandler_SynchronousShutdown(t=%v)", t)
 	source := newFakeControllerSource(t)
 	informer := NewSharedInformer(source, &v1.Pod{}, 0).(*sharedIndexInformer)
 
 	stop := make(chan struct{})
 	var wg wait.Group
+	logritelog.Default().Printf("<<< Exiting TestRemoveEventHandler_SynchronousShutdown(t=%v)", t)
 	wg.StartWithChannel(stop, informer.Run)
 	defer func() {
 		close(stop)
@@ -1518,6 +1603,7 @@ func TestRemoveEventHandler_SynchronousShutdown(t *testing.T) {
 }
 
 func TestShutDownEventHandler_Lifecycles(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShutDownEventHandler_Lifecycles(t=%v)", t)
 	t.Run("InformerNeverStarted", func(t *testing.T) {
 		source := newFakeControllerSource(t)
 		informer := NewSharedInformer(source, &v1.Pod{}, 0).(*sharedIndexInformer)
@@ -1533,6 +1619,7 @@ func TestShutDownEventHandler_Lifecycles(t *testing.T) {
 		// Shutdown should return immediately because the informer was never started.
 		err = ShutDownEventHandler(informer, handle)
 		if err != nil {
+		logritelog.Default().Printf("TestShutDownEventHandler_Lifecycles(t=%v): err → %v", t, err)
 			t.Fatalf("Failed to shutdown event handler: %v", err)
 		}
 	})
@@ -1543,6 +1630,7 @@ func TestShutDownEventHandler_Lifecycles(t *testing.T) {
 
 		stop := make(chan struct{})
 		var wg wait.Group
+		logritelog.Default().Printf("<<< Exiting TestShutDownEventHandler_Lifecycles(t=%v)", t)
 		wg.StartWithChannel(stop, informer.Run)
 		defer func() {
 			close(stop)

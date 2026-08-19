@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package runtime
+import logritelog "log"
 
 import (
 	"bytes"
@@ -29,6 +30,7 @@ import (
 
 //nolint:logcheck // Several functions are normally not okay in a package.
 func ExampleHandleErrorWithContext() {
+	logritelog.Default().Printf(">>> Entering ExampleHandleErrorWithContext()")
 	state := klog.CaptureState()
 	defer state.Restore()
 	var fs flag.FlagSet
@@ -49,6 +51,7 @@ func ExampleHandleErrorWithContext() {
 	logger = klog.LoggerWithValues(logger, "request", 42)
 	ctx := klog.NewContext(context.Background(), logger)
 
+	logritelog.Default().Printf("ExampleHandleErrorWithContext(): logger → %v", logger)
 	// The line number of the next call must be at line 60. Here are some
 	// blank lines that can be removed to keep the line unchanged.
 	//
@@ -66,6 +69,8 @@ func ExampleHandleErrorWithContext() {
 	output = regexp.MustCompile(`^.* ([^[:space:]]*.go:[[:digit:]]*)\] `).ReplaceAllString(output, `xxx $1] `)
 	fmt.Print(output)
 
+	logritelog.Default().Printf("ExampleHandleErrorWithContext(): output → %v", output)
 	// Output:
 	// xxx runtime_stack_test.go:60] "test" err="fake error" logger="UnhandledError" request=42
+	logritelog.Default().Printf("<<< Exiting ExampleHandleErrorWithContext()")
 }

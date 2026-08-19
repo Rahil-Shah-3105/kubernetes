@@ -38,6 +38,7 @@ Export-ModuleMember -Variable REDO_STEPS
 
 # Writes $Message to the console. Terminates the script if $Fatal is set.
 function Log-Output {
+Write-Host "[DEBUG] >>> Entering Log-Output()"
   param (
     [parameter(Mandatory=$true)] [string]$Message,
     [switch]$Fatal
@@ -46,6 +47,7 @@ function Log-Output {
   if (${Fatal}) {
     Exit 1
   }
+Write-Host "[DEBUG] <<< Exiting Log-Output()"
 }
 
 # Dumps detailed information about the specified service to the console output.
@@ -54,6 +56,7 @@ function Log-Output {
 # results if this function is called immediately after changing a service's
 # configuration.
 function Write-VerboseServiceInfoToConsole {
+Write-Host "[DEBUG] >>> Entering Write-VerboseServiceInfoToConsole()"
   param (
     [parameter(Mandatory=$true)] [string]$Service,
     [parameter(Mandatory=$false)] [int]$Delay = 0
@@ -65,6 +68,7 @@ function Write-VerboseServiceInfoToConsole {
   & sc.exe queryex $Service
   & sc.exe qc $Service
   & sc.exe qfailure $Service
+Write-Host "[DEBUG] <<< Exiting Write-VerboseServiceInfoToConsole()"
 }
 
 # Checks if a file should be written or overwritten by testing if it already
@@ -75,6 +79,7 @@ function Write-VerboseServiceInfoToConsole {
 # $REDO_STEPS variable is set to $true. Returns $false if the file exists and
 # the caller should not overwrite it.
 function ShouldWrite-File {
+Write-Host "[DEBUG] >>> Entering ShouldWrite-File()"
   param (
     [parameter(Mandatory=$true)] [string]$Filename
   )
@@ -86,12 +91,15 @@ function ShouldWrite-File {
     Log-Output "Skip: $Filename already exists, not overwriting it"
     return $false
   }
+Write-Host "[DEBUG] <<< Exiting ShouldWrite-File()"
   return $true
 }
 
 # Returns the GCE instance metadata value for $Key. If the key is not present
 # in the instance metadata returns $Default if set, otherwise returns $null.
 function Get-InstanceMetadata {
+Write-Host "[DEBUG] >>> Entering Get-InstanceMetadata()"
+$__logStart = [DateTime]::Now
   param (
     [parameter(Mandatory=$true)] [string]$Key,
     [parameter(Mandatory=$false)] [string]$Default
@@ -104,6 +112,7 @@ function Get-InstanceMetadata {
     return ($client.DownloadString($url)).Trim()
   }
   catch [System.Net.WebException] {
+	Write-Host "[ERROR] Exception in Get-InstanceMetadata(): $_.Exception.Message"
     if ($Default) {
       return $Default
     }
@@ -112,21 +121,26 @@ function Get-InstanceMetadata {
       return $null
     }
   }
+Write-Host "[INFO] Get-InstanceMetadata(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
+Write-Host "[DEBUG] <<< Exiting Get-InstanceMetadata()"
 }
 
 # Returns the GCE instance metadata value for $Key where key is an "attribute"
 # of the instance. If the key is not present in the instance metadata returns
 # $Default if set, otherwise returns $null.
 function Get-InstanceMetadataAttribute {
+Write-Host "[DEBUG] >>> Entering Get-InstanceMetadataAttribute()"
   param (
     [parameter(Mandatory=$true)] [string]$Key,
     [parameter(Mandatory=$false)] [string]$Default
   )
 
+Write-Host "[DEBUG] <<< Exiting Get-InstanceMetadataAttribute()"
   return Get-InstanceMetadata "attributes/$Key" $Default
 }
 
 function Validate-SHA {
+Write-Host "[DEBUG] >>> Entering Validate-SHA()"
   param(
     [parameter(Mandatory=$true)] [string]$Hash,
     [parameter(Mandatory=$true)] [string]$Path,
@@ -141,6 +155,7 @@ function Validate-SHA {
     Log-Output "$Path corrupted, $Algorithm $actual doesn't match expected $Hash"
     Throw ("$Path corrupted, $Algorithm $actual doesn't match expected $Hash")
   }
+Write-Host "[DEBUG] <<< Exiting Validate-SHA()"
 }
 
 # Attempts to download the file from URLs, trying each URL until it succeeds.
@@ -153,6 +168,7 @@ function Validate-SHA {
 # then the download will be skipped. If the Hash is incorrect, the file will be
 # overwritten.
 function MustDownload-File {
+Write-Host "[DEBUG] >>> Entering MustDownload-File()"
   param (
     [parameter(Mandatory = $false)] [string]$Hash,
     [parameter(Mandatory = $false)] [string]$Algorithm = 'SHA512',
@@ -170,6 +186,7 @@ function MustDownload-File {
       return
     }
     catch {
+	Write-Host "[ERROR] Exception in MustDownload-File(): $_.Exception.Message"
       # The hash does not match the file on disk.
       # Proceed with the download and overwrite the file.
       Log-Output "${OutFile} exists but had wrong hash. Redownloading."
@@ -177,6 +194,7 @@ function MustDownload-File {
   }
 
   $currentAttempt = 0
+Write-Host "[DEBUG] <<< Exiting MustDownload-File()"
   while ($true) {
     foreach ($url in $URLs) {
       if (($Attempts -ne 0) -And ($currentAttempt -Gt 5)) {
@@ -215,6 +233,7 @@ function MustDownload-File {
 # with credentials that have the devstore.read_only auth scope the bearer token will be
 # automatically added to download the file.
 function Get-RemoteFile {
+Write-Host "[DEBUG] >>> Entering Get-RemoteFile()"
   param (
     [parameter(Mandatory = $true)] [string]$OutFile,
     [parameter(Mandatory = $true)] [string]$Url,
@@ -232,6 +251,8 @@ function Get-RemoteFile {
     # Use HttpClient in favor of WebClient.
     # https://docs.microsoft.com/en-us/dotnet/api/system.net.webclient?view=net-5.0#remarks
     $httpClient = New-Object -TypeName System.Net.Http.HttpClient
+	Write-Host "[DEBUG] <<< Exiting Get-RemoteFile()"
+	Write-Host "[INFO] Get-RemoteFile(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
     $httpClient.Timeout = $timeout
     foreach ($key in $Headers.Keys) {
       $httpClient.DefaultRequestHeaders.Add($key, $Headers[$key])
@@ -281,6 +302,7 @@ function Get-RemoteFile {
 # Returns the default service account token for the VM, retrieved from
 # the instance metadata.
 function Get-Credentials {
+Write-Host "[DEBUG] >>> Entering Get-Credentials()"
   While($true) {
     $data = Get-InstanceMetadata -Key "service-accounts/default/token"
     if ($data) {
@@ -288,10 +310,12 @@ function Get-Credentials {
     }
     Start-Sleep -Seconds 1
   }
+Write-Host "[DEBUG] <<< Exiting Get-Credentials()"
 }
 
 # Returns True if the VM has the dev storage scope, False otherwise.
 function Check-StorageScope {
+Write-Host "[DEBUG] >>> Entering Check-StorageScope()"
   While($true) {
     $data = Get-InstanceMetadata -Key "service-accounts/default/scopes"
     if ($data) {
@@ -299,6 +323,7 @@ function Check-StorageScope {
     }
     Start-Sleep -Seconds 1
   }
+Write-Host "[DEBUG] <<< Exiting Check-StorageScope()"
 }
 
 # This compiles some C# code that can make syscalls, and pulls the
@@ -342,12 +367,15 @@ $Kernel32 = Add-Type -MemberDefinition $SyscallDefinitions -Name 'Kernel32' -Nam
 # Close-Handle closes the specified open file handle.
 # On failure, throws an exception.
 function Close-Handle {
+Write-Host "[DEBUG] >>> Entering Close-Handle()"
   param (
     [parameter(Mandatory=$true)] [System.IntPtr]$Handle
   )
   $ret = $Kernel32::CloseHandle($Handle)
   $err = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
   if (-not $ret) {
+	Write-Host "[WARN] Throwing exception from Close-Handle()"
+Write-Host "[DEBUG] <<< Exiting Close-Handle()"
     throw "Failed to close open file handle ${Handle}, system error code: ${err}"
   }
 }
@@ -356,6 +384,7 @@ function Close-Handle {
 # On success, returns an open file handle.
 # On failure, throws an exception.
 function Open-File {
+Write-Host "[DEBUG] >>> Entering Open-File()"
   param (
     [parameter(Mandatory=$true)] [string]$Path
   )
@@ -371,9 +400,11 @@ function Open-File {
   $handle = $Kernel32::CreateFileW($lpFileName, $dwDesiredAccess, $dwShareMode, $lpSecurityAttributes, $dwCreationDisposition, $dwFlagsAndAttributes, $hTemplateFile)
   $err = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
   if ($handle -eq -1) {
+	Write-Host "[WARN] Throwing exception from Open-File()"
     throw "Failed to open file ${Path}, system error code: ${err}"
   }
 
+Write-Host "[DEBUG] <<< Exiting Open-File()"
   return $handle
 }
 
@@ -384,6 +415,7 @@ function Open-File {
 # Fortunately Go creates files with FILE_SHARE_READ|FILE_SHARE_WRITE by for all os.Open calls,
 # so our log writers should be doing the right thing.
 function Truncate-File {
+Write-Host "[DEBUG] >>> Entering Truncate-File()"
   param (
     [parameter(Mandatory=$true)] [string]$Path
   )
@@ -402,6 +434,7 @@ function Truncate-File {
   $err = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
   if ($ret -eq $INVALID_SET_FILE_POINTER -and $err -ne $NO_ERROR) {
     Close-Handle -Handle $handle
+	Write-Host "[WARN] Throwing exception from Truncate-File()"
     throw "Failed to set file pointer for handle ${handle}, system error code: ${err}"
   }
 
@@ -412,6 +445,7 @@ function Truncate-File {
     throw "Failed to set end of file for handle ${handle}, system error code: ${err}"
   }
   Close-Handle -Handle $handle
+Write-Host "[DEBUG] <<< Exiting Truncate-File()"
 }
 
 # FileRotationConfig defines the common options for file rotation.
@@ -430,6 +464,7 @@ class FileRotationConfig {
 
 # New-FileRotationConfig constructs a FileRotationConfig with default options.
 function New-FileRotationConfig {
+Write-Host "[DEBUG] >>> Entering New-FileRotationConfig()"
   param (
     # Force rotation, ignoring $MaxBackupInterval and $MaxSize criteria.
     [parameter(Mandatory=$false)] [switch]$Force,
@@ -448,6 +483,7 @@ function New-FileRotationConfig {
   $config.MaxBackupInterval = $MaxBackupInterval
   $config.MaxSize = $MaxSize
   $config.MaxBackups = $MaxBackups
+Write-Host "[DEBUG] <<< Exiting New-FileRotationConfig()"
   return $config
 }
 
@@ -455,6 +491,7 @@ function New-FileRotationConfig {
 # assuming that backup files are in the same directory, with a prefix matching
 # the original file name and a .zip suffix.
 function Get-Backups {
+Write-Host "[DEBUG] >>> Entering Get-Backups()"
   param (
     # Original path of the file for which backups were created (no suffix).
     [parameter(Mandatory=$true)] [string]$Path
@@ -463,12 +500,14 @@ function Get-Backups {
   $leaf = Split-Path -Leaf -Path $Path
   $files = Get-ChildItem -File -Path $parent |
            Where-Object Name -like "${leaf}*.zip"
+Write-Host "[DEBUG] <<< Exiting Get-Backups()"
   return $files
 }
 
 # Trim-Backups deletes old backups for the log file identified by -Path until only -Count remain.
 # Deletes backups with the oldest CreationTime first.
 function Trim-Backups {
+Write-Host "[DEBUG] >>> Entering Trim-Backups()"
   param (
     [parameter(Mandatory=$true)] [int]$Count,
     [parameter(Mandatory=$true)] [string]$Path
@@ -485,6 +524,7 @@ function Trim-Backups {
   $backups = Get-Backups -Path $Path | Sort-Object -Property CreationTime
   if ($backups -and $backups.GetType() -eq @().GetType() -and $backups.Length -gt $Count) {
     $num = $backups.Length - $Count
+	Write-Host "[DEBUG] <<< Exiting Trim-Backups()"
     $rmFiles = $backups | Select-Object -First $num
     ForEach ($file in $rmFiles) {
       Remove-Item $file.FullName
@@ -497,12 +537,14 @@ function Trim-Backups {
 # with the suffix "-%Y%m%d-%s" to identify the time of the backup.
 # Returns the path to the backup file.
 function Backup-File {
+Write-Host "[DEBUG] >>> Entering Backup-File()"
   param (
     [parameter(Mandatory=$true)] [string]$Path
   )
   $date = Get-Date -UFormat "%Y%m%d-%s"
   $dest = "${Path}-${date}"
   Copy-Item -Path $Path -Destination $dest
+Write-Host "[DEBUG] <<< Exiting Backup-File()"
   return $dest
 }
 
@@ -511,17 +553,20 @@ function Backup-File {
 # and compression steps to minimize time between backup and truncation,
 # which helps minimize log loss.
 function Compress-BackupFile {
+Write-Host "[DEBUG] >>> Entering Compress-BackupFile()"
   param (
     [parameter(Mandatory=$true)] [string]$Path
   )
   Compress-Archive -Path $Path -DestinationPath "${Path}.zip"
   Remove-Item -Path $Path
+Write-Host "[DEBUG] <<< Exiting Compress-BackupFile()"
 }
 
 # Rotate-File rotates the log file at -Path by first making a compressed copy of the original
 # log file with the suffix "-%Y%m%d-%s" to identify the time of the backup, then truncating
 # the original file in-place. Rotation is performed according to the options in -Config.
 function Rotate-File {
+Write-Host "[DEBUG] >>> Entering Rotate-File()"
   param (
     # Path to the log file to rotate.
     [parameter(Mandatory=$true)] [string]$Path,
@@ -529,12 +574,14 @@ function Rotate-File {
     [parameter(Mandatory=$true)] [FileRotationConfig]$Config
   )
   function rotate {
+Write-Host "[DEBUG] <<< Exiting Rotate-File()"
     # If creating a new backup will exceed $MaxBackups, delete the oldest files
     # until we have one less than $MaxBackups, leaving room for the new one.
     Trim-Backups -Count ($Config.MaxBackups - 1) -Path $Path
 
     $backupPath = Backup-File -Path $Path
     Truncate-File -Path $Path
+	Write-Host "[DEBUG] <<< Exiting rotate()"
     Compress-BackupFile -Path $backupPath
   }
 
@@ -566,6 +613,7 @@ function Rotate-File {
 # Rotate-Files rotates the log files in directory -Path that match -Pattern.
 # Rotation is performed by Rotate-File, according to -Config.
 function Rotate-Files {
+Write-Host "[DEBUG] >>> Entering Rotate-Files()"
   param (
     # Pattern that file names must match to be rotated. Does not include parent path.
     [parameter(Mandatory=$true)] [string]$Pattern,
@@ -576,6 +624,7 @@ function Rotate-Files {
 
   )
   $files = Get-ChildItem -File -Path $Path | Where-Object Name -match $Pattern
+Write-Host "[DEBUG] <<< Exiting Rotate-Files()"
   ForEach ($file in $files) {
     try {
       Rotate-File -Path $file.FullName -Config $Config
@@ -589,6 +638,7 @@ function Rotate-Files {
 # Rotation is performed by Rotate-Files, according to -Pattern and -Config.
 # The system will check whether log files need to be rotated at -RepetitionInterval.
 function Schedule-LogRotation {
+Write-Host "[DEBUG] >>> Entering Schedule-LogRotation()"
   param (
     # Pattern that file names must match to be rotated. Does not include parent path.
     [parameter(Mandatory=$true)] [string]$Pattern,
@@ -604,6 +654,8 @@ function Schedule-LogRotation {
   # and calls Rotate-Files with the configured arguments.
   $scriptPath = "C:\rotate-kube-logs.ps1"
   New-Item -Force -ItemType file -Path $scriptPath | Out-Null
+Write-Host "[ERROR] Exception in Schedule-LogRotation(): $_.Exception.Message"
+Write-Host "[DEBUG] <<< Exiting Schedule-LogRotation()"
   Set-Content -Path $scriptPath @"
 `$ErrorActionPreference = 'Stop'
 Import-Module -Force ${PSCommandPath}
@@ -629,6 +681,7 @@ Rotate-Files -Pattern '${Pattern}' -Path '${Path}' -Config `$config
   try {
     Unregister-ScheduledTask -Confirm:$false -TaskName $name
   } catch {} finally {
+	Write-Host "[ERROR] Exception in Schedule-LogRotation(): $_.Exception.Message"
     Register-ScheduledTask -TaskName $name -InputObject $task
   }
 }
@@ -637,6 +690,7 @@ Rotate-Files -Pattern '${Pattern}' -Path '${Path}' -Config `$config
 # cluster/gce/config-test.sh). $KubeEnv is a hash table containing the kube-env
 # metadata keys+values.
 function Test-IsTestCluster {
+Write-Host "[DEBUG] >>> Entering Test-IsTestCluster()"
   param (
     [parameter(Mandatory=$true)] [hashtable]$KubeEnv
   )

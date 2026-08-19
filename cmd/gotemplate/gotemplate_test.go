@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package main
+import logritelog "log"
 
 import (
 	"bytes"
@@ -29,6 +30,7 @@ import (
 )
 
 func TestGenerate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerate(t=%v)", t)
 	noFileErr := os.PathError{Op: "open", Path: "no-such-file.txt", Err: syscall.Errno(syscall.ENOENT)}
 	for name, tt := range map[string]struct {
 		in          string
@@ -71,12 +73,15 @@ func TestGenerate(t *testing.T) {
 				require.Equal(t, tt.expected, out.String())
 			} else {
 				require.ErrorContains(t, err, tt.expectedErr)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerate(t=%v)", t)
 }
 
 func TestIndent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIndent(t=%v)", t)
 	for name, tt := range map[string]struct {
 		numSpaces int
 		content   string
@@ -107,4 +112,5 @@ func TestIndent(t *testing.T) {
 			assert.Equal(t, tt.expected, indent(tt.numSpaces, tt.content))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIndent(t=%v)", t)
 }

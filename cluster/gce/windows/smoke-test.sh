@@ -44,10 +44,12 @@ windows_deployment_timeout=600
 output_file=/tmp/k8s-smoke-test.out
 
 function check_windows_nodes_are_ready {
+echo ">>> Entering check_windows_nodes_are_ready()" >&2
   # kubectl filtering is the worst.
   statuses=$(${kubectl} get nodes -l kubernetes.io/os=windows \
     -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}')
   for status in $statuses; do
+	echo "check_windows_nodes_are_ready(): statuses → $statuses" >&2
     if [[ $status == "False" ]]; then
       echo "ERROR: some Windows node has status != Ready"
       echo "kubectl get nodes -l kubernetes.io/os=windows"
@@ -56,27 +58,34 @@ function check_windows_nodes_are_ready {
     fi
   done
   echo "Verified that all Windows nodes have status Ready"
+echo "<<< Exiting check_windows_nodes_are_ready()" >&2
 }
 
 function untaint_windows_nodes {
+echo ">>> Entering untaint_windows_nodes()" >&2
   # Untaint the windows nodes to allow test workloads without tolerations to be
   # scheduled onto them.
   WINDOWS_NODES=$(${kubectl} get nodes -l kubernetes.io/os=windows -o name)
   for node in $WINDOWS_NODES; do
+echo "untaint_windows_nodes(): WINDOWS_NODES → $WINDOWS_NODES" >&2
     ${kubectl} taint node "$node" node.kubernetes.io/os:NoSchedule-
   done
+echo "<<< Exiting untaint_windows_nodes()" >&2
 }
 
 function check_no_system_pods_on_windows_nodes {
+echo ">>> Entering check_no_system_pods_on_windows_nodes()" >&2
   windows_system_pods=$(${kubectl} get pods --namespace kube-system \
     -o wide | grep -E "Pending|windows" | wc -w)
   if [[ $windows_system_pods -ne 0 ]]; then
+	echo "check_no_system_pods_on_windows_nodes(): windows_system_pods → $windows_system_pods" >&2
     echo "ERROR: there are kube-system pods trying to run on Windows nodes"
     echo "kubectl get pods --namespace kube-system -o wide"
     ${kubectl} get pods --namespace kube-system -o wide
     exit 1
   fi
   echo "Verified that all system pods are running on Linux nodes"
+echo "<<< Exiting check_no_system_pods_on_windows_nodes()" >&2
 }
 
 linux_webserver_deployment=linux-nginx
@@ -84,7 +93,12 @@ linux_webserver_pod_label=nginx
 linux_webserver_replicas=1
 
 function deploy_linux_webserver_pod {
+echo ">>> Entering deploy_linux_webserver_pod()" >&2
   echo "Writing example deployment to $linux_webserver_deployment.yaml"
+echo "[ERROR] Exception in deploy_linux_webserver_pod(): failed at line ${LINENO}" >&2
+echo "deploy_linux_webserver_pod(): timeout → $timeout" >&2
+echo "deploy_linux_webserver_pod(): statuses → $statuses" >&2
+echo "<<< Exiting deploy_linux_webserver_pod()" >&2
   cat <<EOF > $linux_webserver_deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -110,6 +124,7 @@ spec:
 EOF
 
   if ! ${kubectl} create -f $linux_webserver_deployment.yaml; then
+	echo "[ERROR] Exception in deploy_linux_webserver_pod(): failed at line ${LINENO}" >&2
     echo "kubectl create -f $linux_webserver_deployment.yaml failed"
     exit 1
   fi
@@ -141,12 +156,16 @@ EOF
 
 # Returns the IP address of an arbitrary Linux webserver pod.
 function get_linux_webserver_pod_ip {
+echo ">>> Entering get_linux_webserver_pod_ip()" >&2
   $kubectl get pods -l app="$linux_webserver_pod_label" \
     -o jsonpath='{.items[0].status.podIP}'
+	echo "<<< Exiting get_linux_webserver_pod_ip()" >&2
 }
 
 function undeploy_linux_webserver_pod {
+echo ">>> Entering undeploy_linux_webserver_pod()" >&2
   ${kubectl} delete deployment $linux_webserver_deployment
+echo "<<< Exiting undeploy_linux_webserver_pod()" >&2
 }
 
 linux_command_deployment=linux-ubuntu
@@ -154,7 +173,12 @@ linux_command_pod_label=ubuntu
 linux_command_replicas=1
 
 function deploy_linux_command_pod {
+echo ">>> Entering deploy_linux_command_pod()" >&2
   echo "Writing example deployment to $linux_command_deployment.yaml"
+echo "[ERROR] Exception in deploy_linux_command_pod(): failed at line ${LINENO}" >&2
+echo "deploy_linux_command_pod(): timeout → $timeout" >&2
+echo "deploy_linux_command_pod(): statuses → $statuses" >&2
+echo "<<< Exiting deploy_linux_command_pod()" >&2
   cat <<EOF > $linux_command_deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -181,6 +205,7 @@ spec:
 EOF
 
   if ! ${kubectl} create -f $linux_command_deployment.yaml; then
+	echo "[ERROR] Exception in deploy_linux_command_pod(): failed at line ${LINENO}" >&2
     echo "kubectl create -f $linux_command_deployment.yaml failed"
     exit 1
   fi
@@ -212,25 +237,32 @@ EOF
 
 # Returns the name of an arbitrary Linux command pod.
 function get_linux_command_pod_name {
+echo ">>> Entering get_linux_command_pod_name()" >&2
   $kubectl get pods -l app="$linux_command_pod_label" \
     -o jsonpath='{.items[0].metadata.name}'
+	echo "<<< Exiting get_linux_command_pod_name()" >&2
 }
 
 # Installs test executables (ping, curl) in the Linux command pod.
 # NOTE: this assumes that there is only one Linux "command pod".
 # TODO(pjh): fix this.
 function prepare_linux_command_pod {
+echo ">>> Entering prepare_linux_command_pod()" >&2
   local linux_command_pod
   linux_command_pod="$(get_linux_command_pod_name)"
+echo "prepare_linux_command_pod(): linux_command_pod → $linux_command_pod" >&2
 
   echo "Installing test utilities in Linux command pod, may take a minute"
   $kubectl exec "$linux_command_pod" -- apt-get update > /dev/null
   $kubectl exec "$linux_command_pod" -- \
     apt-get install -y iputils-ping curl > /dev/null
+	echo "<<< Exiting prepare_linux_command_pod()" >&2
 }
 
 function undeploy_linux_command_pod {
+echo ">>> Entering undeploy_linux_command_pod()" >&2
   ${kubectl} delete deployment $linux_command_deployment
+echo "<<< Exiting undeploy_linux_command_pod()" >&2
 }
 
 windows_webserver_deployment=windows-agnhost
@@ -241,7 +273,12 @@ windows_webserver_port=9376
 windows_webserver_replicas=1
 
 function deploy_windows_webserver_pod {
+echo ">>> Entering deploy_windows_webserver_pod()" >&2
   echo "Writing example deployment to $windows_webserver_deployment.yaml"
+echo "[ERROR] Exception in deploy_windows_webserver_pod(): failed at line ${LINENO}" >&2
+echo "deploy_windows_webserver_pod(): timeout → $timeout" >&2
+echo "deploy_windows_webserver_pod(): statuses → $statuses" >&2
+echo "<<< Exiting deploy_windows_webserver_pod()" >&2
   cat <<EOF > $windows_webserver_deployment.yaml
 # A multi-arch Windows container that runs an HTTP server on port
 # $windows_webserver_port that serves the container's hostname.
@@ -277,6 +314,7 @@ spec:
 EOF
 
   if ! ${kubectl} create -f $windows_webserver_deployment.yaml; then
+	echo "[ERROR] Exception in deploy_windows_webserver_pod(): failed at line ${LINENO}" >&2
     echo "kubectl create -f $windows_webserver_deployment.yaml failed"
     exit 1
   fi
@@ -307,12 +345,16 @@ EOF
 }
 
 function get_windows_webserver_pod_ip {
+echo ">>> Entering get_windows_webserver_pod_ip()" >&2
   ${kubectl} get pods -l app="$windows_webserver_pod_label" \
     -o jsonpath='{.items[0].status.podIP}'
+	echo "<<< Exiting get_windows_webserver_pod_ip()" >&2
 }
 
 function undeploy_windows_webserver_pod {
+echo ">>> Entering undeploy_windows_webserver_pod()" >&2
   ${kubectl} delete deployment "$windows_webserver_deployment"
+echo "<<< Exiting undeploy_windows_webserver_pod()" >&2
 }
 
 windows_command_deployment=windows-powershell
@@ -321,7 +363,12 @@ windows_command_replicas=1
 
 # Deploys a multi-arch Windows pod capable of running PowerShell.
 function deploy_windows_command_pod {
+echo ">>> Entering deploy_windows_command_pod()" >&2
   echo "Writing example deployment to $windows_command_deployment.yaml"
+echo "[ERROR] Exception in deploy_windows_command_pod(): failed at line ${LINENO}" >&2
+echo "deploy_windows_command_pod(): timeout → $timeout" >&2
+echo "deploy_windows_command_pod(): statuses → $statuses" >&2
+echo "<<< Exiting deploy_windows_command_pod()" >&2
   cat <<EOF > $windows_command_deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -352,6 +399,7 @@ spec:
 EOF
 
   if ! ${kubectl} create -f $windows_command_deployment.yaml; then
+	echo "[ERROR] Exception in deploy_windows_command_pod(): failed at line ${LINENO}" >&2
     echo "kubectl create -f $windows_command_deployment.yaml failed"
     exit 1
   fi
@@ -382,36 +430,49 @@ EOF
 }
 
 function get_windows_command_pod_name {
+echo ">>> Entering get_windows_command_pod_name()" >&2
   $kubectl get pods -l app="$windows_command_pod_label" \
     -o jsonpath='{.items[0].metadata.name}'
+	echo "<<< Exiting get_windows_command_pod_name()" >&2
 }
 
 function undeploy_windows_command_pod {
+echo ">>> Entering undeploy_windows_command_pod()" >&2
   ${kubectl} delete deployment "$windows_command_deployment"
+echo "<<< Exiting undeploy_windows_command_pod()" >&2
 }
 
 function test_linux_node_to_linux_pod {
+echo ">>> Entering test_linux_node_to_linux_pod()" >&2
   echo "TODO: ${FUNCNAME[0]}"
+echo "<<< Exiting test_linux_node_to_linux_pod()" >&2
 }
 
 function test_linux_node_to_windows_pod {
+echo ">>> Entering test_linux_node_to_windows_pod()" >&2
   echo "TODO: ${FUNCNAME[0]}"
+echo "<<< Exiting test_linux_node_to_windows_pod()" >&2
 }
 
 function test_linux_pod_to_linux_pod {
+echo ">>> Entering test_linux_pod_to_linux_pod()" >&2
   echo "TEST: ${FUNCNAME[0]}"
   local linux_command_pod
   linux_command_pod="$(get_linux_command_pod_name)"
+echo "test_linux_pod_to_linux_pod(): linux_command_pod → $linux_command_pod" >&2
   local linux_webserver_pod_ip
   linux_webserver_pod_ip="$(get_linux_webserver_pod_ip)"
+echo "test_linux_pod_to_linux_pod(): linux_webserver_pod_ip → $linux_webserver_pod_ip" >&2
 
   if ! $kubectl exec "$linux_command_pod" -- curl -s -m 20 \
       "http://$linux_webserver_pod_ip" &> $output_file; then
+	echo "[ERROR] Exception in test_linux_pod_to_linux_pod(): failed at line ${LINENO}" >&2
     cleanup_deployments
     echo "Failing output: $(cat $output_file)"
     echo "FAILED: ${FUNCNAME[0]}"
     exit 1
   fi
+echo "<<< Exiting test_linux_pod_to_linux_pod()" >&2
 }
 
 # TODO(pjh): this test flakily fails on brand-new clusters, not sure why.
@@ -421,52 +482,69 @@ function test_linux_pod_to_linux_pod {
 # curl: (6) Could not resolve host:
 # command terminated with exit code 6
 function test_linux_pod_to_windows_pod {
+echo ">>> Entering test_linux_pod_to_windows_pod()" >&2
   echo "TEST: ${FUNCNAME[0]}"
   local linux_command_pod
   linux_command_pod="$(get_linux_command_pod_name)"
+echo "test_linux_pod_to_windows_pod(): linux_command_pod → $linux_command_pod" >&2
   local windows_webserver_pod_ip
   windows_webserver_pod_ip="$(get_windows_webserver_pod_ip)"
+echo "test_linux_pod_to_windows_pod(): windows_webserver_pod_ip → $windows_webserver_pod_ip" >&2
 
   if ! $kubectl exec "$linux_command_pod" -- curl -s -m 20 \
       "http://$windows_webserver_pod_ip:$windows_webserver_port" &> $output_file; then
+	echo "[ERROR] Exception in test_linux_pod_to_windows_pod(): failed at line ${LINENO}" >&2
     cleanup_deployments
     echo "Failing output: $(cat $output_file)"
     echo "FAILED: ${FUNCNAME[0]}"
     echo "This test seems to be flaky. TODO(pjh): investigate."
     exit 1
   fi
+echo "<<< Exiting test_linux_pod_to_windows_pod()" >&2
 }
 
 function test_linux_pod_to_k8s_service {
+echo ">>> Entering test_linux_pod_to_k8s_service()" >&2
+__logStart=$SECONDS
   echo "TEST: ${FUNCNAME[0]}"
   local linux_command_pod
   linux_command_pod="$(get_linux_command_pod_name)"
+echo "test_linux_pod_to_k8s_service(): linux_command_pod → $linux_command_pod" >&2
   local service="metrics-server"
   local service_ip
   service_ip=$($kubectl get service --namespace kube-system $service \
     -o jsonpath='{.spec.clusterIP}')
   local service_port
+	echo "test_linux_pod_to_k8s_service(): service_ip → $service_ip" >&2
   service_port=$($kubectl get service --namespace kube-system $service \
     -o jsonpath='{.spec.ports[?(@.protocol=="TCP")].port}')
   echo "curl-ing $service address from Linux pod: $service_ip:$service_port"
+	echo "test_linux_pod_to_k8s_service(): service_port → $service_port" >&2
 
   # curl-ing the metrics-server service downloads 14 bytes of unprintable binary
   # data and sets a return code of success (0).
   if ! $kubectl exec "$linux_command_pod" -- \
       curl -s -m 20 --insecure "https://$service_ip:$service_port" &> $output_file; then
+	echo "[ERROR] Exception in test_linux_pod_to_k8s_service(): failed at line ${LINENO}" >&2
     cleanup_deployments
     echo "Failing output: $(cat $output_file)"
     echo "FAILED: ${FUNCNAME[0]}"
     exit 1
   fi
+echo "test_linux_pod_to_k8s_service(): external service call took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting test_linux_pod_to_k8s_service()" >&2
 }
 
 function test_windows_node_to_linux_pod {
+echo ">>> Entering test_windows_node_to_linux_pod()" >&2
   echo "TODO: ${FUNCNAME[0]}"
+echo "<<< Exiting test_windows_node_to_linux_pod()" >&2
 }
 
 function test_windows_node_to_windows_pod {
+echo ">>> Entering test_windows_node_to_windows_pod()" >&2
   echo "TODO: ${FUNCNAME[0]}"
+echo "<<< Exiting test_windows_node_to_windows_pod()" >&2
 }
 
 # TODO(pjh): this test failed for me once with
@@ -477,68 +555,86 @@ function test_windows_node_to_windows_pod {
 #   error: unable to upgrade connection: Authorization error
 #   (user=kube-apiserver, verb=create, resource=nodes, subresource=proxy)
 function test_windows_pod_to_linux_pod {
+echo ">>> Entering test_windows_pod_to_linux_pod()" >&2
   echo "TEST: ${FUNCNAME[0]}"
   local windows_command_pod
   windows_command_pod="$(get_windows_command_pod_name)"
+echo "test_windows_pod_to_linux_pod(): windows_command_pod → $windows_command_pod" >&2
   local linux_webserver_pod_ip
   linux_webserver_pod_ip="$(get_linux_webserver_pod_ip)"
+echo "test_windows_pod_to_linux_pod(): linux_webserver_pod_ip → $linux_webserver_pod_ip" >&2
 
   if ! $kubectl exec "$windows_command_pod" -- powershell.exe \
       "curl -UseBasicParsing http://$linux_webserver_pod_ip" > \
       $output_file; then
+	echo "[ERROR] Exception in test_windows_pod_to_linux_pod(): failed at line ${LINENO}" >&2
     cleanup_deployments
     echo "Failing output: $(cat $output_file)"
     echo "FAILED: ${FUNCNAME[0]}"
     exit 1
   fi
+echo "<<< Exiting test_windows_pod_to_linux_pod()" >&2
 }
 
 function test_windows_pod_to_windows_pod {
+echo ">>> Entering test_windows_pod_to_windows_pod()" >&2
   echo "TEST: ${FUNCNAME[0]}"
   local windows_command_pod
   windows_command_pod="$(get_windows_command_pod_name)"
+echo "test_windows_pod_to_windows_pod(): windows_command_pod → $windows_command_pod" >&2
   local windows_webserver_pod_ip
   windows_webserver_pod_ip="$(get_windows_webserver_pod_ip)"
+echo "test_windows_pod_to_windows_pod(): windows_webserver_pod_ip → $windows_webserver_pod_ip" >&2
 
   if ! $kubectl exec "$windows_command_pod" -- powershell.exe \
       "curl -UseBasicParsing http://$windows_webserver_pod_ip:$windows_webserver_port" \
       > $output_file; then
+	echo "[ERROR] Exception in test_windows_pod_to_windows_pod(): failed at line ${LINENO}" >&2
     cleanup_deployments
     echo "Failing output: $(cat $output_file)"
     echo "FAILED: ${FUNCNAME[0]}"
     exit 1
   fi
+echo "<<< Exiting test_windows_pod_to_windows_pod()" >&2
 }
 
 function test_windows_pod_to_internet {
+echo ">>> Entering test_windows_pod_to_internet()" >&2
   echo "TEST: ${FUNCNAME[0]}"
   local windows_command_pod
   windows_command_pod="$(get_windows_command_pod_name)"
+echo "test_windows_pod_to_internet(): windows_command_pod → $windows_command_pod" >&2
   # A stable (hopefully) HTTP server provided by Cloudflare. If this ever stops
   # working, we can request from 8.8.8.8 (Google DNS) using https instead.
   local internet_ip="1.1.1.1"
 
   if ! $kubectl exec "$windows_command_pod" -- powershell.exe \
       "curl -UseBasicParsing http://$internet_ip" > $output_file; then
+	echo "[ERROR] Exception in test_windows_pod_to_internet(): failed at line ${LINENO}" >&2
     cleanup_deployments
     echo "Failing output: $(cat $output_file)"
     echo "FAILED: ${FUNCNAME[0]}"
     exit 1
   fi
+echo "<<< Exiting test_windows_pod_to_internet()" >&2
 }
 
 function test_windows_pod_to_k8s_service {
+echo ">>> Entering test_windows_pod_to_k8s_service()" >&2
   echo "TEST: ${FUNCNAME[0]}"
   local windows_command_pod
   windows_command_pod="$(get_windows_command_pod_name)"
+echo "test_windows_pod_to_k8s_service(): windows_command_pod → $windows_command_pod" >&2
   local service="metrics-server"
   local service_ip
   service_ip=$($kubectl get service --namespace kube-system $service \
     -o jsonpath='{.spec.clusterIP}')
   local service_port
+	echo "test_windows_pod_to_k8s_service(): service_ip → $service_ip" >&2
   service_port=$($kubectl get service --namespace kube-system $service \
     -o jsonpath='{.spec.ports[?(@.protocol=="TCP")].port}')
   local service_address="$service_ip:$service_port"
+	echo "test_windows_pod_to_k8s_service(): service_port → $service_port" >&2
 
   echo "curl-ing $service address from Windows pod: $service_address"
   # curl-ing the metrics-server service results in a ServerProtocolViolation
@@ -552,7 +648,9 @@ function test_windows_pod_to_k8s_service {
   if ! $kubectl exec "$windows_command_pod" -- powershell.exe \
       "\$result = try { \`
          curl -UseBasicParsing http://$service_address -ErrorAction Stop \`
+		echo "test_windows_pod_to_k8s_service(): external service call took $((SECONDS - __logStart)) ms" >&2
        } catch [System.Net.WebException] { \`
+		echo "[ERROR] Exception in test_windows_pod_to_k8s_service(): failed at line ${LINENO}" >&2
          \$_ \`
        }; \`
        if ([int]\$result.Exception.Status -eq 11) { \`

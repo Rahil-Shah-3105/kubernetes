@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	goruntime "runtime"
@@ -31,6 +32,7 @@ import (
 // Verifies PluginExistsWithCorrectUUID returns true for the plugin
 // Verifies PluginExistsWithCorrectTimestamp returns true for the plugin (excluded on Windows)
 func Test_ASW_AddPlugin_Positive_NewPlugin(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_ASW_AddPlugin_Positive_NewPlugin(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	pluginInfo := PluginInfo{
 		SocketPath: "/var/lib/kubelet/device-plugins/test-plugin.sock",
@@ -43,6 +45,7 @@ func Test_ASW_AddPlugin_Positive_NewPlugin(t *testing.T) {
 	err := asw.AddPlugin(tCtx, pluginInfo)
 	// Assert
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Test_ASW_AddPlugin_Positive_NewPlugin(t=%v): %v", t, err)
 		t.Fatalf("AddPlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -66,6 +69,7 @@ func Test_ASW_AddPlugin_Positive_NewPlugin(t *testing.T) {
 	if goruntime.GOOS != "windows" && !asw.PluginExistsWithCorrectTimestamp(pluginInfo) {
 		t.Fatalf("PluginExistsWithCorrectTimestamp returns false for plugin that should be registered")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_ASW_AddPlugin_Positive_NewPlugin(t=%v)", t)
 }
 
 // Calls AddPlugin() to add an empty string for socket path
@@ -73,6 +77,7 @@ func Test_ASW_AddPlugin_Positive_NewPlugin(t *testing.T) {
 // Verifies PluginExistsWithCorrectUUID returns false
 // Verifies PluginExistsWithCorrectTimestamp returns false (excluded on Windows)
 func Test_ASW_AddPlugin_Negative_EmptySocketPath(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_ASW_AddPlugin_Negative_EmptySocketPath(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	asw := NewActualStateOfWorld()
 	pluginInfo := PluginInfo{
@@ -84,6 +89,7 @@ func Test_ASW_AddPlugin_Negative_EmptySocketPath(t *testing.T) {
 	}
 	err := asw.AddPlugin(tCtx, pluginInfo)
 	require.EqualError(t, err, "socket path is empty")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	// Get registered plugins and check the newly added plugin is there
 	aswPlugins := asw.GetRegisteredPlugins()
@@ -102,6 +108,7 @@ func Test_ASW_AddPlugin_Negative_EmptySocketPath(t *testing.T) {
 	if goruntime.GOOS != "windows" && asw.PluginExistsWithCorrectTimestamp(pluginInfo) {
 		t.Fatalf("PluginExistsWithCorrectTimestamp returns true for plugin that's not registered")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_ASW_AddPlugin_Negative_EmptySocketPath(t=%v)", t)
 }
 
 // Calls RemovePlugin() to remove a plugin
@@ -109,6 +116,7 @@ func Test_ASW_AddPlugin_Negative_EmptySocketPath(t *testing.T) {
 // Verifies PluginExistsWithCorrectUUID returns false
 // Verifies PluginExistsWithCorrectTimestamp returns false (excluded on Windows)
 func Test_ASW_RemovePlugin_Positive(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_ASW_RemovePlugin_Positive(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	// First, add a plugin
 	asw := NewActualStateOfWorld()
@@ -122,6 +130,7 @@ func Test_ASW_RemovePlugin_Positive(t *testing.T) {
 	err := asw.AddPlugin(tCtx, pluginInfo)
 	// Assert
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Test_ASW_RemovePlugin_Positive(t=%v): %v", t, err)
 		t.Fatalf("AddPlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -145,11 +154,13 @@ func Test_ASW_RemovePlugin_Positive(t *testing.T) {
 	if goruntime.GOOS != "windows" && asw.PluginExistsWithCorrectTimestamp(pluginInfo) {
 		t.Fatalf("PluginExistsWithCorrectTimestamp returns true for the removed plugin")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_ASW_RemovePlugin_Positive(t=%v)", t)
 }
 
 // Verifies PluginExistsWithCorrectUUID returns false for an existing
 // plugin with the wrong UUID
 func Test_ASW_PluginExistsWithCorrectUUID_Negative_WrongUUID(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_ASW_PluginExistsWithCorrectUUID_Negative_WrongUUID(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	// First, add a plugin
 	asw := NewActualStateOfWorld()
@@ -163,6 +174,7 @@ func Test_ASW_PluginExistsWithCorrectUUID_Negative_WrongUUID(t *testing.T) {
 	err := asw.AddPlugin(tCtx, pluginInfo)
 	// Assert
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Test_ASW_PluginExistsWithCorrectUUID_Negative_WrongUUID(t=%v): %v", t, err)
 		t.Fatalf("AddPlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -175,4 +187,5 @@ func Test_ASW_PluginExistsWithCorrectUUID_Negative_WrongUUID(t *testing.T) {
 	if asw.PluginExistsWithCorrectUUID(newerPlugin) {
 		t.Fatalf("PluginExistsWithCorrectUUID returns true for a plugin with a different UUID")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_ASW_PluginExistsWithCorrectUUID_Negative_WrongUUID(t=%v)", t)
 }

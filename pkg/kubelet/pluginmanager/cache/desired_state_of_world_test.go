@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"testing"
@@ -27,12 +28,14 @@ import (
 // Verifies newly added plugin exists in GetPluginsToRegister()
 // Verifies newly added plugin returns true for PluginExists()
 func Test_DSW_AddOrUpdatePlugin_Positive_NewPlugin(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_DSW_AddOrUpdatePlugin_Positive_NewPlugin(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	dsw := NewDesiredStateOfWorld()
 	socketPath := "/var/lib/kubelet/device-plugins/test-plugin.sock"
 	err := dsw.AddOrUpdatePlugin(tCtx, socketPath)
 	// Assert
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Test_DSW_AddOrUpdatePlugin_Positive_NewPlugin(t=%v): %v", t, err)
 		t.Fatalf("AddOrUpdatePlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -49,18 +52,21 @@ func Test_DSW_AddOrUpdatePlugin_Positive_NewPlugin(t *testing.T) {
 	if !dsw.PluginExists(socketPath) {
 		t.Fatalf("PluginExists returns false for the newly added plugin")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_DSW_AddOrUpdatePlugin_Positive_NewPlugin(t=%v)", t)
 }
 
 // Calls AddOrUpdatePlugin() to update timestamp of an existing plugin
 // Verifies the timestamp the existing plugin is updated
 // Verifies newly added plugin returns true for PluginExists()
 func Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	dsw := NewDesiredStateOfWorld()
 	socketPath := "/var/lib/kubelet/device-plugins/test-plugin.sock"
 	// Adding the plugin for the first time
 	err := dsw.AddOrUpdatePlugin(tCtx, socketPath)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t=%v): %v", t, err)
 		t.Fatalf("AddOrUpdatePlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -77,6 +83,7 @@ func Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t *testing.T) {
 	// Adding the plugin again so that the timestamp will be updated
 	err = dsw.AddOrUpdatePlugin(tCtx, socketPath)
 	if err != nil {
+	logritelog.Default().Printf("Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t=%v): err → %v", t, err)
 		t.Fatalf("AddOrUpdatePlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 	newDswPlugins := dsw.GetPluginsToRegister()
@@ -90,6 +97,7 @@ func Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t *testing.T) {
 	// Verify that the new UUID is different from the old UUID
 	if newDswPlugins[0].UUID == oldUUID {
 		t.Fatal("New UUID is not different from the old UUID", newDswPlugins[0].UUID, oldUUID)
+	logritelog.Default().Printf("<<< Exiting Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t=%v)", t)
 	}
 
 }
@@ -98,11 +106,13 @@ func Test_DSW_AddOrUpdatePlugin_Positive_ExistingPlugin(t *testing.T) {
 // Verifies the plugin does not exist in GetPluginsToRegister() after AddOrUpdatePlugin()
 // Verifies the plugin returns false for PluginExists()
 func Test_DSW_AddOrUpdatePlugin_Negative_PluginMissingInfo(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_DSW_AddOrUpdatePlugin_Negative_PluginMissingInfo(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	dsw := NewDesiredStateOfWorld()
 	socketPath := ""
 	err := dsw.AddOrUpdatePlugin(tCtx, socketPath)
 	require.EqualError(t, err, "socket path is empty")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	// Get pluginsToRegister and check the newly added plugin is there
 	dswPlugins := dsw.GetPluginsToRegister()
@@ -114,12 +124,14 @@ func Test_DSW_AddOrUpdatePlugin_Negative_PluginMissingInfo(t *testing.T) {
 	if dsw.PluginExists(socketPath) {
 		t.Fatalf("PluginExists returns true for the plugin that should not have been registered")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_DSW_AddOrUpdatePlugin_Negative_PluginMissingInfo(t=%v)", t)
 }
 
 // Calls RemovePlugin() to remove a plugin
 // Verifies newly removed plugin no longer exists in GetPluginsToRegister()
 // Verifies newly removed plugin returns false for PluginExists()
 func Test_DSW_RemovePlugin_Positive(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_DSW_RemovePlugin_Positive(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	// First, add a plugin
 	dsw := NewDesiredStateOfWorld()
@@ -127,6 +139,7 @@ func Test_DSW_RemovePlugin_Positive(t *testing.T) {
 	err := dsw.AddOrUpdatePlugin(tCtx, socketPath)
 	// Assert
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Test_DSW_RemovePlugin_Positive(t=%v): %v", t, err)
 		t.Fatalf("AddOrUpdatePlugin failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -143,4 +156,5 @@ func Test_DSW_RemovePlugin_Positive(t *testing.T) {
 	if dsw.PluginExists(socketPath) {
 		t.Fatalf("PluginExists returns true for the removed plugin")
 	}
+	logritelog.Default().Printf("<<< Exiting Test_DSW_RemovePlugin_Positive(t=%v)", t)
 }

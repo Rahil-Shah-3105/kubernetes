@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package library_test
+import logritelog "log"
 
 import (
 	"regexp"
@@ -32,10 +33,12 @@ import (
 )
 
 func testSemver(t *testing.T, expr string, expectResult ref.Val, expectRuntimeErrPattern string, expectCompileErrs []string, version uint32) {
+	logritelog.Default().Printf(">>> Entering testSemver(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v,version=%v)", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, version)
 	env, err := cel.NewEnv(
 		library.SemverLib(library.SemverVersion(version)),
 	)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in testSemver(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v,version=%v): %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, version, err)
 		t.Fatalf("%v", err)
 	}
 	compiled, issues := env.Compile(expr)
@@ -54,6 +57,7 @@ func testSemver(t *testing.T, expr string, expectResult ref.Val, expectRuntimeEr
 			for i, compileError := range issues.Errors() {
 				if compiledPattern.Match([]byte(compileError.Message)) {
 					didMatch = true
+					logritelog.Default().Printf("testSemver(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v,version=%v): didMatch → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, version, didMatch)
 					matchedCompileErrs.Insert(i)
 				}
 			}
@@ -61,11 +65,13 @@ func testSemver(t *testing.T, expr string, expectResult ref.Val, expectRuntimeEr
 			if !didMatch {
 				missingCompileErrs = append(missingCompileErrs, expectedCompileErr)
 			} else if len(matchedCompileErrs) != len(issues.Errors()) {
+				logritelog.Default().Printf("testSemver(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v,version=%v): missingCompileErrs → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, version, missingCompileErrs)
 				unmatchedErrs := []cel.Error{}
 				for i, issue := range issues.Errors() {
 					if !matchedCompileErrs.Has(i) {
 						unmatchedErrs = append(unmatchedErrs, *issue)
 					}
+						logritelog.Default().Printf("testSemver(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v,version=%v): unmatchedErrs → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, version, unmatchedErrs)
 				}
 				require.Empty(t, unmatchedErrs, "unexpected compilation errors")
 			}
@@ -98,13 +104,16 @@ func testSemver(t *testing.T, expr string, expectResult ref.Val, expectRuntimeEr
 	} else if expectResult != nil {
 		converted := res.Equal(expectResult).Value().(bool)
 		require.True(t, converted, "expectation not equal to output")
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	} else {
 		t.Fatal("expected result must not be nil")
+	logritelog.Default().Printf("<<< Exiting testSemver(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v,version=%v)", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, version)
 	}
 
 }
 
 func TestSemver(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSemver(t=%v)", t)
 	trueVal := types.Bool(true)
 	falseVal := types.Bool(false)
 
@@ -297,4 +306,5 @@ func TestSemver(t *testing.T) {
 			testSemver(t, c.expr, c.expectValue, c.expectedRuntimeErr, c.expectedCompileErr, c.version)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSemver(t=%v)", t)
 }

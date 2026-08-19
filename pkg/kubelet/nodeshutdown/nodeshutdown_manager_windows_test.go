@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package nodeshutdown
+import logritelog "log"
 
 import (
 	"context"
@@ -46,6 +47,7 @@ import (
 )
 
 func TestFeatureEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFeatureEnabled(t=%v)", t)
 	var tests = []struct {
 		desc                         string
 		shutdownGracePeriodRequested time.Duration
@@ -101,9 +103,11 @@ func TestFeatureEnabled(t *testing.T) {
 			assert.Equal(t, tc.expectEnabled, manager != managerStub{})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFeatureEnabled(t=%v)", t)
 }
 
 func Test_managerImpl_ProcessShutdownEvent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_managerImpl_ProcessShutdownEvent(t=%v)", t)
 	var (
 		fakeRecorder      = &record.FakeRecorder{}
 		fakeVolumeManager = volumemanager.NewFakeVolumeManager([]v1.UniqueVolumeName{}, 0, nil, false)
@@ -112,6 +116,11 @@ func Test_managerImpl_ProcessShutdownEvent(t *testing.T) {
 		fakeclock         = testingclock.NewFakeClock(time.Now())
 	)
 
+	logritelog.Default().Printf("Test_managerImpl_ProcessShutdownEvent(t=%v): fakeVolumeManager → %v", t, fakeVolumeManager)
+	logritelog.Default().Printf("Test_managerImpl_ProcessShutdownEvent(t=%v): fakeclock → %v", t, fakeclock)
+	logritelog.Default().Printf("Test_managerImpl_ProcessShutdownEvent(t=%v): syncNodeStatus → %v", t, syncNodeStatus)
+	logritelog.Default().Printf("Test_managerImpl_ProcessShutdownEvent(t=%v): fakeRecorder → %v", t, fakeRecorder)
+	logritelog.Default().Printf("Test_managerImpl_ProcessShutdownEvent(t=%v): nodeRef → %v", t, nodeRef)
 	type fields struct {
 		recorder                         record.EventRecorder
 		nodeRef                          *v1.ObjectReference
@@ -259,6 +268,7 @@ func Test_managerImpl_ProcessShutdownEvent(t *testing.T) {
 				require.Error(t, err, "managerImpl.processShutdownEvent() should return an error")
 			} else {
 				require.NoError(t, err, "managerImpl.processShutdownEvent() should not return an error")
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 
 			underlier, ok := logger.GetSink().(ktesting.Underlier)
@@ -280,9 +290,11 @@ func Test_managerImpl_ProcessShutdownEvent(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_managerImpl_ProcessShutdownEvent(t=%v)", t)
 }
 
 func Test_addToExistingOrder(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_addToExistingOrder(t=%v)", t)
 	var tests = []struct {
 		desc          string
 		dependencies  []string
@@ -353,4 +365,5 @@ func Test_addToExistingOrder(t *testing.T) {
 			assert.Equal(t, order, tc.expectedOrder)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_addToExistingOrder(t=%v)", t)
 }

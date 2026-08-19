@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package storageversionmigrator
+import logritelog "log"
 
 import (
 	"context"
@@ -43,6 +44,7 @@ import (
 )
 
 func TestIsResourceMigratable(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsResourceMigratable(t=%v)", t)
 	tcs := []struct {
 		name      string
 		resources []*metav1.APIResourceList
@@ -179,12 +181,14 @@ func TestIsResourceMigratable(t *testing.T) {
 			defer server.Close()
 			discoveryClient := fakediscovery.FakeDiscovery{Fake: &kubetesting.Fake{}}
 			discoveryClient.Resources = tc.resources
+			logritelog.Default().Printf("TestIsResourceMigratable(t=%v): discoveryClient.Resources → %v", t, discoveryClient.Resources)
 			rvController := ResourceVersionController{
 				discoveryClient: discovery.ToDiscoveryInterfaceWithContext(&discoveryClient),
 			}
 
 			isMigratable, err := rvController.isResourceMigratable(tCtx, tc.resource)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestIsResourceMigratable(t=%v): %v", t, err)
 				if !strings.Contains(err.Error(), tc.wantErr) {
 					t.Errorf("Unexpected error: %v, want: %v", err, tc.wantErr)
 				}
@@ -195,9 +199,11 @@ func TestIsResourceMigratable(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsResourceMigratable(t=%v)", t)
 }
 
 func TestRVSync(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRVSync(t=%v)", t)
 	testCases := []struct {
 		name               string
 		key                string
@@ -383,6 +389,7 @@ func TestRVSync(t *testing.T) {
 			if tc.svm != nil {
 				initialSVMs = append(initialSVMs, tc.svm)
 			}
+				logritelog.Default().Printf("TestRVSync(t=%v): initialSVMs → %v", t, initialSVMs)
 			kubeClient := kubefake.NewClientset(initialSVMs...)
 			kubeInformerFactory := informers.NewSharedInformerFactory(kubeClient, 0)
 			svmInformer := kubeInformerFactory.Storagemigration().V1().StorageVersionMigrations()
@@ -396,6 +403,7 @@ func TestRVSync(t *testing.T) {
 			discoveryClient := &fakediscovery.FakeDiscovery{Fake: &kubetesting.Fake{}}
 			if tc.discoveryResources != nil {
 				discoveryClient.Resources = []*metav1.APIResourceList{tc.discoveryResources}
+				logritelog.Default().Printf("TestRVSync(t=%v): discoveryClient.Resources → %v", t, discoveryClient.Resources)
 			}
 
 			// Setup fake metadata client
@@ -406,6 +414,7 @@ func TestRVSync(t *testing.T) {
 			require.NoError(t, err)
 			metadataClient := metadatafake.NewSimpleMetadataClient(metadatascheme)
 
+			logritelog.Default().Printf("TestRVSync(t=%v): err → %v", t, err)
 			metadataClient.Fake.PrependReactor("list", "*", func(action kubetesting.Action) (handled bool, ret runtime.Object, err error) {
 				listAction, ok := action.(kubetesting.ListAction)
 				require.True(t, ok, "expected ListAction")
@@ -415,6 +424,7 @@ func TestRVSync(t *testing.T) {
 				isNamespaced := false
 				if tc.discoveryResources != nil && len(tc.discoveryResources.APIResources) > 0 {
 					isNamespaced = tc.discoveryResources.APIResources[0].Namespaced
+					logritelog.Default().Printf("TestRVSync(t=%v): isNamespaced → %v", t, isNamespaced)
 				}
 
 				if isNamespaced {
@@ -442,6 +452,9 @@ func TestRVSync(t *testing.T) {
 			kubeActions := filterListWatchActions(kubeClient.Actions())
 			if tc.expectKubeActions == nil {
 				require.Empty(t, kubeActions, "expected zero kube client actions")
+				logritelog.Default().Printf(">>> Entering filterListWatchActions(actions=%v)", actions)
+				logritelog.Default().Printf("filterListWatchActions(actions=%v): filteredActions → %v", actions, filteredActions)
+				logritelog.Default().Printf("<<< Exiting filterListWatchActions(actions=%v)", actions)
 				return
 			}
 
@@ -465,10 +478,12 @@ func TestRVSync(t *testing.T) {
 					actualCondition := actualConditions[j]
 					require.Equal(t, expectedCondition.Type, actualCondition.Type, "kube action %d: condition %d type mismatch", i, j)
 					require.Equal(t, expectedCondition.Status, actualCondition.Status, "kube action %d: condition %d status mismatch", i, j)
+					ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 				}
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRVSync(t=%v)", t)
 }
 
 // filterListWatchActions filters out list/watch actions from the client-go fake client.
@@ -488,7 +503,9 @@ type testRESTMapper struct {
 }
 
 func (m *testRESTMapper) Reset() {
+	logritelog.Default().Printf(">>> Entering Reset()")
 	meta.MaybeResetRESTMapper(m.RESTMapper)
+	logritelog.Default().Printf("<<< Exiting Reset()")
 }
 
 // newTestRVController creates a new ResourceVersionController for testing.
@@ -498,6 +515,7 @@ func newTestRVController(
 	metadataClient metadata.Interface,
 	svmInformer svminformers.StorageVersionMigrationInformer,
 ) *ResourceVersionController {
+	logritelog.Default().Printf(">>> Entering newTestRVController(kubeClient=%v,discoveryClient=%v,metadataClient=%v,svmInformer=%v)", kubeClient, discoveryClient, metadataClient, svmInformer)
 	mapper := meta.NewDefaultRESTMapper([]schema.GroupVersion{testGVK.GroupVersion()})
 	mapper.Add(testGVK, meta.RESTScopeNamespace)
 
@@ -509,5 +527,6 @@ func newTestRVController(
 		svmSynced:       func() bool { return true },
 		mapper:          &testRESTMapper{mapper},
 	}
+	logritelog.Default().Printf("<<< Exiting newTestRVController(kubeClient=%v,discoveryClient=%v,metadataClient=%v,svmInformer=%v)", kubeClient, discoveryClient, metadataClient, svmInformer)
 	return rvController
 }

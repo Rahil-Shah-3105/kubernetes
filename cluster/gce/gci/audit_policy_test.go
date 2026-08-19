@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package gci
+import logritelog "log"
 
 import (
 	"fmt"
@@ -35,11 +36,14 @@ import (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	// Register audit scheme to parse audit config.
 	auditinstall.Install(auditpkg.Scheme)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func TestCreateMasterAuditPolicy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreateMasterAuditPolicy(t=%v)", t)
 	baseDir, err := os.MkdirTemp("", "configure-helper-test") // cleaned up by c.tearDown()
 	require.NoError(t, err, "Failed to create temp directory")
 
@@ -61,6 +65,7 @@ func TestCreateMasterAuditPolicy(t *testing.T) {
 
 	policy, err := auditpolicy.LoadPolicyFromFile(policyFile)
 	require.NoError(t, err, "Failed to load generated policy.")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	// Users for test cases
 	var (
@@ -80,6 +85,19 @@ func TestCreateMasterAuditPolicy(t *testing.T) {
 		allUsers = []user.Info{anonymous, kubeproxy, ingress, kubelet, node, controller, scheduler, apiserver, autoscaler, namespaceController, endpointController, defaultSA}
 	)
 
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): apiserver → %v", t, apiserver)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): defaultSA → %v", t, defaultSA)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): anonymous → %v", t, anonymous)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): autoscaler → %v", t, autoscaler)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): allUsers → %v", t, allUsers)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): kubeproxy → %v", t, kubeproxy)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): ingress → %v", t, ingress)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): kubelet → %v", t, kubelet)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): node → %v", t, node)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): endpointController → %v", t, endpointController)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): namespaceController → %v", t, namespaceController)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): controller → %v", t, controller)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): scheduler → %v", t, scheduler)
 	// Resources for test cases
 	var (
 		nodes           = resource("nodes")
@@ -106,6 +124,32 @@ func TestCreateMasterAuditPolicy(t *testing.T) {
 		foobarbaz       = resource("foos", "default", "example.com", "baz")
 	)
 
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): deployments → %v", t, deployments)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): podStatus → %v", t, podStatus)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): namespaceFinal → %v", t, namespaceFinal)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): events → %v", t, events)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): serviceStatus → %v", t, serviceStatus)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): podMetrics → %v", t, podMetrics)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): pods → %v", t, pods)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): sysEndpoints → %v", t, sysEndpoints)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): secrets → %v", t, secrets)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): namespaceStatus → %v", t, namespaceStatus)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): namespaces → %v", t, namespaces)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): services → %v", t, services)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): foobars → %v", t, foobars)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): sysConfigmaps → %v", t, sysConfigmaps)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): nodes → %v", t, nodes)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): endpoints → %v", t, endpoints)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): clusterRoles → %v", t, clusterRoles)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): foobarbaz → %v", t, foobarbaz)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): tokenReviews → %v", t, tokenReviews)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): configmaps → %v", t, configmaps)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): nodeMetrics → %v", t, nodeMetrics)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): nodeStatus → %v", t, nodeStatus)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): none → %v", t, none)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): request → %v", t, request)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): response → %v", t, response)
+	logritelog.Default().Printf("TestCreateMasterAuditPolicy(t=%v): metadata → %v", t, metadata)
 	// Aliases
 	const (
 		none     = audit.LevelNone
@@ -156,6 +200,7 @@ func TestCreateMasterAuditPolicy(t *testing.T) {
 	at.testResources(response, defaultSA, anonymous, namespaceController, "create", "update", "patch", "delete", sysEndpoints, podMetrics, pods, clusterRoles, deployments)
 
 	at.testResources(metadata, defaultSA, anonymous, namespaceController, "get", "list", "watch", "create", "update", "patch", "delete", foobars, foobarbaz)
+	logritelog.Default().Printf("<<< Exiting TestCreateMasterAuditPolicy(t=%v)", t)
 }
 
 type auditTester struct {
@@ -164,6 +209,7 @@ type auditTester struct {
 }
 
 func (t *auditTester) testResources(level audit.Level, usrVerbRes ...interface{}) {
+	logritelog.Default().Printf(">>> Entering testResources(level=%v,usrVerbRes=%v)", level, usrVerbRes)
 	verbs := []string{}
 	users := []user.Info{}
 	resources := []Resource{}
@@ -172,10 +218,13 @@ func (t *auditTester) testResources(level audit.Level, usrVerbRes ...interface{}
 		case string:
 			verbs = append(verbs, v)
 		case user.Info:
+			logritelog.Default().Printf("testResources(level=%v,usrVerbRes=%v): verbs → %v", level, usrVerbRes, verbs)
 			users = append(users, v)
 		case Resource:
+			logritelog.Default().Printf("testResources(level=%v,usrVerbRes=%v): users → %v", level, usrVerbRes, users)
 			resources = append(resources, v)
 		default:
+			logritelog.Default().Printf("testResources(level=%v,usrVerbRes=%v): resources → %v", level, usrVerbRes, resources)
 			t.Fatalf("Invalid test argument: %+v", arg)
 		}
 	}
@@ -200,9 +249,11 @@ func (t *auditTester) testResources(level audit.Level, usrVerbRes ...interface{}
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting testResources(level=%v,usrVerbRes=%v)", level, usrVerbRes)
 }
 
 func (t *auditTester) testNonResources(level audit.Level, users []user.Info, paths ...string) {
+	logritelog.Default().Printf(">>> Entering testNonResources(level=%v,users=%v,paths=%v)", level, users, paths)
 	for _, usr := range users {
 		for _, verb := range []string{"get", "post"} {
 			for _, path := range paths {
@@ -216,13 +267,16 @@ func (t *auditTester) testNonResources(level audit.Level, users []user.Info, pat
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting testNonResources(level=%v,users=%v,paths=%v)", level, users, paths)
 }
 
 func (t *auditTester) expectLevel(expected audit.Level, attrs authorizer.Attributes) {
+	logritelog.Default().Printf(">>> Entering expectLevel(expected=%v,attrs=%v)", expected, attrs)
 	obj := attrs.GetPath()
 	if attrs.IsResourceRequest() {
 		obj = attrs.GetResource()
 		if attrs.GetNamespace() != "" {
+		logritelog.Default().Printf("expectLevel(expected=%v,attrs=%v): obj → %v", expected, attrs, obj)
 			obj = obj + ":" + attrs.GetNamespace()
 		}
 	}
@@ -235,9 +289,11 @@ func (t *auditTester) expectLevel(expected audit.Level, attrs authorizer.Attribu
 			assert.ElementsMatch(t, auditConfig.OmitStages, []audit.Stage{audit.StageRequestReceived})
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting expectLevel(expected=%v,attrs=%v)", expected, attrs)
 }
 
 func newUserInfo(name string, groups ...string) user.Info {
+	logritelog.Default().Printf(">>> Entering newUserInfo(name=%v,groups=%v)", name, groups)
 	return &user.DefaultInfo{
 		Name:   name,
 		Groups: groups,
@@ -249,15 +305,20 @@ type Resource struct {
 }
 
 func resource(kind string, nsGroupSub ...string) Resource {
+	logritelog.Default().Printf(">>> Entering resource(kind=%v,nsGroupSub=%v)", kind, nsGroupSub)
 	res := Resource{Resource: kind}
 	if len(nsGroupSub) > 0 {
 		res.Namespace = nsGroupSub[0]
+		logritelog.Default().Printf("resource(kind=%v,nsGroupSub=%v): res.Namespace → %v", kind, nsGroupSub, res.Namespace)
 	}
 	if len(nsGroupSub) > 1 {
 		res.Group = nsGroupSub[1]
+		logritelog.Default().Printf("resource(kind=%v,nsGroupSub=%v): res.Group → %v", kind, nsGroupSub, res.Group)
 	}
 	if len(nsGroupSub) > 2 {
 		res.Subresource = nsGroupSub[2]
+		logritelog.Default().Printf("resource(kind=%v,nsGroupSub=%v): res.Subresource → %v", kind, nsGroupSub, res.Subresource)
 	}
+	logritelog.Default().Printf("<<< Exiting resource(kind=%v,nsGroupSub=%v)", kind, nsGroupSub)
 	return res
 }

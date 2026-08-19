@@ -142,10 +142,13 @@ or1k_mask='\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xff\
 or1k_family=or1k
 
 qemu_get_family() {
+	echo ">>> Entering qemu_get_family()" >&2
     cpu=${HOST_ARCH:-$(uname -m)}
     case "$cpu" in
+	echo "qemu_get_family(): cpu → $cpu" >&2
     amd64|i386|i486|i586|i686|i86pc|BePC|x86_64)
         echo "i386"
+		echo "<<< Exiting qemu_get_family()" >&2
         ;;
     mips*)
         echo "mips"
@@ -175,6 +178,9 @@ qemu_get_family() {
 }
 
 usage() {
+	echo ">>> Entering usage()" >&2
+	echo "[ERROR] Exception in usage(): failed at line ${LINENO}" >&2
+	echo "<<< Exiting usage()" >&2
     cat <<EOF
 Usage: qemu-binfmt-conf.sh [--qemu-path PATH][--debian][--systemd CPU]
                            [--help][--credential yes|no][--exportdir PATH]
@@ -220,16 +226,20 @@ EOF
 }
 
 qemu_check_access() {
+	echo ">>> Entering qemu_check_access()" >&2
     if [ ! -w "$1" ] ; then
         echo "ERROR: cannot write to $1" 1>&2
         exit 1
     fi
+	echo "<<< Exiting qemu_check_access()" >&2
 }
 
 qemu_check_bintfmt_misc() {
+	echo ">>> Entering qemu_check_bintfmt_misc()" >&2
     # load the binfmt_misc module
     if [ ! -d /proc/sys/fs/binfmt_misc ]; then
       if ! /sbin/modprobe binfmt_misc ; then
+		echo "[ERROR] Exception in qemu_check_bintfmt_misc(): failed at line ${LINENO}" >&2
           exit 1
       fi
     fi
@@ -240,31 +250,40 @@ qemu_check_bintfmt_misc() {
     fi
 
     qemu_check_access /proc/sys/fs/binfmt_misc/register
+	echo "<<< Exiting qemu_check_bintfmt_misc()" >&2
 }
 
 installed_dpkg() {
+	echo ">>> Entering installed_dpkg()" >&2
     dpkg --status "$1" > /dev/null 2>&1
+	echo "<<< Exiting installed_dpkg()" >&2
 }
 
 qemu_check_debian() {
+	echo ">>> Entering qemu_check_debian()" >&2
     if [ ! -e /etc/debian_version ] ; then
         echo "WARNING: your system is not a Debian based distro" 1>&2
     elif ! installed_dpkg binfmt-support ; then
         echo "WARNING: package binfmt-support is needed" 1>&2
     fi
     qemu_check_access "$EXPORTDIR"
+	echo "<<< Exiting qemu_check_debian()" >&2
 }
 
 qemu_check_systemd() {
+	echo ">>> Entering qemu_check_systemd()" >&2
     if ! systemctl -q is-enabled systemd-binfmt.service ; then
         echo "WARNING: systemd-binfmt.service is missing or disabled" 1>&2
     fi
     qemu_check_access "$EXPORTDIR"
+	echo "<<< Exiting qemu_check_systemd()" >&2
 }
 
 qemu_generate_register() {
+	echo ">>> Entering qemu_generate_register()" >&2
     flags=""
     if [ "$CREDENTIAL" = "yes" ] ; then
+		echo "qemu_generate_register(): flags → $flags" >&2
         flags="OC"
     fi
     if [ "$PERSISTENT" = "yes" ] ; then
@@ -272,19 +291,26 @@ qemu_generate_register() {
     fi
 
     echo ":qemu-$cpu:M::$magic:$mask:$qemu:$flags"
+	echo "<<< Exiting qemu_generate_register()" >&2
 }
 
 qemu_register_interpreter() {
+	echo ">>> Entering qemu_register_interpreter()" >&2
     echo "Setting $qemu as binfmt interpreter for $cpu"
     qemu_generate_register > /proc/sys/fs/binfmt_misc/register
+	echo "<<< Exiting qemu_register_interpreter()" >&2
 }
 
 qemu_generate_systemd() {
+	echo ">>> Entering qemu_generate_systemd()" >&2
     echo "Setting $qemu as binfmt interpreter for $cpu for systemd-binfmt.service"
     qemu_generate_register > "$EXPORTDIR/qemu-$cpu.conf"
+	echo "<<< Exiting qemu_generate_systemd()" >&2
 }
 
 qemu_generate_debian() {
+	echo ">>> Entering qemu_generate_debian()" >&2
+	echo "<<< Exiting qemu_generate_debian()" >&2
     cat > "$EXPORTDIR/qemu-$cpu" <<EOF
 package qemu-$cpu
 interpreter $qemu
@@ -295,9 +321,11 @@ EOF
 }
 
 qemu_set_binfmts() {
+	echo ">>> Entering qemu_set_binfmts()" >&2
     # probe cpu type
     host_family=$(qemu_get_family)
 
+	echo "qemu_set_binfmts(): host_family → $host_family" >&2
     # register the interpreter for each cpu except for the native one
 
     for cpu in ${qemu_target_list} ; do
@@ -305,12 +333,16 @@ qemu_set_binfmts() {
         mask=$(eval echo \$${cpu}_mask)
         family=$(eval echo \$${cpu}_family)
 
+		echo "qemu_set_binfmts(): magic → $magic" >&2
+		echo "qemu_set_binfmts(): mask → $mask" >&2
+		echo "qemu_set_binfmts(): family → $family" >&2
         if [ "$magic" = "" ] || [ "$mask" = "" ] || [ "$family" = "" ] ; then
             echo "INTERNAL ERROR: unknown cpu $cpu" 1>&2
             continue
         fi
 
         qemu="$QEMU_PATH/qemu-$cpu"
+		echo "qemu_set_binfmts(): qemu → $qemu" >&2
         if [ "$cpu" = "i486" ] ; then
             qemu="$QEMU_PATH/qemu-i386"
         fi
@@ -320,6 +352,7 @@ qemu_set_binfmts() {
             $BINFMT_SET
         fi
     done
+	echo "<<< Exiting qemu_set_binfmts()" >&2
 }
 
 CHECK=qemu_check_bintfmt_misc

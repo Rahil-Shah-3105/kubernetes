@@ -25,6 +25,7 @@ fi
 
 # Clean up the test server
 function cleanup {
+	echo ">>> Entering cleanup()" >&2
     if [[ -n "${pid-}" ]]; then
         echo "Stopping recording server (${pid})"
         # kill the process `go run` launched
@@ -32,6 +33,7 @@ function cleanup {
         # kill the `go run` process itself
         kill -9 "${pid}"
     fi
+	echo "<<< Exiting cleanup()" >&2
 }
 
 testcase="${1}"

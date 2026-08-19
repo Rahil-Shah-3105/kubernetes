@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package server
+import logritelog "log"
 
 import (
 	"reflect"
@@ -34,6 +35,7 @@ import (
 )
 
 func Test_newResourceExpirationEvaluator(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_newResourceExpirationEvaluator(t=%v)", t)
 	tests := []struct {
 		name           string
 		currentVersion string
@@ -73,6 +75,8 @@ func Test_newResourceExpirationEvaluator(t *testing.T) {
 
 			checkErr(t, actualErr, tt.expectedErr)
 			if actualErr != nil {
+				logritelog.Default().Printf(">>> Entering checkErr(t=%v,actual=%v,expected=%v)", t, actual, expected)
+				logritelog.Default().Printf("<<< Exiting checkErr(t=%v,actual=%v,expected=%v)", t, actual, expected)
 				return
 			}
 
@@ -82,6 +86,7 @@ func Test_newResourceExpirationEvaluator(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_newResourceExpirationEvaluator(t=%v)", t)
 }
 
 type defaultObj struct {
@@ -89,9 +94,11 @@ type defaultObj struct {
 
 func (r *defaultObj) GetObjectKind() schema.ObjectKind {
 	panic("don't do this")
+	logritelog.Default().Printf("<<< Exiting GetObjectKind()")
 }
 func (r *defaultObj) DeepCopyObject() runtime.Object {
 	panic("don't do this either")
+	logritelog.Default().Printf("<<< Exiting DeepCopyObject()")
 }
 
 type removedInObj struct {
@@ -114,9 +121,11 @@ type IntroducedInObj struct {
 
 func (r *IntroducedInObj) GetObjectKind() schema.ObjectKind {
 	panic("don't do this")
+	logritelog.Default().Printf(">>> Entering GetObjectKind()")
 }
 func (r *IntroducedInObj) DeepCopyObject() runtime.Object {
 	panic("don't do this either")
+	logritelog.Default().Printf(">>> Entering DeepCopyObject()")
 }
 func (r *IntroducedInObj) APILifecycleIntroduced() (major, minor int) {
 	return r.major, r.minor
@@ -141,18 +150,22 @@ func (r *introducedAndRemovedInObj) APILifecycleRemoved() (major, minor int) {
 }
 
 func storageRemovedIn(major, minor int) *introducedAndRemovedInStorage {
+	logritelog.Default().Printf(">>> Entering storageRemovedIn(major=%v,minor=%v)", major, minor)
 	return &introducedAndRemovedInStorage{majorRemoved: major, minorRemoved: minor}
 }
 
 func storageNeverRemoved() *introducedAndRemovedInStorage {
+	logritelog.Default().Printf(">>> Entering storageNeverRemoved()")
 	return &introducedAndRemovedInStorage{}
 }
 
 func storageIntroducedIn(major, minor int) *introducedAndRemovedInStorage {
+	logritelog.Default().Printf(">>> Entering storageIntroducedIn(major=%v,minor=%v)", major, minor)
 	return &introducedAndRemovedInStorage{majorIntroduced: major, minorIntroduced: minor}
 }
 
 func storageIntroducedAndRemovedIn(majorIntroduced, minorIntroduced, majorRemoved, minorRemoved int) *introducedAndRemovedInStorage {
+	logritelog.Default().Printf(">>> Entering storageIntroducedAndRemovedIn(majorIntroduced=%v,minorIntroduced=%v,majorRemoved=%v,minorRemoved=%v)", majorIntroduced, minorIntroduced, majorRemoved, minorRemoved)
 	return &introducedAndRemovedInStorage{majorIntroduced: majorIntroduced, minorIntroduced: minorIntroduced, majorRemoved: majorRemoved, minorRemoved: minorRemoved}
 }
 
@@ -162,6 +175,7 @@ type introducedAndRemovedInStorage struct {
 }
 
 func (r *introducedAndRemovedInStorage) New() runtime.Object {
+	logritelog.Default().Printf(">>> Entering New()")
 	if r.majorIntroduced == 0 && r.minorIntroduced == 0 && r.majorRemoved == 0 && r.minorRemoved == 0 {
 		return &defaultObj{}
 	}
@@ -169,6 +183,7 @@ func (r *introducedAndRemovedInStorage) New() runtime.Object {
 		return &removedInObj{major: r.majorRemoved, minor: r.minorRemoved}
 	}
 	if r.majorRemoved == 0 && r.minorRemoved == 0 {
+	logritelog.Default().Printf("<<< Exiting New()")
 		return &IntroducedInObj{major: r.majorIntroduced, minor: r.minorIntroduced}
 	}
 	return &introducedAndRemovedInObj{majorIntroduced: r.majorIntroduced, minorIntroduced: r.minorIntroduced, majorRemoved: r.majorRemoved, minorRemoved: r.minorRemoved}
@@ -177,6 +192,7 @@ func (r *introducedAndRemovedInStorage) New() runtime.Object {
 func (r *introducedAndRemovedInStorage) Destroy() {}
 
 func Test_resourceExpirationEvaluator_isNotRemoved(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_resourceExpirationEvaluator_isNotRemoved(t=%v)", t)
 	tests := []struct {
 		name                        string
 		resourceExpirationEvaluator resourceExpirationEvaluator
@@ -277,6 +293,7 @@ func Test_resourceExpirationEvaluator_isNotRemoved(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_resourceExpirationEvaluator_isNotRemoved(t=%v)", t)
 }
 
 type dummyConvertor struct {
@@ -285,23 +302,30 @@ type dummyConvertor struct {
 }
 
 func (d *dummyConvertor) ConvertToVersion(in runtime.Object, gv runtime.GroupVersioner) (runtime.Object, error) {
+	logritelog.Default().Printf(">>> Entering ConvertToVersion(in=%v,gv=%v)", in, gv)
+	logritelog.Default().Printf("ConvertToVersion(in=%v,gv=%v): d.called → %v", in, gv, d.called)
+	logritelog.Default().Printf("<<< Exiting ConvertToVersion(in=%v,gv=%v)", in, gv)
 	d.called = gv
 	return in, nil
 }
 
 func (d *dummyConvertor) PrioritizedVersionsForGroup(group string) []schema.GroupVersion {
+	logritelog.Default().Printf(">>> Entering PrioritizedVersionsForGroup(group=%v)", group)
 	return d.prioritizedVersions
 }
 
 func (d *dummyConvertor) IsGroupRegistered(group string) bool {
+	logritelog.Default().Printf(">>> Entering IsGroupRegistered(group=%v)", group)
 	return true
 }
 
 func (d *dummyConvertor) IsVersionRegistered(v schema.GroupVersion) bool {
+	logritelog.Default().Printf(">>> Entering IsVersionRegistered(v=%v)", v)
 	return true
 }
 
 func (d *dummyConvertor) PrioritizedVersionsAllGroups() []schema.GroupVersion {
+	logritelog.Default().Printf(">>> Entering PrioritizedVersionsAllGroups()")
 	return d.prioritizedVersions
 }
 
@@ -319,6 +343,7 @@ func checkErr(t *testing.T, actual error, expected string) {
 }
 
 func Test_removeDeletedKinds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_removeDeletedKinds(t=%v)", t)
 	groupName := "group.name"
 	tests := []struct {
 		name                         string
@@ -392,9 +417,11 @@ func Test_removeDeletedKinds(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_removeDeletedKinds(t=%v)", t)
 }
 
 func Test_removeUnIntroducedKinds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_removeUnIntroducedKinds(t=%v)", t)
 	groupName := "group.name"
 	resource1 := "resource1"
 	resource2 := "resource2"
@@ -1073,6 +1100,7 @@ func Test_removeUnIntroducedKinds(t *testing.T) {
 			require.NoError(t, err)
 			err = tt.resourceExpirationEvaluator.removeUnintroducedKinds(groupName, convertor, tt.versionedResourcesStorageMap, resourceConfig)
 			if tt.expectErr {
+			logritelog.Default().Printf("Test_removeUnIntroducedKinds(t=%v): err → %v", t, err)
 				require.Error(t, err)
 				return
 			}
@@ -1082,9 +1110,11 @@ func Test_removeUnIntroducedKinds(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_removeUnIntroducedKinds(t=%v)", t)
 }
 
 func Test_RemoveUnavailableKinds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_RemoveUnavailableKinds(t=%v)", t)
 	groupName := "group.name"
 	resource1 := "resource1"
 	resource2 := "resource2"
@@ -1538,18 +1568,22 @@ func Test_RemoveUnavailableKinds(t *testing.T) {
 			require.NoError(t, err)
 			err = tt.resourceExpirationEvaluator.RemoveUnavailableKinds(groupName, convertor, tt.versionedResourcesStorageMap, resourceConfig)
 			if tt.expectErr {
+			logritelog.Default().Printf("Test_RemoveUnavailableKinds(t=%v): err → %v", t, err)
 				require.Error(t, err)
 				return
 			}
 			require.NoError(t, err)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 			if !reflect.DeepEqual(tt.expectedStorage, tt.versionedResourcesStorageMap) {
 				t.Fatal(dump.Pretty(tt.versionedResourcesStorageMap))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_RemoveUnavailableKinds(t=%v)", t)
 }
 
 func Test_shouldRemoveResource(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_shouldRemoveResource(t=%v)", t)
 	tests := []struct {
 		name              string
 		resourcesToRemove sets.String
@@ -1582,4 +1616,5 @@ func Test_shouldRemoveResource(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_shouldRemoveResource(t=%v)", t)
 }

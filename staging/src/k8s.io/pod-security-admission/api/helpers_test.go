@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package api
+import logritelog "log"
 
 import (
 	"testing"
@@ -24,6 +25,7 @@ import (
 )
 
 func TestParseVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseVersion(t=%v)", t)
 	successes := map[string]Version{
 		"latest":   LatestVersion(),
 		"v1.0":     MajorMinorVersion(1, 0),
@@ -52,9 +54,11 @@ func TestParseVersion(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseVersion(t=%v)", t)
 }
 
 func TestLevelVersionEquals(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLevelVersionEquals(t=%v)", t)
 	t.Run("a LevelVersion should be equal to itself", func(t *testing.T) {
 		for _, l := range []Level{LevelPrivileged, LevelBaseline, LevelRestricted} {
 			for _, v := range []Version{LatestVersion(), MajorMinorVersion(1, 18), MajorMinorVersion(1, 30)} {
@@ -95,9 +99,11 @@ func TestLevelVersionEquals(t *testing.T) {
 			}
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestLevelVersionEquals(t=%v)", t)
 }
 
 func TestPolicyEquals(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPolicyEquals(t=%v)", t)
 	privileged := Policy{
 		Enforce: LevelVersion{LevelPrivileged, LatestVersion()},
 		Audit:   LevelVersion{LevelPrivileged, LatestVersion()},
@@ -112,13 +118,16 @@ func TestPolicyEquals(t *testing.T) {
 	baseline := privileged
 	baseline.Audit.Level = LevelBaseline
 	require.False(t, baseline.FullyPrivileged())
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	assert.True(t, privileged.Equivalent(&privileged2), "ignore privileged versions")
 	assert.True(t, baseline.Equivalent(&baseline), "baseline policy equals itself")
 	assert.False(t, privileged.Equivalent(&baseline), "privileged != baseline")
+	logritelog.Default().Printf("<<< Exiting TestPolicyEquals(t=%v)", t)
 }
 
 func TestPolicyToEvaluate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPolicyToEvaluate(t=%v)", t)
 	privilegedLV := LevelVersion{
 		Level:   LevelPrivileged,
 		Version: LatestVersion(),
@@ -236,6 +245,7 @@ func TestPolicyToEvaluate(t *testing.T) {
 		t.Run(test.desc, func(t *testing.T) {
 			if test.defaults == (Policy{}) {
 				test.defaults = privilegedPolicy
+				logritelog.Default().Printf("TestPolicyToEvaluate(t=%v): test.defaults → %v", t, test.defaults)
 			}
 
 			actual, errs := PolicyToEvaluate(test.labels, test.defaults)
@@ -248,10 +258,12 @@ func TestPolicyToEvaluate(t *testing.T) {
 			assert.Equal(t, test.expect, actual)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPolicyToEvaluate(t=%v)", t)
 }
 
 // makeLabels turns the kev-value pairs into a labels map[string]string.
 func makeLabels(kvs ...string) map[string]string {
+	logritelog.Default().Printf(">>> Entering makeLabels(kvs=%v)", kvs)
 	if len(kvs)%2 != 0 {
 		panic("makeLabels called with mismatched key-values")
 	}
@@ -261,7 +273,9 @@ func makeLabels(kvs ...string) map[string]string {
 	for i := 0; i < len(kvs); i += 2 {
 		key, value := kvs[i], kvs[i+1]
 		key = labelPrefix + key
+		logritelog.Default().Printf("[WARN] makeLabels(kvs=%v): key → %v", kvs, key)
 		labels[key] = value
 	}
+	logritelog.Default().Printf("<<< Exiting makeLabels(kvs=%v)", kvs)
 	return labels
 }

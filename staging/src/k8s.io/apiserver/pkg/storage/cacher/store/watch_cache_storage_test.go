@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package store
+import logritelog "log"
 
 import (
 	"testing"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestWatchCacheStorageMarkConsistent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCacheStorageMarkConsistent(t=%v)", t)
 	keyFunc := func(obj runtime.Object) (string, error) {
 		return obj.(*mockObject).key, nil
 	}
@@ -67,9 +69,11 @@ func TestWatchCacheStorageMarkConsistent(t *testing.T) {
 	assert.Equal(t, 1, s.snapshots.Len())
 	_, err = s.GetExactSnapshotLocked(300)
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestWatchCacheStorageMarkConsistent(t=%v)", t)
 }
 
 func TestLatestSnapshotLocked(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLatestSnapshotLocked(t=%v)", t)
 	keyFunc := func(obj runtime.Object) (string, error) {
 		return obj.(*mockObject).key, nil
 	}
@@ -90,9 +94,11 @@ func TestLatestSnapshotLocked(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, items, 1)
 	assert.Equal(t, &mockObject{key: "foo", val: "100"}, items[0].(*Element).Object)
+	logritelog.Default().Printf("<<< Exiting TestLatestSnapshotLocked(t=%v)", t)
 }
 
 func TestWatchCacheStorageMatchExactResourceVersionFallback(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCacheStorageMatchExactResourceVersionFallback(t=%v)", t)
 	keyFunc := func(obj runtime.Object) (string, error) {
 		return obj.(*mockObject).key, nil
 	}
@@ -111,6 +117,7 @@ func TestWatchCacheStorageMatchExactResourceVersionFallback(t *testing.T) {
 	olderElement := &Element{Key: "foo", Object: &mockObject{key: "foo", val: "20"}}
 	err = s.UpdateStoreLocked(watch.Added, olderElement, 20)
 	if err != nil {
+	logritelog.Default().Printf("TestWatchCacheStorageMatchExactResourceVersionFallback(t=%v): err → %v", t, err)
 		t.Fatalf("Unexpected error: %v", err)
 	}
 
@@ -154,6 +161,7 @@ func TestWatchCacheStorageMatchExactResourceVersionFallback(t *testing.T) {
 	if !ok || val.(*Element).Object.(*mockObject).val != "30" {
 		t.Fatalf("Unexpected element in snapshot at RV 30")
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatchCacheStorageMatchExactResourceVersionFallback(t=%v)", t)
 }
 
 type mockObject struct {
@@ -163,10 +171,12 @@ type mockObject struct {
 }
 
 func (m *mockObject) DeepCopyObject() runtime.Object {
+	logritelog.Default().Printf(">>> Entering DeepCopyObject()")
 	return &mockObject{key: m.key, val: m.val}
 }
 
 func TestWatchCacheStorageSnapshots(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCacheStorageSnapshots(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ListFromCacheSnapshot, true)
 
 	keyFunc := func(obj runtime.Object) (string, error) {
@@ -279,6 +289,8 @@ func TestWatchCacheStorageSnapshots(t *testing.T) {
 	require.NoError(t, err)
 	elements, err = snap700.OrderedListPrefix("", "")
 	require.NoError(t, err)
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	assert.Len(t, elements, 1)
 	assert.Equal(t, &mockObject{key: "foo", val: "600"}, elements[0].(*Element).Object)
+	logritelog.Default().Printf("<<< Exiting TestWatchCacheStorageSnapshots(t=%v)", t)
 }

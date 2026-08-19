@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package memory
+import logritelog "log"
 
 import (
 	"context"
@@ -60,18 +61,22 @@ type fakeDiscovery struct {
 }
 
 func (c *fakeDiscovery) ServerResourcesForGroupVersion(groupVersion string) (*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerResourcesForGroupVersion(groupVersion=%v)", groupVersion)
 	c.lock.Lock()
 	defer c.lock.Unlock()
 	if rl, ok := c.resourceMap[groupVersion]; ok {
+	logritelog.Default().Printf("<<< Exiting ServerResourcesForGroupVersion(groupVersion=%v)", groupVersion)
 		return rl.list, rl.err
 	}
 	return nil, errors.New("doesn't exist")
 }
 
 func (c *fakeDiscovery) ServerGroups() (*metav1.APIGroupList, error) {
+	logritelog.Default().Printf(">>> Entering ServerGroups()")
 	c.lock.Lock()
 	defer c.lock.Unlock()
 	if c.groupList == nil {
+	logritelog.Default().Printf("<<< Exiting ServerGroups()")
 		return nil, errors.New("doesn't exist")
 	}
 	return c.groupList, c.groupListErr
@@ -95,23 +100,28 @@ func (c *fakeDiscoveryWithContext) ServerGroups() (*metav1.APIGroupList, error) 
 }
 
 func (c *fakeDiscoveryWithContext) ServerResourcesForGroupVersionWithContext(ctx context.Context, groupVersion string) (*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerResourcesForGroupVersionWithContext(ctx=%v,groupVersion=%v)", ctx, groupVersion)
 	if err := ctx.Err(); err != nil {
+	logritelog.Default().Printf("<<< Exiting ServerResourcesForGroupVersionWithContext(ctx=%v,groupVersion=%v)", ctx, groupVersion)
 		return nil, err
 	}
 	return c.fakeDiscovery.ServerResourcesForGroupVersion(groupVersion)
 }
 
 func (c *fakeDiscoveryWithContext) ServerGroupsWithContext(ctx context.Context) (*metav1.APIGroupList, error) {
+	logritelog.Default().Printf(">>> Entering ServerGroupsWithContext(ctx=%v)", ctx)
 	if c.serverGroupsWithContextPostCallback != nil {
 		defer c.serverGroupsWithContextPostCallback()
 	}
 	if err := ctx.Err(); err != nil {
+	logritelog.Default().Printf("<<< Exiting ServerGroupsWithContext(ctx=%v)", ctx)
 		return nil, err
 	}
 	return c.fakeDiscovery.ServerGroups()
 }
 
 func TestClient(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClient(t=%v)", t)
 	newFake := func() *fakeDiscovery {
 		return &fakeDiscovery{
 			groupList: &metav1.APIGroupList{
@@ -144,9 +154,11 @@ func TestClient(t *testing.T) {
 
 	t.Run("DiscoveryInterface", func(t *testing.T) { testClient(t, fake, fake) })
 	t.Run("DiscoveryInterfaceWithContext", func(t *testing.T) { testClient(t, fakeWithContext.fakeDiscovery, fakeWithContext) })
+	logritelog.Default().Printf("<<< Exiting TestClient(t=%v)", t)
 }
 
 func testClient(t *testing.T, fake *fakeDiscovery, delegate discovery.DiscoveryInterface) {
+	logritelog.Default().Printf(">>> Entering testClient(t=%v,fake=%v,delegate=%v)", t, fake, delegate)
 	c := NewMemCacheClient(delegate)
 	if c.Fresh() {
 		t.Errorf("Expected not fresh.")
@@ -209,9 +221,11 @@ func testClient(t *testing.T, fake *fakeDiscovery, delegate discovery.DiscoveryI
 	if e, a := fake.resourceMap["astronomy/v8beta1"].list, r; !reflect.DeepEqual(e, a) {
 		t.Errorf("Expected %#v, got %#v", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting testClient(t=%v,fake=%v,delegate=%v)", t, fake, delegate)
 }
 
 func TestRetryAfterCancellation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRetryAfterCancellation(t=%v)", t)
 	fake := &fakeDiscoveryWithContext{
 		fakeDiscovery: &fakeDiscovery{
 			groupList: &metav1.APIGroupList{
@@ -249,6 +263,7 @@ func TestRetryAfterCancellation(t *testing.T) {
 	// The context gets canceled in the middle of refreshLocked.
 	// This is important for code path which handles per-gv errors.
 	fake.serverGroupsWithContextPostCallback = cancel
+	logritelog.Default().Printf("TestRetryAfterCancellation(t=%v): fake.serverGroupsWithContextPostCallback → %v", t, fake.serverGroupsWithContextPostCallback)
 	_, err := c.ServerResourcesForGroupVersionWithContext(cancelCtx, "astronomy/v8beta1")
 	if err == nil {
 		t.Errorf("Expected error")
@@ -257,6 +272,7 @@ func TestRetryAfterCancellation(t *testing.T) {
 	// This retries the lookup with a fresh context.
 	r, err := c.ServerResourcesForGroupVersionWithContext(ctx, "astronomy/v8beta1")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestRetryAfterCancellation(t=%v): %v", t, err)
 		t.Errorf("Unexpected error: %v", err)
 	}
 	if e, a := fake.resourceMap["astronomy/v8beta1"].list, r; !reflect.DeepEqual(e, a) {
@@ -265,9 +281,11 @@ func TestRetryAfterCancellation(t *testing.T) {
 	if !c.FreshWithContext(ctx) {
 		t.Errorf("Expected not fresh.")
 	}
+	logritelog.Default().Printf("<<< Exiting TestRetryAfterCancellation(t=%v)", t)
 }
 
 func TestServerGroupsFails(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServerGroupsFails(t=%v)", t)
 	fake := &fakeDiscovery{
 		groupList: &metav1.APIGroupList{
 			Groups: []metav1.APIGroup{{
@@ -308,9 +326,11 @@ func TestServerGroupsFails(t *testing.T) {
 	}
 	fake.lock.Lock()
 	fake.groupListErr = nil
+	logritelog.Default().Printf("TestServerGroupsFails(t=%v): fake.groupListErr → %v", t, fake.groupListErr)
 	fake.lock.Unlock()
 	r, err := c.ServerResourcesForGroupVersion("astronomy/v8beta1")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestServerGroupsFails(t=%v): %v", t, err)
 		t.Errorf("Unexpected error: %v", err)
 	}
 	if e, a := fake.resourceMap["astronomy/v8beta1"].list, r; !reflect.DeepEqual(e, a) {
@@ -319,9 +339,11 @@ func TestServerGroupsFails(t *testing.T) {
 	if !c.Fresh() {
 		t.Errorf("Expected not fresh.")
 	}
+	logritelog.Default().Printf("<<< Exiting TestServerGroupsFails(t=%v)", t)
 }
 
 func TestPartialPermanentFailure(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPartialPermanentFailure(t=%v)", t)
 	fake := &fakeDiscovery{
 		groupList: &metav1.APIGroupList{
 			Groups: []metav1.APIGroup{
@@ -406,9 +428,11 @@ func TestPartialPermanentFailure(t *testing.T) {
 	if e, a := fake.resourceMap["astronomy/v8beta1"].list, r; !reflect.DeepEqual(e, a) {
 		t.Errorf("Expected %#v, got %#v", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPartialPermanentFailure(t=%v)", t)
 }
 
 func TestPartialRetryableFailure(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPartialRetryableFailure(t=%v)", t)
 	fake := &fakeDiscovery{
 		groupList: &metav1.APIGroupList{
 			Groups: []metav1.APIGroup{
@@ -505,11 +529,13 @@ func TestPartialRetryableFailure(t *testing.T) {
 	if e, a := fake.resourceMap["astronomy/v8beta1"].list, r; !reflect.DeepEqual(e, a) {
 		t.Errorf("Expected %#v, got %#v", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPartialRetryableFailure(t=%v)", t)
 }
 
 // Tests that schema instances returned by openapi cached and returned after
 // successive calls
 func TestOpenAPIMemCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIMemCache(t=%v)", t)
 	fakeServer, err := testutil.NewFakeOpenAPIV3Server("../../testdata")
 	require.NoError(t, err)
 	defer fakeServer.HttpServer.Close()
@@ -573,11 +599,13 @@ func TestOpenAPIMemCache(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIMemCache(t=%v)", t)
 }
 
 // Tests that schema instances returned by openapi are cached and returned after
 // successive calls.
 func TestOpenAPIMemCacheWithContext(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIMemCacheWithContext(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	fakeServer, err := testutil.NewFakeOpenAPIV3Server("../../testdata")
 	require.NoError(t, err)
@@ -643,10 +671,12 @@ func TestOpenAPIMemCacheWithContext(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIMemCacheWithContext(t=%v)", t)
 }
 
 // Tests function "GroupsAndMaybeResources" when the "unaggregated" discovery is returned.
 func TestMemCacheGroupsAndMaybeResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMemCacheGroupsAndMaybeResources(t=%v)", t)
 	tests := []struct {
 		name                  string
 		corev1                *metav1.APIVersions
@@ -756,6 +786,7 @@ func TestMemCacheGroupsAndMaybeResources(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				body = test.corev1
+				logritelog.Default().Printf("TestMemCacheGroupsAndMaybeResources(t=%v): body → %v", t, body)
 			case "/apis":
 				body = test.apis
 			default:
@@ -808,10 +839,13 @@ func TestMemCacheGroupsAndMaybeResources(t *testing.T) {
 		assert.True(t, expectedGroupNames.Equal(actualGroupNames),
 			"%s: Expected after invalidation groups (%s), got (%s)", test.name, expectedGroupNames.List(), actualGroupNames.List())
 	}
+		logritelog.Default().Printf("TestMemCacheGroupsAndMaybeResources(t=%v): actualGroupNames → %v", t, actualGroupNames)
+	logritelog.Default().Printf("<<< Exiting TestMemCacheGroupsAndMaybeResources(t=%v)", t)
 }
 
 // Tests function "GroupsAndMaybeResources" when the "aggregated" discovery is returned.
 func TestAggregatedMemCacheGroupsAndMaybeResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAggregatedMemCacheGroupsAndMaybeResources(t=%v)", t)
 	tests := []struct {
 		name                  string
 		corev1                *apidiscovery.APIGroupDiscoveryList
@@ -1288,6 +1322,7 @@ func TestAggregatedMemCacheGroupsAndMaybeResources(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestAggregatedMemCacheGroupsAndMaybeResources(t=%v): agg → %v", t, agg)
 			case "/apis":
 				agg = test.apis
 			default:
@@ -1331,6 +1366,7 @@ func TestAggregatedMemCacheGroupsAndMaybeResources(t *testing.T) {
 		for _, resourceList := range resourcesMap {
 			resources = append(resources, resourceList)
 		}
+			logritelog.Default().Printf("TestAggregatedMemCacheGroupsAndMaybeResources(t=%v): resources → %v", t, resources)
 		actualGVKs := sets.NewString(groupVersionKinds(resources)...)
 		assert.True(t, expectedGVKs.Equal(actualGVKs),
 			"%s: Expected GVKs (%s), got (%s)", test.name, expectedGVKs.List(), actualGVKs.List())
@@ -1350,10 +1386,13 @@ func TestAggregatedMemCacheGroupsAndMaybeResources(t *testing.T) {
 		assert.True(t, expectedGroupNames.Equal(actualGroupNames),
 			"%s: Expected after invalidation groups (%s), got (%s)", test.name, expectedGroupNames.List(), actualGroupNames.List())
 	}
+		logritelog.Default().Printf("TestAggregatedMemCacheGroupsAndMaybeResources(t=%v): actualGroupNames → %v", t, actualGroupNames)
+	logritelog.Default().Printf("<<< Exiting TestAggregatedMemCacheGroupsAndMaybeResources(t=%v)", t)
 }
 
 // Tests function "ServerGroups" when the "aggregated" discovery is returned.
 func TestMemCacheAggregatedServerGroups(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMemCacheAggregatedServerGroups(t=%v)", t)
 	tests := []struct {
 		name                      string
 		corev1                    *apidiscovery.APIGroupDiscoveryList
@@ -1589,6 +1628,7 @@ func TestMemCacheAggregatedServerGroups(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestMemCacheAggregatedServerGroups(t=%v): agg → %v", t, agg)
 			case "/apis":
 				agg = test.apis
 			default:
@@ -1632,41 +1672,51 @@ func TestMemCacheAggregatedServerGroups(t *testing.T) {
 		assert.False(t, memCacheClient.Fresh())
 		apiGroupList, err = memCacheClient.ServerGroups()
 		require.NoError(t, err)
+		logger = klog.LoggerWithName(logger, "TestLogger")
 		// Test the expected groups are returned for the aggregated format.
 		actualGroupNames = sets.NewString(groupNamesFromList(apiGroupList)...)
 		assert.True(t, expectedGroupNames.Equal(actualGroupNames),
 			"%s: Expected after invalidation groups (%s), got (%s)", test.name, expectedGroupNames.List(), actualGroupNames.List())
 	}
+		logritelog.Default().Printf("TestMemCacheAggregatedServerGroups(t=%v): actualGroupNames → %v", t, actualGroupNames)
+	logritelog.Default().Printf("<<< Exiting TestMemCacheAggregatedServerGroups(t=%v)", t)
 }
 
 func groupNamesFromList(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering groupNamesFromList(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		result = append(result, group.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting groupNamesFromList(groups=%v)", groups)
 	return result
 }
 
 func preferredVersionsFromList(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering preferredVersionsFromList(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		preferredGV := group.PreferredVersion.GroupVersion
 		result = append(result, preferredGV)
 	}
+	logritelog.Default().Printf("<<< Exiting preferredVersionsFromList(groups=%v)", groups)
 	return result
 }
 
 func groupVersionsFromGroups(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering groupVersionsFromGroups(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		for _, version := range group.Versions {
 			result = append(result, version.GroupVersion)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting groupVersionsFromGroups(groups=%v)", groups)
 	return result
 }
 
 func groupVersionKinds(resources []*metav1.APIResourceList) []string {
+	logritelog.Default().Printf(">>> Entering groupVersionKinds(resources=%v)", resources)
 	result := []string{}
 	for _, resourceList := range resources {
 		for _, resource := range resourceList.APIResources {
@@ -1674,13 +1724,16 @@ func groupVersionKinds(resources []*metav1.APIResourceList) []string {
 			result = append(result, gvk)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting groupVersionKinds(resources=%v)", resources)
 	return result
 }
 
 func failedGroupVersions(gvs map[schema.GroupVersion]error) []string {
+	logritelog.Default().Printf(">>> Entering failedGroupVersions(gvs=%v)", gvs)
 	result := []string{}
 	for gv := range gvs {
 		result = append(result, gv.String())
 	}
+	logritelog.Default().Printf("<<< Exiting failedGroupVersions(gvs=%v)", gvs)
 	return result
 }

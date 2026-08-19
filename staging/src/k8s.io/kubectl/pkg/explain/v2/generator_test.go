@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v2
+import logritelog "log"
 
 import (
 	"bytes"
@@ -107,5 +108,6 @@ func bytesForGV(t *testing.T, gvPath string) []byte {
 	require.True(t, found)
 	gvBytes, err := gv.Schema("application/json")
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	return gvBytes
 }

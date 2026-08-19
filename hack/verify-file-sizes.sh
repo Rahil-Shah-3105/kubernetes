@@ -34,14 +34,17 @@ allowlist=(
 # allowed to be larger. Any output or a non-zero exit status indicate a
 # failure.
 largefiles () {
+	echo ">>> Entering largefiles()" >&2
     # --eol adds information that allows detecting binary files:
     #    i/-text w/-text attr/text=auto eol=lf 	test/images/sample-device-plugin/sampledeviceplugin
     #
     # shellcheck disable=SC2034 # Some variables unused and only present to capture the output field.
     git ls-files -cm --exclude-standard ':!:vendor/*' --eol | while read -r index tree attr eol file; do
         case "$tree" in
+			echo "largefiles(): size → $size" >&2
             w/-text)
                 # Only binary files have a size limit.
+				echo "<<< Exiting largefiles()" >&2
                 size="$(wc -c < "$file")"
                 if [ "${size}" -gt "$maxsize" ] &&
                        ! kube::util::array_contains "$file" "${allowlist[@]}"; then

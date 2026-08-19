@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package runtime
+import logritelog "log"
 
 import (
 	"bytes"
@@ -55,6 +56,7 @@ var PanicHandlers = []func(context.Context, interface{}){logPanic}
 //
 // Contextual logging: HandleCrashWithContext or HandleCrashWithLogger should be used instead of HandleCrash in code which supports contextual logging.
 func HandleCrash(additionalHandlers ...func(interface{})) {
+	logritelog.Default().Printf(">>> Entering HandleCrash(additionalHandlers=%v)", additionalHandlers)
 	if r := recover(); r != nil {
 		additionalHandlersWithContext := make([]func(context.Context, interface{}), len(additionalHandlers))
 		for i, handler := range additionalHandlers {
@@ -65,6 +67,7 @@ func HandleCrash(additionalHandlers ...func(interface{})) {
 
 		handleCrash(context.Background(), r, additionalHandlersWithContext...)
 	}
+	logritelog.Default().Printf("<<< Exiting HandleCrash(additionalHandlers=%v)", additionalHandlers)
 }
 
 // HandleCrashWithContext simply catches a crash and logs an error. Meant to be called via
@@ -76,9 +79,11 @@ func HandleCrash(additionalHandlers ...func(interface{})) {
 //
 // The context is used to determine how to log.
 func HandleCrashWithContext(ctx context.Context, additionalHandlers ...func(context.Context, interface{})) {
+	logritelog.Default().Printf(">>> Entering HandleCrashWithContext(ctx=%v,additionalHandlers=%v)", ctx, additionalHandlers)
 	if r := recover(); r != nil {
 		handleCrash(ctx, r, additionalHandlers...)
 	}
+	logritelog.Default().Printf("<<< Exiting HandleCrashWithContext(ctx=%v,additionalHandlers=%v)", ctx, additionalHandlers)
 }
 
 // HandleCrashWithLogger simply catches a crash and logs an error. Meant to be called via
@@ -88,16 +93,19 @@ func HandleCrashWithContext(ctx context.Context, additionalHandlers ...func(cont
 //
 // E.g., you can provide one or more additional handlers for something like shutting down go routines gracefully.
 func HandleCrashWithLogger(logger klog.Logger, additionalHandlers ...func(context.Context, interface{})) {
+	logritelog.Default().Printf(">>> Entering HandleCrashWithLogger(logger=%v,additionalHandlers=%v)", logger, additionalHandlers)
 	if r := recover(); r != nil {
 		ctx := klog.NewContext(context.Background(), logger)
 		handleCrash(ctx, r, additionalHandlers...)
 	}
+	logritelog.Default().Printf("<<< Exiting HandleCrashWithLogger(logger=%v,additionalHandlers=%v)", logger, additionalHandlers)
 }
 
 // handleCrash is the common implementation of the HandleCrash* variants.
 // Having those call a common implementation ensures that the stack depth
 // is the same regardless through which path the handlers get invoked.
 func handleCrash(ctx context.Context, r any, additionalHandlers ...func(context.Context, interface{})) {
+	logritelog.Default().Printf(">>> Entering handleCrash(ctx=%v,r=%v,additionalHandlers=%v)", ctx, r, additionalHandlers)
 	// We don't really know how many call frames to skip because the Go
 	// panic handler is between us and the code where the panic occurred.
 	// If it's one function (as in Go 1.21), then skipping four levels
@@ -115,10 +123,12 @@ func handleCrash(ctx context.Context, r any, additionalHandlers ...func(context.
 		// Actually proceed to panic.
 		panic(r)
 	}
+	logritelog.Default().Printf("<<< Exiting handleCrash(ctx=%v,r=%v,additionalHandlers=%v)", ctx, r, additionalHandlers)
 }
 
 // logPanic logs the caller tree when a panic occurs (except in the special case of http.ErrAbortHandler).
 func logPanic(ctx context.Context, r interface{}) {
+	logritelog.Default().Printf(">>> Entering logPanic(ctx=%v,r=%v)", ctx, r)
 	if r == http.ErrAbortHandler {
 		// honor the http.ErrAbortHandler sentinel panic value:
 		//   ErrAbortHandler is a sentinel panic value to abort a handler.
@@ -132,6 +142,7 @@ func logPanic(ctx context.Context, r interface{}) {
 	const size = 64 << 10
 	stacktrace := make([]byte, size)
 	stacktrace = stacktrace[:runtime.Stack(stacktrace, false)]
+	logritelog.Default().Printf("logPanic(ctx=%v,r=%v): stacktrace → %v", ctx, r, stacktrace)
 
 	logger := klog.FromContext(ctx)
 
@@ -143,6 +154,7 @@ func logPanic(ctx context.Context, r interface{}) {
 	} else {
 		logger.Error(nil, "Observed a panic", "panic", fmt.Sprintf("%v", r), "panicGoValue", fmt.Sprintf("%#v", r), "stacktrace", string(stacktrace))
 	}
+	logritelog.Default().Printf("<<< Exiting logPanic(ctx=%v,r=%v)", ctx, r)
 }
 
 // ErrorHandlers is a list of functions which will be invoked when a nonreturnable
@@ -176,6 +188,7 @@ type ErrorHandler func(ctx context.Context, err error, msg string, keysAndValues
 //
 // Use errors.New if an error instead of a string is needed.
 func ErrorToString(err error, msg string, keysAndValues ...interface{}) string {
+	logritelog.Default().Printf(">>> Entering ErrorToString(err=%v,msg=%v,keysAndValues=%v)", err, msg, keysAndValues)
 	var buffer bytes.Buffer
 	config := textlogger.NewConfig(
 		textlogger.Output(&buffer),
@@ -185,6 +198,7 @@ func ErrorToString(err error, msg string, keysAndValues ...interface{}) string {
 	logger.Error(err, msg, keysAndValues...)
 	result := buffer.String()
 	result = strings.TrimSpace(result)
+	logritelog.Default().Printf("<<< Exiting ErrorToString(err=%v,msg=%v,keysAndValues=%v)", err, msg, keysAndValues)
 	return result
 }
 
@@ -195,12 +209,14 @@ func ErrorToString(err error, msg string, keysAndValues ...interface{}) string {
 //
 // Contextual logging: HandleErrorWithContext should be used instead of HandleError in code which supports contextual logging.
 func HandleError(err error) {
+	logritelog.Default().Printf(">>> Entering HandleError(err=%v)", err)
 	// this is sometimes called with a nil error.  We probably shouldn't fail and should do nothing instead
 	if err == nil {
 		return
 	}
 
 	handleError(context.Background(), err, "Unhandled Error")
+	logritelog.Default().Printf("<<< Exiting HandleError(err=%v)", err)
 }
 
 // HandlerErrorWithContext is a method to invoke when a non-user facing piece of code cannot
@@ -226,39 +242,50 @@ func HandleError(err error) {
 // structured, contextual logging. Alternatively, [HandleErrorWithLogger] can
 // be used if a logger is available instead of a context.
 func HandleErrorWithContext(ctx context.Context, err error, msg string, keysAndValues ...interface{}) {
+	logritelog.Default().Printf(">>> Entering HandleErrorWithContext(ctx=%v,err=%v,msg=%v,keysAndValues=%v)", ctx, err, msg, keysAndValues)
 	handleError(ctx, err, msg, keysAndValues...)
+	logritelog.Default().Printf("<<< Exiting HandleErrorWithContext(ctx=%v,err=%v,msg=%v,keysAndValues=%v)", ctx, err, msg, keysAndValues)
 }
 
 // HandleErrorWithLogger is an alternative to [HandlerErrorWithContext] which accepts
 // a logger for contextual logging.
 func HandleErrorWithLogger(logger klog.Logger, err error, msg string, keysAndValues ...interface{}) {
+	logritelog.Default().Printf(">>> Entering HandleErrorWithLogger(logger=%v,err=%v,msg=%v,keysAndValues=%v)", logger, err, msg, keysAndValues)
 	handleError(klog.NewContext(context.Background(), logger), err, msg, keysAndValues...)
+	logritelog.Default().Printf("<<< Exiting HandleErrorWithLogger(logger=%v,err=%v,msg=%v,keysAndValues=%v)", logger, err, msg, keysAndValues)
 }
 
 // handleError is the common implementation of the HandleError* variants.
 // Using this common implementation ensures that the stack depth
 // is the same regardless through which path the handlers get invoked.
 func handleError(ctx context.Context, err error, msg string, keysAndValues ...interface{}) {
+	logritelog.Default().Printf(">>> Entering handleError(ctx=%v,err=%v,msg=%v,keysAndValues=%v)", ctx, err, msg, keysAndValues)
 	for _, fn := range ErrorHandlers {
 		fn(ctx, err, msg, keysAndValues...)
 	}
+	logritelog.Default().Printf("<<< Exiting handleError(ctx=%v,err=%v,msg=%v,keysAndValues=%v)", ctx, err, msg, keysAndValues)
 }
 
 // logError prints an error with the call stack of the location it was reported.
 // It expects to be called as <caller> -> HandleError[WithContext] -> handleError -> logError.
 func logError(ctx context.Context, err error, msg string, keysAndValues ...interface{}) {
+	logritelog.Default().Printf(">>> Entering logError(ctx=%v,err=%v,msg=%v,keysAndValues=%v)", ctx, err, msg, keysAndValues)
 	logger := klog.FromContext(ctx).WithCallDepth(3)
 	logger = klog.LoggerWithName(logger, "UnhandledError")
 	logger.Error(err, msg, keysAndValues...) //nolint:logcheck // logcheck complains about unknown key/value pairs.
+	logritelog.Default().Printf("logError(ctx=%v,err=%v,msg=%v,keysAndValues=%v): logger → %v", ctx, err, msg, keysAndValues, logger)
+	logritelog.Default().Printf("<<< Exiting logError(ctx=%v,err=%v,msg=%v,keysAndValues=%v)", ctx, err, msg, keysAndValues)
 }
 
 // backoffError blocks if it is called more often than the minPeriod.
 func backoffError(minPeriod time.Duration) ErrorHandler {
+	logritelog.Default().Printf(">>> Entering backoffError(minPeriod=%v)", minPeriod)
 	r := &rudimentaryErrorBackoff{
 		lastErrorTime: time.Now(),
 		minPeriod:     minPeriod,
 	}
 
+	logritelog.Default().Printf("<<< Exiting backoffError(minPeriod=%v)", minPeriod)
 	return func(ctx context.Context, err error, msg string, keysAndValues ...interface{}) {
 		r.OnError()
 	}
@@ -275,6 +302,7 @@ type rudimentaryErrorBackoff struct {
 // OnError will block if it is called more often than the embedded period time.
 // This will prevent overly tight hot error loops.
 func (r *rudimentaryErrorBackoff) OnError() {
+	logritelog.Default().Printf(">>> Entering OnError()")
 	now := time.Now() // start the timer before acquiring the lock
 	r.lastErrorTimeLock.Lock()
 	d := now.Sub(r.lastErrorTime)
@@ -286,14 +314,17 @@ func (r *rudimentaryErrorBackoff) OnError() {
 	// A negative or zero duration causes time.Sleep to return immediately.
 	// If the time moves backwards for any reason, do nothing.
 	time.Sleep(r.minPeriod - d)
+	logritelog.Default().Printf("<<< Exiting OnError()")
 }
 
 // GetCaller returns the caller of the function that calls it.
 func GetCaller() string {
+	logritelog.Default().Printf(">>> Entering GetCaller()")
 	var pc [1]uintptr
 	runtime.Callers(3, pc[:])
 	f := runtime.FuncForPC(pc[0])
 	if f == nil {
+	logritelog.Default().Printf("<<< Exiting GetCaller()")
 		return "Unable to find caller"
 	}
 	return f.Name()
@@ -303,12 +334,14 @@ func GetCaller() string {
 // original error, and  the call tree when a panic occurs. This enables error
 // handlers to handle errors and panics the same way.
 func RecoverFromPanic(err *error) {
+	logritelog.Default().Printf(">>> Entering RecoverFromPanic(err=%v)", err)
 	if r := recover(); r != nil {
 		// Same as stdlib http server code. Manually allocate stack trace buffer size
 		// to prevent excessively large logs
 		const size = 64 << 10
 		stacktrace := make([]byte, size)
 		stacktrace = stacktrace[:runtime.Stack(stacktrace, false)]
+		logritelog.Default().Printf("RecoverFromPanic(err=%v): stacktrace → %v", err, stacktrace)
 
 		*err = fmt.Errorf(
 			"recovered from panic %q. (err=%v) Call stack:\n%s",
@@ -316,11 +349,15 @@ func RecoverFromPanic(err *error) {
 			*err,
 			stacktrace)
 	}
+	logritelog.Default().Printf("<<< Exiting RecoverFromPanic(err=%v)", err)
 }
 
 // Must panics on non-nil errors. Useful to handling programmer level errors.
 func Must(err error) {
+	logritelog.Default().Printf(">>> Entering Must(err=%v)", err)
 	if err != nil {
 		panic(err)
 	}
+		logritelog.Default().Printf("[ERROR] Exception in Must(err=%v): %v", err, err)
+	logritelog.Default().Printf("<<< Exiting Must(err=%v)", err)
 }

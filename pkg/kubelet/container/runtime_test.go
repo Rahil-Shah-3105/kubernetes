@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package container
+import logritelog "log"
 
 import (
 	"testing"
@@ -29,6 +30,7 @@ import (
 )
 
 func TestParseContainerID(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseContainerID(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	tests := []struct {
 		name     string
@@ -68,9 +70,11 @@ func TestParseContainerID(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "ParseContainerID(%q)", tt.input)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseContainerID(t=%v)", t)
 }
 
 func TestContainerIDString(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContainerIDString(t=%v)", t)
 	tests := []struct {
 		name     string
 		cid      ContainerID
@@ -99,9 +103,11 @@ func TestContainerIDString(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "ContainerID.String()")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestContainerIDString(t=%v)", t)
 }
 
 func TestPodStatusFindContainerStatusByName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodStatusFindContainerStatusByName(t=%v)", t)
 	podStatus := &PodStatus{
 		ContainerStatuses: []*Status{
 			{Name: "container1", State: ContainerStateRunning},
@@ -143,9 +149,11 @@ func TestPodStatusFindContainerStatusByName(t *testing.T) {
 			assert.Equal(t, tt.expectedStatus, result, "FindContainerStatusByName(%q)", tt.containerName)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodStatusFindContainerStatusByName(t=%v)", t)
 }
 
 func TestPodStatusFindActiveContainerStatusByName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodStatusFindActiveContainerStatusByName(t=%v)", t)
 	podStatus := &PodStatus{
 		ActiveContainerStatuses: []*Status{
 			{Name: "container1", State: ContainerStateRunning},
@@ -187,9 +195,11 @@ func TestPodStatusFindActiveContainerStatusByName(t *testing.T) {
 			assert.Equal(t, tt.expectedStatus, result, "FindActiveContainerStatusByName(%q)", tt.containerName)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodStatusFindActiveContainerStatusByName(t=%v)", t)
 }
 
 func TestPodStatusGetRunningContainerStatuses(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodStatusGetRunningContainerStatuses(t=%v)", t)
 	podStatus := &PodStatus{
 		ContainerStatuses: []*Status{
 			{Name: "container1", State: ContainerStateRunning},
@@ -206,9 +216,11 @@ func TestPodStatusGetRunningContainerStatuses(t *testing.T) {
 
 	result := podStatus.GetRunningContainerStatuses()
 	assert.Equal(t, expected, result, "GetRunningContainerStatuses()")
+	logritelog.Default().Printf("<<< Exiting TestPodStatusGetRunningContainerStatuses(t=%v)", t)
 }
 
 func TestGetPodFullName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodFullName(t=%v)", t)
 	tests := []struct {
 		name     string
 		pod      *v1.Pod
@@ -242,9 +254,11 @@ func TestGetPodFullName(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "GetPodFullName()")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPodFullName(t=%v)", t)
 }
 
 func TestBuildPodFullName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBuildPodFullName(t=%v)", t)
 	tests := []struct {
 		name      string
 		podName   string
@@ -283,9 +297,11 @@ func TestBuildPodFullName(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "BuildPodFullName(%q, %q)", tt.podName, tt.namespace)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestBuildPodFullName(t=%v)", t)
 }
 
 func TestParsePodFullName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParsePodFullName(t=%v)", t)
 	tests := []struct {
 		name              string
 		podFullName       string
@@ -345,14 +361,17 @@ func TestParsePodFullName(t *testing.T) {
 				require.Error(t, err, "ParsePodFullName(%q) expected error", tt.podFullName)
 			} else {
 				require.NoError(t, err, "ParsePodFullName(%q) unexpected error", tt.podFullName)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 			assert.Equal(t, tt.expectedName, name, "ParsePodFullName(%q) name", tt.podFullName)
 			assert.Equal(t, tt.expectedNamespace, namespace, "ParsePodFullName(%q) namespace", tt.podFullName)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParsePodFullName(t=%v)", t)
 }
 
 func TestPodFindContainerByName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodFindContainerByName(t=%v)", t)
 	pod := &Pod{
 		Containers: []*Container{
 			{Name: "container1", ID: ContainerID{Type: "docker", ID: "abc123"}},
@@ -394,9 +413,11 @@ func TestPodFindContainerByName(t *testing.T) {
 			assert.Equal(t, tt.expectedContainer, result, "FindContainerByName(%q)", tt.containerName)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodFindContainerByName(t=%v)", t)
 }
 
 func TestPodFindContainerByID(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodFindContainerByID(t=%v)", t)
 	pod := &Pod{
 		Containers: []*Container{
 			{Name: "container1", ID: ContainerID{Type: "docker", ID: "abc123"}},
@@ -437,9 +458,11 @@ func TestPodFindContainerByID(t *testing.T) {
 			assert.Equal(t, tt.expectedContainer, result, "FindContainerByID(%v)", tt.containerID)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodFindContainerByID(t=%v)", t)
 }
 
 func TestPodFindSandboxByID(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodFindSandboxByID(t=%v)", t)
 	pod := &Pod{
 		Sandboxes: []*Container{
 			{Name: "sandbox1", ID: ContainerID{Type: "docker", ID: "abc123"}},
@@ -480,9 +503,11 @@ func TestPodFindSandboxByID(t *testing.T) {
 			assert.Equal(t, tt.expectedSandbox, result, "FindSandboxByID(%v)", tt.sandboxID)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodFindSandboxByID(t=%v)", t)
 }
 
 func TestPodToAPIPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodToAPIPod(t=%v)", t)
 	pod := &Pod{
 		ID:        "test-uid",
 		Name:      "test-pod",
@@ -509,9 +534,11 @@ func TestPodToAPIPod(t *testing.T) {
 
 	result := pod.ToAPIPod()
 	assert.Equal(t, expected, result, "ToAPIPod()")
+	logritelog.Default().Printf("<<< Exiting TestPodToAPIPod(t=%v)", t)
 }
 
 func TestPodIsEmpty(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodIsEmpty(t=%v)", t)
 	tests := []struct {
 		name     string
 		pod      *Pod
@@ -553,9 +580,11 @@ func TestPodIsEmpty(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "IsEmpty()")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodIsEmpty(t=%v)", t)
 }
 
 func TestPodsFindPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodsFindPod(t=%v)", t)
 	pods := Pods{
 		{ID: "uid1", Name: "pod1", Namespace: "ns1"},
 		{ID: "uid2", Name: "pod2", Namespace: "ns2"},
@@ -599,9 +628,11 @@ func TestPodsFindPod(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "FindPod(%q, %q)", tt.podFullName, tt.podUID)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodsFindPod(t=%v)", t)
 }
 
 func TestRuntimeStatusGetRuntimeCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeStatusGetRuntimeCondition(t=%v)", t)
 	status := &RuntimeStatus{
 		Conditions: []RuntimeCondition{
 			{Type: RuntimeReady, Status: true, Reason: "ready", Message: "runtime is ready"},
@@ -637,9 +668,11 @@ func TestRuntimeStatusGetRuntimeCondition(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "GetRuntimeCondition(%q)", tt.conditionType)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRuntimeStatusGetRuntimeCondition(t=%v)", t)
 }
 
 func TestRuntimeStatusString(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeStatusString(t=%v)", t)
 	status := &RuntimeStatus{
 		Conditions: []RuntimeCondition{
 			{Type: RuntimeReady, Status: true, Reason: "ready", Message: "runtime is ready"},
@@ -655,9 +688,11 @@ func TestRuntimeStatusString(t *testing.T) {
 	result := status.String()
 	expected := "Runtime Conditions: RuntimeReady=true reason:ready message:runtime is ready, NetworkReady=false reason:not ready message:network is not ready; Handlers: Name=handler1 SupportsRecursiveReadOnlyMounts: true SupportsUserNamespaces: false, Name=handler2 SupportsRecursiveReadOnlyMounts: false SupportsUserNamespaces: true, Features: SupplementalGroupsPolicy: true UserNamespacesHostNetwork: true MountOptions: false"
 	assert.Equal(t, expected, result, "String()")
+	logritelog.Default().Printf("<<< Exiting TestRuntimeStatusString(t=%v)", t)
 }
 
 func TestRuntimeHandlerString(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeHandlerString(t=%v)", t)
 	tests := []struct {
 		name     string
 		handler  RuntimeHandler
@@ -689,9 +724,11 @@ func TestRuntimeHandlerString(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "String()")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRuntimeHandlerString(t=%v)", t)
 }
 
 func TestRuntimeConditionString(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeConditionString(t=%v)", t)
 	tests := []struct {
 		name      string
 		condition RuntimeCondition
@@ -725,9 +762,11 @@ func TestRuntimeConditionString(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "String()")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRuntimeConditionString(t=%v)", t)
 }
 
 func TestRuntimeFeaturesString(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeFeaturesString(t=%v)", t)
 	tests := []struct {
 		name     string
 		features *RuntimeFeatures
@@ -762,9 +801,11 @@ func TestRuntimeFeaturesString(t *testing.T) {
 			assert.Equal(t, tt.expected, result, "String()")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRuntimeFeaturesString(t=%v)", t)
 }
 
 func TestSortContainerStatusesByCreationTime(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortContainerStatusesByCreationTime(t=%v)", t)
 	now := time.Now()
 	statuses := SortContainerStatusesByCreationTime{
 		{CreatedAt: now.Add(2 * time.Hour)},
@@ -785,4 +826,5 @@ func TestSortContainerStatusesByCreationTime(t *testing.T) {
 	// Test Less
 	assert.True(t, statuses.Less(1, 0), "Less(1, 0) should be true")
 	assert.False(t, statuses.Less(0, 1), "Less(0, 1) should be false")
+	logritelog.Default().Printf("<<< Exiting TestSortContainerStatusesByCreationTime(t=%v)", t)
 }

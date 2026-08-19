@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package generic_test
+import logritelog "log"
 
 import (
 	"context"
@@ -41,17 +42,21 @@ import (
 type fakeDispatcher struct{}
 
 func (fd *fakeDispatcher) Dispatch(context.Context, admission.Attributes, admission.ObjectInterfaces, []generic.PolicyHook[*FakePolicy, *FakeBinding, generic.Evaluator]) error {
+	logritelog.Default().Printf(">>> Entering Dispatch()")
 	return nil
 }
 func (fd *fakeDispatcher) Start(context.Context) error {
+	logritelog.Default().Printf(">>> Entering Start()")
 	return nil
 }
 
 func makeTestDispatcher(authorizer.UnconditionalAuthorizer, *matching.Matcher, kubernetes.Interface) generic.Dispatcher[generic.PolicyHook[*FakePolicy, *FakeBinding, generic.Evaluator]] {
+	logritelog.Default().Printf(">>> Entering makeTestDispatcher()")
 	return &fakeDispatcher{}
 }
 
 func TestPolicySourceHasSyncedEmpty(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPolicySourceHasSyncedEmpty(t=%v)", t)
 	testContext, testCancel, err := generic.NewPolicyTestContext(
 		t,
 		func(fp *FakePolicy) generic.PolicyAccessor { return fp },
@@ -67,9 +72,11 @@ func TestPolicySourceHasSyncedEmpty(t *testing.T) {
 
 	// Should be able to wait for cache sync
 	require.True(t, cache.WaitForCacheSync(testContext.Done(), testContext.Source.HasSynced), "cache should sync after informer running")
+	logritelog.Default().Printf("<<< Exiting TestPolicySourceHasSyncedEmpty(t=%v)", t)
 }
 
 func TestPolicySourceHasSyncedInitialList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPolicySourceHasSyncedInitialList(t=%v)", t)
 	// Create a list of fake policies
 	initialObjects := []runtime.Object{
 		&FakePolicy{
@@ -135,11 +142,13 @@ func TestPolicySourceHasSyncedInitialList(t *testing.T) {
 			},
 		},
 	))
+	logritelog.Default().Printf("<<< Exiting TestPolicySourceHasSyncedInitialList(t=%v)", t)
 	require.Len(t, testContext.Source.Hooks(), 3, "should have 3 policies")
 
 }
 
 func TestPolicySourceBindsToPolicies(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPolicySourceBindsToPolicies(t=%v)", t)
 	// Create a list of fake policies
 	initialObjects := []runtime.Object{
 		&FakePolicy{
@@ -189,6 +198,7 @@ func TestPolicySourceBindsToPolicies(t *testing.T) {
 	require.Len(t, testContext.Source.Hooks(), 1, "should have one policy")
 	require.Equal(t, "policy2", testContext.Source.Hooks()[0].Policy.GetName(), "policy name should be policy2")
 	require.Len(t, testContext.Source.Hooks()[0].Bindings, 1, "should have one binding")
+	logritelog.Default().Printf("<<< Exiting TestPolicySourceBindsToPolicies(t=%v)", t)
 	require.Equal(t, "binding1", testContext.Source.Hooks()[0].Bindings[0].GetName(), "binding name should be binding1")
 
 }
@@ -221,14 +231,17 @@ func (fp *FakePolicy) GetNamespace() string {
 }
 
 func (fp *FakePolicy) GetParamKind() *v1.ParamKind {
+	logritelog.Default().Printf(">>> Entering GetParamKind()")
 	return fp.ParamKind
 }
 
 func (fb *FakePolicy) GetMatchConstraints() *v1.MatchResources {
+	logritelog.Default().Printf(">>> Entering GetMatchConstraints()")
 	return nil
 }
 
 func (fb *FakePolicy) GetFailurePolicy() *v1.FailurePolicyType {
+	logritelog.Default().Printf(">>> Entering GetFailurePolicy()")
 	return nil
 }
 
@@ -241,16 +254,19 @@ func (fb *FakeBinding) GetNamespace() string {
 }
 
 func (fb *FakeBinding) GetPolicyName() types.NamespacedName {
+	logritelog.Default().Printf(">>> Entering GetPolicyName()")
 	return types.NamespacedName{
 		Name: fb.PolicyName,
 	}
 }
 
 func (fb *FakeBinding) GetMatchResources() *v1.MatchResources {
+	logritelog.Default().Printf(">>> Entering GetMatchResources()")
 	return nil
 }
 
 func (fb *FakeBinding) GetParamRef() *v1.ParamRef {
+	logritelog.Default().Printf(">>> Entering GetParamRef()")
 	return fb.ParamRef
 }
 
@@ -258,6 +274,8 @@ func (fp *FakePolicy) DeepCopyObject() runtime.Object {
 	// totally fudged deepcopy
 	newFP := &FakePolicy{}
 	*newFP = *fp
+	logritelog.Default().Printf(">>> Entering DeepCopyObject()")
+	logritelog.Default().Printf("<<< Exiting DeepCopyObject()")
 	return newFP
 }
 
@@ -274,6 +292,7 @@ func (fb *FakeBinding) DeepCopyObject() runtime.Object {
 // are created in rapid succession. The test verifies that CollectParams falls
 // back to a direct API call when the cache returns NotFound.
 func TestCollectParamsHandlesCacheMiss(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCollectParamsHandlesCacheMiss(t=%v)", t)
 	testContext, testCancel, err := generic.NewPolicyTestContext(
 		t,
 		func(fp *FakePolicy) generic.PolicyAccessor { return fp },
@@ -374,6 +393,7 @@ func TestCollectParamsHandlesCacheMiss(t *testing.T) {
 
 	// Without the client fallback fix: the above would fail with NotFound error
 	// because the informer cache doesn't have the ConfigMap yet
+	logritelog.Default().Printf("<<< Exiting TestCollectParamsHandlesCacheMiss(t=%v)", t)
 }
 
 // TestCollectParamsHandlesMissingCRD verifies that when a paramKind references
@@ -381,6 +401,7 @@ func TestCollectParamsHandlesCacheMiss(t *testing.T) {
 // the param as missing and routes the binding through ParameterNotFoundAction
 // rather than returning an internal error.
 func TestCollectParamsHandlesMissingCRD(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCollectParamsHandlesMissingCRD(t=%v)", t)
 	testContext, testCancel, err := generic.NewPolicyTestContext(
 		t,
 		func(fp *FakePolicy) generic.PolicyAccessor { return fp },
@@ -490,5 +511,7 @@ func TestCollectParamsHandlesMissingCRD(t *testing.T) {
 
 		require.NoError(t, err, "Allow action should not produce an error when the param is missing")
 		require.Empty(t, params)
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	})
+	logritelog.Default().Printf("<<< Exiting TestCollectParamsHandlesMissingCRD(t=%v)", t)
 }

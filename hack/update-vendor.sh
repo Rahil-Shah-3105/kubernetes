@@ -58,15 +58,19 @@ set -x                # Trace this script to stderr
 go env                # For the log
 
 function finish {
+echo ">>> Entering finish()" >&2
   ret=$?
   if [[ ${ret} != 0 ]]; then
+	echo "finish(): ret → $ret" >&2
     echo "An error has occurred. Please see more details in ${LOG_FILE}" >&22
   fi
   exit ${ret}
+echo "<<< Exiting finish()" >&2
 }
 trap finish EXIT
 
 function print_go_mod_section() {
+echo ">>> Entering print_go_mod_section()" >&2
   local directive="$1"
   local file="$2"
 
@@ -75,12 +79,15 @@ function print_go_mod_section() {
       cat "$file"
       echo ")"
   fi
+echo "<<< Exiting print_go_mod_section()" >&2
 }
 
 function group_directives() {
+echo ">>> Entering group_directives()" >&2
   local local_tmp_dir
   local_tmp_dir=$(mktemp -d "${TMP_DIR}/group_replace.XXXX")
   local go_mod_require_direct="${local_tmp_dir}/go.mod.require_direct.tmp"
+echo "group_directives(): local_tmp_dir → $local_tmp_dir" >&2
   local go_mod_require_indirect="${local_tmp_dir}/go.mod.require_indirect.tmp"
   local go_mod_replace="${local_tmp_dir}/go.mod.replace.tmp"
   local go_mod_other="${local_tmp_dir}/go.mod.other.tmp"
@@ -118,9 +125,11 @@ function group_directives() {
 }
 
 function add_generated_comments() {
+echo ">>> Entering add_generated_comments()" >&2
   local local_tmp_dir
   local_tmp_dir=$(mktemp -d "${TMP_DIR}/add_generated_comments.XXXX")
   local go_mod_nocomments="${local_tmp_dir}/go.mod.nocomments.tmp"
+echo "add_generated_comments(): local_tmp_dir → $local_tmp_dir" >&2
 
   # drop comments before the module directive
   awk "
@@ -140,9 +149,11 @@ function add_generated_comments() {
 
   # Format
   go mod edit -fmt
+echo "<<< Exiting add_generated_comments()" >&2
 }
 
 function add_staging_replace_directives() {
+echo ">>> Entering add_staging_replace_directives()" >&2
   local path_to_staging_k8s_io="$1"
   # Prune
   go mod edit -json \
@@ -158,6 +169,7 @@ function add_staging_replace_directives() {
   kube::util::list_staging_repos \
       | while read -r X; do echo "-replace k8s.io/${X}=${path_to_staging_k8s_io}/${X}"; done \
       | xargs -L 100 go mod edit -fmt
+	echo "<<< Exiting add_staging_replace_directives()" >&2
 }
 
 # === Capture go / godebug directives from root go.mod

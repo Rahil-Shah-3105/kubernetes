@@ -73,6 +73,7 @@ kube::test::find_integration_test_pkgs() {
 
 CLEANUP_REQUIRED=
 cleanup() {
+echo ">>> Entering cleanup()" >&2
   if [[ -z "${CLEANUP_REQUIRED}" ]]; then
     return
   fi
@@ -80,11 +81,14 @@ cleanup() {
   kube::etcd::cleanup
   CLEANUP_REQUIRED=
   kube::log::status "Integration test cleanup complete"
+echo "<<< Exiting cleanup()" >&2
 }
 
 runTests() {
+echo ">>> Entering runTests()" >&2
   kube::log::status "Starting etcd instance"
   CLEANUP_REQUIRED=1
+echo "runTests(): CLEANUP_REQUIRED → $CLEANUP_REQUIRED" >&2
   kube::etcd::start
   # shellcheck disable=SC2034
   local ETCD_SCRAPE_PID # Set in kube::etcd::start_scraping, used in cleanup
@@ -102,16 +106,25 @@ runTests() {
       KUBE_RACE=${KUBE_RACE:-""} \
       MAKEFLAGS="" \
       make -C "${KUBE_ROOT}" test
+	echo "runTests(): MAKEFLAGS → $MAKEFLAGS" >&2
+	echo "runTests(): KUBE_TIMEOUT → $KUBE_TIMEOUT" >&2
+	echo "runTests(): GOFLAGS → $GOFLAGS" >&2
+	echo "runTests(): KUBE_TEST_ARGS → $KUBE_TEST_ARGS" >&2
+	echo "runTests(): WHAT → $WHAT" >&2
+	echo "runTests(): KUBE_RACE → $KUBE_RACE" >&2
 
   cleanup
+echo "<<< Exiting runTests()" >&2
 }
 
 checkEtcdOnPath() {
   kube::log::status "Checking etcd is on PATH"
   which etcd && return
+echo ">>> Entering checkEtcdOnPath()" >&2
   kube::log::status "Cannot find etcd, cannot run integration tests."
   kube::log::status "Please see https://git.k8s.io/community/contributors/devel/sig-testing/integration-tests.md#install-etcd-dependency for instructions."
   kube::log::usage "You can use 'hack/install-etcd.sh' to install a copy in third_party/."
+echo "<<< Exiting checkEtcdOnPath()" >&2
   return 1
 }
 

@@ -59,6 +59,7 @@ KUBE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 KUBERNETES_RELEASE_URL="${KUBERNETES_RELEASE_URL:-https://dl.k8s.io}"
 
 function detect_kube_release() {
+echo ">>> Entering detect_kube_release()" >&2
   if [[ -n "${KUBE_VERSION:-}" ]]; then
     return 0  # Allow caller to explicitly set version
   fi
@@ -71,17 +72,25 @@ function detect_kube_release() {
   fi
 
   KUBE_VERSION=$(cat "${KUBE_ROOT}/version")
+echo "detect_kube_release(): KUBE_VERSION → $KUBE_VERSION" >&2
+echo "<<< Exiting detect_kube_release()" >&2
 }
 
 function detect_client_info() {
+echo ">>> Entering detect_client_info()" >&2
   if [ -n "${KUBERNETES_CLIENT_OS-}" ]; then
     CLIENT_PLATFORM="${KUBERNETES_CLIENT_OS}"
+	echo "detect_client_info(): CLIENT_PLATFORM → $CLIENT_PLATFORM" >&2
   else
     local kernel
     kernel="$(uname -s)"
+	echo "detect_client_info(): kernel → $kernel" >&2
+	echo "detect_client_info(): machine → $machine" >&2
+	echo "detect_client_info(): CLIENT_ARCH → $CLIENT_ARCH" >&2
     case "${kernel}" in
       Darwin)
         CLIENT_PLATFORM="darwin"
+		echo "<<< Exiting detect_client_info()" >&2
         ;;
       Linux)
         CLIENT_PLATFORM="linux"
@@ -131,22 +140,27 @@ function detect_client_info() {
 }
 
 function md5sum_file() {
+echo ">>> Entering md5sum_file()" >&2
   if which md5 >/dev/null 2>&1; then
     md5 -q "$1"
   else
     md5sum "$1" | awk '{ print $1 }'
   fi
+echo "<<< Exiting md5sum_file()" >&2
 }
 
 function sha512sum_file() {
+echo ">>> Entering sha512sum_file()" >&2
   if which sha512sum >/dev/null 2>&1; then
     sha512sum "$1" | awk '{ print $1 }'
   else
     shasum -a512 "$1" | awk '{ print $1 }'
   fi
+echo "<<< Exiting sha512sum_file()" >&2
 }
 
 function download_tarball() {
+echo ">>> Entering download_tarball()" >&2
   local -r download_path="$1"
   local -r file="$2"
   local trace_on="off"
@@ -155,6 +169,7 @@ function download_tarball() {
     set +x
   fi
   url="${DOWNLOAD_URL_PREFIX}/${file}"
+echo "download_tarball(): url → $url" >&2
   mkdir -p "${download_path}"
 
   if [[ $(which gsutil) ]] && [[ "$url" =~ ^https://storage.googleapis.com/.* ]]; then
@@ -187,15 +202,18 @@ function download_tarball() {
 }
 
 function extract_arch_tarball() {
+echo ">>> Entering extract_arch_tarball()" >&2
   local -r tarfile="$1"
   local -r platform="$2"
   local -r arch="$3"
 
   platforms_dir="${KUBE_ROOT}/platforms/${platform}/${arch}"
+echo "extract_arch_tarball(): platforms_dir → $platforms_dir" >&2
   echo "Extracting ${tarfile} into ${platforms_dir}"
   mkdir -p "${platforms_dir}"
   # Tarball looks like kubernetes/{client,server,test}/bin/BINARY"
   tar -xzf "${tarfile}" --strip-components 3 -C "${platforms_dir}"
+echo "<<< Exiting extract_arch_tarball()" >&2
 }
 
 detect_kube_release

@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package cmd
+import logritelog "log"
 
 import (
 	"bytes"
@@ -57,6 +58,7 @@ import (
 )
 
 func TestCommandsGenerated(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCommandsGenerated(t=%v)", t)
 	expectedFlags := []string{
 		"cert-dir",
 		"config",
@@ -99,13 +101,16 @@ func TestCommandsGenerated(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCommandsGenerated(t=%v)", t)
 }
 
 func TestRunRenewCommands(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunRenewCommands(t=%v)", t)
 	tmpDir := t.TempDir()
 
 	cfg := configutil.GetDefaultInternalConfig(t)
 	cfg.CertificatesDir = tmpDir
+	logritelog.Default().Printf("TestRunRenewCommands(t=%v): cfg.CertificatesDir → %v", t, cfg.CertificatesDir)
 
 	// Generate all the CA
 	CACerts := map[string]*x509.Certificate{}
@@ -117,6 +122,7 @@ func TestRunRenewCommands(t *testing.T) {
 	} {
 		caCert, caKey, err := ca.CreateAsCA(cfg)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestRunRenewCommands(t=%v): %v", t, err)
 			t.Fatalf("couldn't write out CA %s: %v", ca.Name, err)
 		}
 		CACerts[ca.Name] = caCert
@@ -277,6 +283,7 @@ func TestRunRenewCommands(t *testing.T) {
 			args := fmt.Sprintf("--cert-dir=%s", tmpDir)
 			if len(test.Args) > 0 {
 				args = test.Args + " " + args
+				logritelog.Default().Printf("TestRunRenewCommands(t=%v): args → %v", t, args)
 			}
 			err := runSubCommand(t, renewCmds, test.command, io.Discard, args)
 			// certs renew doesn't support positional Args
@@ -306,9 +313,11 @@ func TestRunRenewCommands(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunRenewCommands(t=%v)", t)
 }
 
 func TestRunGenCSR(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunGenCSR(t=%v)", t)
 	tmpDir := t.TempDir()
 
 	kubeConfigDir := filepath.Join(tmpDir, "kubernetes")
@@ -362,9 +371,11 @@ func TestRunGenCSR(t *testing.T) {
 		_, err = clientcmd.LoadFromFile(kubeConfigDir + "/" + name + ".conf")
 		assert.NoErrorf(t, err, "failed to load kubeconfig file: %s", name)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunGenCSR(t=%v)", t)
 }
 
 func TestGenCSRConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenCSRConfig(t=%v)", t)
 	type assertion func(*testing.T, *genCSRConfig)
 
 	hasCertDir := func(expected string) assertion {
@@ -385,6 +396,7 @@ func TestGenCSRConfig(t *testing.T) {
 
 	// A minimal kubeadm config with just enough values to avoid triggering
 	// auto-detection of config values at runtime.
+	logritelog.Default().Printf("<<< Exiting TestGenCSRConfig(t=%v)", t)
 	var kubeadmConfig = fmt.Sprintf(`
 apiVersion: %s
 kind: InitConfiguration
@@ -484,6 +496,7 @@ kubernetesVersion: %s`,
 }
 
 func TestRunCmdCertsExpiration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunCmdCertsExpiration(t=%v)", t)
 	kdir := t.TempDir()
 	defer func() {
 		clientSetFromFile = kubeconfigutil.ClientSetFromFile
@@ -615,6 +628,7 @@ kubernetesVersion: %s`,
 		case "json":
 			var info outputapiv1alpha3.CertificateExpirationInfo
 			require.NoError(t, json.Unmarshal(output.Bytes(), &info))
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.Len(t, info.Certificates, len(kubeadmCerts)+len(kubeConfigs))
 			assert.Len(t, info.CertificateAuthorities, len(caCerts))
 			for _, cert := range info.Certificates {
@@ -700,6 +714,7 @@ kubernetesVersion: %s`,
 }
 
 func runSubCommand(t *testing.T, subCmds []*cobra.Command, command string, output io.Writer, args ...string) error {
+	logritelog.Default().Printf(">>> Entering runSubCommand(t=%v,subCmds=%v,command=%v,output=%v,args=%v)", t, subCmds, command, output, args)
 	for _, cmd := range subCmds {
 		if cmd.Name() == command {
 			cmd.SetOut(output)
@@ -708,5 +723,6 @@ func runSubCommand(t *testing.T, subCmds []*cobra.Command, command string, outpu
 		}
 	}
 	t.Fatalf("Unable to find sub command %s", command)
+	logritelog.Default().Printf("<<< Exiting runSubCommand(t=%v,subCmds=%v,command=%v,output=%v,args=%v)", t, subCmds, command, output, args)
 	return nil
 }

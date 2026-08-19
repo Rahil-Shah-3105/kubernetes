@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package options
+import logritelog "log"
 
 import (
 	stdjson "encoding/json"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestAuditValidOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAuditValidOptions(t=%v)", t)
 	tmpDir := t.TempDir()
 	auditPath := filepath.Join(tmpDir, "audit")
 
@@ -191,14 +193,17 @@ func TestAuditValidOptions(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAuditValidOptions(t=%v)", t)
 }
 
 func TestAuditLogMaxSizeZero(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAuditLogMaxSizeZero(t=%v)", t)
 	tmpDir := t.TempDir()
 	auditPath := filepath.Join(tmpDir, "audit")
 	policy := makeTmpPolicy(t)
 	defer func() { _ = os.Remove(policy) }()
 
+	logritelog.Default().Printf("<<< Exiting TestAuditLogMaxSizeZero(t=%v)", t)
 	o := NewAuditOptions()
 	o.LogOptions.Path = auditPath
 	o.PolicyFile = policy
@@ -218,6 +223,7 @@ func TestAuditLogMaxSizeZero(t *testing.T) {
 }
 
 func TestAuditInvalidOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAuditInvalidOptions(t=%v)", t)
 	tmpDir := t.TempDir()
 	auditPath := filepath.Join(tmpDir, "audit")
 
@@ -294,9 +300,11 @@ func TestAuditInvalidOptions(t *testing.T) {
 			assert.NotEmpty(t, options.Validate(), "Options should be invalid.")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAuditInvalidOptions(t=%v)", t)
 }
 
 func makeTmpWebhookConfig(t *testing.T) string {
+	logritelog.Default().Printf(">>> Entering makeTmpWebhookConfig(t=%v)", t)
 	config := v1.Config{
 		Clusters: []v1.NamedCluster{
 			{Cluster: v1.Cluster{Server: "localhost", InsecureSkipTLSVerify: true}},
@@ -306,10 +314,12 @@ func makeTmpWebhookConfig(t *testing.T) string {
 	require.NoError(t, err, "creating temp file")
 	require.NoError(t, stdjson.NewEncoder(f).Encode(config), "writing webhook kubeconfig")
 	require.NoError(t, f.Close())
+	logritelog.Default().Printf("<<< Exiting makeTmpWebhookConfig(t=%v)", t)
 	return f.Name()
 }
 
 func makeTmpPolicy(t *testing.T) string {
+	logritelog.Default().Printf(">>> Entering makeTmpPolicy(t=%v)", t)
 	pol := auditv1.Policy{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: "audit.k8s.io/v1",
@@ -324,5 +334,7 @@ func makeTmpPolicy(t *testing.T) string {
 	require.NoError(t, err, "creating temp file")
 	require.NoError(t, stdjson.NewEncoder(f).Encode(pol), "writing policy file")
 	require.NoError(t, f.Close())
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting makeTmpPolicy(t=%v)", t)
 	return f.Name()
 }

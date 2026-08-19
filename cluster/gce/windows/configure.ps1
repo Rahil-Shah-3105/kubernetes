@@ -37,6 +37,8 @@ $ProgressPreference = 'SilentlyContinue'
 # of the instance. If the key is not present in the instance metadata returns
 # $Default if set, otherwise returns $null.
 function Get-InstanceMetadataAttribute {
+Write-Host "[DEBUG] >>> Entering Get-InstanceMetadataAttribute()"
+$__logStart = [DateTime]::Now
   param (
     [parameter(Mandatory=$true)] [string]$Key,
     [parameter(Mandatory=$false)] [string]$Default
@@ -58,6 +60,8 @@ function Get-InstanceMetadataAttribute {
       return $null
     }
   }
+Write-Host "[INFO] Get-InstanceMetadataAttribute(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
+Write-Host "[DEBUG] <<< Exiting Get-InstanceMetadataAttribute()"
 }
 
 # Fetches the value of $MetadataKey, saves it to C:\$Filename and imports it as
@@ -65,6 +69,7 @@ function Get-InstanceMetadataAttribute {
 #
 # Note: this function depends on common.psm1.
 function FetchAndImport-ModuleFromMetadata {
+Write-Host "[DEBUG] >>> Entering FetchAndImport-ModuleFromMetadata()"
   param (
     [parameter(Mandatory=$true)] [string]$MetadataKey,
     [parameter(Mandatory=$true)] [string]$Filename
@@ -82,6 +87,7 @@ function FetchAndImport-ModuleFromMetadata {
   New-Item -ItemType file -Force C:\$Filename | Out-Null
   Set-Content C:\$Filename $module
   Import-Module -Force C:\$Filename
+Write-Host "[DEBUG] <<< Exiting FetchAndImport-ModuleFromMetadata()"
 }
 
 # Returns true if the ENABLE_STACKDRIVER_WINDOWS or ENABLE_NODE_LOGGING field in kube_env is true.
@@ -89,6 +95,7 @@ function FetchAndImport-ModuleFromMetadata {
 # ENABLE_NODE_LOGGING is used for legacy Stackdriver Logging, and will be deprecated (always set to False)
 # soon. ENABLE_STACKDRIVER_WINDOWS is added to indicate whether logging is enabled for windows nodes.
 function IsLoggingEnabled {
+Write-Host "[DEBUG] >>> Entering IsLoggingEnabled()"
   param (
     [parameter(Mandatory=$true)] [hashtable]$KubeEnv
   )
@@ -100,6 +107,7 @@ function IsLoggingEnabled {
       ($KubeEnv['ENABLE_NODE_LOGGING'] -eq 'true')) {
     return $true
   }
+Write-Host "[DEBUG] <<< Exiting IsLoggingEnabled()"
   return $false
 }
 

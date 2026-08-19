@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package plugin
+import logritelog "log"
 
 import (
 	"context"
@@ -58,6 +59,7 @@ var _ drapbv1.DRAPluginServer = &fakeGRPCServer{}
 var _ fakeGRPCServerInterface = &fakeGRPCServer{}
 
 func (f *fakeGRPCServer) NodePrepareResources(ctx context.Context, in *drapbv1.NodePrepareResourcesRequest) (*drapbv1.NodePrepareResourcesResponse, error) {
+	logritelog.Default().Printf("<<< Exiting NodePrepareResources(ctx=%v,in=%v)", ctx, in)
 	return &drapbv1.NodePrepareResourcesResponse{Claims: map[string]*drapbv1.NodePrepareResourceResponse{"claim-uid": {
 		Devices: []*drapbv1.Device{
 			{
@@ -69,7 +71,9 @@ func (f *fakeGRPCServer) NodePrepareResources(ctx context.Context, in *drapbv1.N
 }
 
 func (f *fakeGRPCServer) NodeUnprepareResources(ctx context.Context, in *drapbv1.NodeUnprepareResourcesRequest) (*drapbv1.NodeUnprepareResourcesResponse, error) {
+logritelog.Default().Printf(">>> Entering NodeUnprepareResources(ctx=%v,in=%v)", ctx, in)
 
+	logritelog.Default().Printf("<<< Exiting NodeUnprepareResources(ctx=%v,in=%v)", ctx, in)
 	return &drapbv1.NodeUnprepareResourcesResponse{}, nil
 }
 
@@ -86,6 +90,7 @@ func (f *fakeGRPCServer) NodeWatchResources(in *drahealthv1.NodeWatchResourcesRe
 		},
 	}
 	if err := srv.Send(resp); err != nil {
+	logritelog.Default().Printf("<<< Exiting NodeWatchResources(in=%v,srv=%v)", in, srv)
 		return err
 	}
 	return nil
@@ -95,6 +100,7 @@ func (f *fakeGRPCServer) NodeWatchResources(in *drahealthv1.NodeWatchResourcesRe
 type tearDown func()
 
 func setupGRPCServerWithFake(ctx context.Context, service, addr string, fakeGRPCServer fakeGRPCServerInterface) (tearDown, error) {
+	logritelog.Default().Printf(">>> Entering setupGRPCServerWithFake(ctx=%v,service=%v,addr=%v,fakeGRPCServer=%v)", ctx, service, addr, fakeGRPCServer)
 	ctx, cancel := context.WithCancel(ctx)
 
 	listener, err := net.Listen("unix", addr)
@@ -143,14 +149,17 @@ func setupGRPCServerWithFake(ctx context.Context, service, addr string, fakeGRPC
 		wg.Wait() // wait for Serve() to finish
 	}
 
+	logritelog.Default().Printf("<<< Exiting setupGRPCServerWithFake(ctx=%v,service=%v,addr=%v,fakeGRPCServer=%v)", ctx, service, addr, fakeGRPCServer)
 	return teardown, nil
 }
 
 func setupFakeGRPCServer(ctx context.Context, service, addr string) (tearDown, error) {
+	logritelog.Default().Printf(">>> Entering setupFakeGRPCServer(ctx=%v,service=%v,addr=%v)", ctx, service, addr)
 	return setupGRPCServerWithFake(ctx, service, addr, &fakeGRPCServer{})
 }
 
 func TestGRPCConnIsReused(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGRPCConnIsReused(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	addr := path.Join(t.TempDir(), "dra.sock")
 	teardown, err := setupFakeGRPCServer(tCtx, "", addr)
@@ -262,9 +271,11 @@ func TestGRPCConnIsReused(t *testing.T) {
 
 		require.Equal(tCtx, originalConn, plugin.conn, "Connection should remain unchanged after all API calls")
 	})
+	logritelog.Default().Printf("<<< Exiting TestGRPCConnIsReused(t=%v)", t)
 }
 
 func TestGRPCConnUsableAfterIdle(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGRPCConnUsableAfterIdle(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	service := drapbv1.DRAPluginService
 	addr := path.Join(t.TempDir(), "dra.sock")
@@ -277,6 +288,7 @@ func TestGRPCConnUsableAfterIdle(t *testing.T) {
 	// ensure the plugin we are using is registered
 	draPlugins := NewDRAPluginManager(tCtx, nil, nil, &mockStreamHandler{}, 0)
 	draPlugins.withIdleTimeout = 5 * time.Second
+	logritelog.Default().Printf("TestGRPCConnUsableAfterIdle(t=%v): draPlugins.withIdleTimeout → %v", t, draPlugins.withIdleTimeout)
 	tCtx.ExpectNoError(draPlugins.add(driverName, addr, service, "", defaultClientCallTimeout), "add plugin")
 	plugin, err := draPlugins.GetPlugin(driverName)
 	tCtx.ExpectNoError(err, "get plugin")
@@ -300,9 +312,11 @@ func TestGRPCConnUsableAfterIdle(t *testing.T) {
 	callCtx := tCtx.WithTimeout(10*time.Second, "call timed out")
 	_, err = plugin.NodePrepareResources(callCtx, req)
 	tCtx.ExpectNoError(err, "NodePrepareResources")
+	logritelog.Default().Printf("<<< Exiting TestGRPCConnUsableAfterIdle(t=%v)", t)
 }
 
 func TestGetDRAPlugin(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetDRAPlugin(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		setup       func(*DRAPluginManager) error
@@ -332,6 +346,7 @@ func TestGetDRAPlugin(t *testing.T) {
 			if test.setup != nil {
 				require.NoError(t, test.setup(draPlugins), "setup plugin")
 			}
+				logritelog.Default().Printf("TestGetDRAPlugin(t=%v): test → %v", t, test)
 			plugin, err := draPlugins.GetPlugin(test.driverName)
 			if test.shouldError {
 				assert.Nil(t, plugin)
@@ -342,9 +357,11 @@ func TestGetDRAPlugin(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetDRAPlugin(t=%v)", t)
 }
 
 func TestGRPCMethods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGRPCMethods(t=%v)", t)
 	for _, test := range []struct {
 		description   string
 		service       string
@@ -401,9 +418,11 @@ func TestGRPCMethods(t *testing.T) {
 			assertError(t, test.expectError, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGRPCMethods(t=%v)", t)
 }
 
 func TestGRPCWithTimeoutEnforced(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGRPCWithTimeoutEnforced(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	service := drapbv1.DRAPluginService
@@ -429,11 +448,13 @@ func TestGRPCWithTimeoutEnforced(t *testing.T) {
 	err = manager.add(driverName, addr, service, "", timeout)
 	require.NoError(t, err, "unexpected error while adding the plugin")
 
+	logritelog.Default().Printf("TestGRPCWithTimeoutEnforced(t=%v): err → %v", t, err)
 	plugin, err := manager.GetPlugin(driverName)
 	require.NoError(t, err, "unexpected error while retrieving the plugin")
 
 	// we will invoke the method on a new gorouinte, in case there
 	// is no timeout enforced it might block forever
+	logritelog.Default().Printf("<<< Exiting TestGRPCWithTimeoutEnforced(t=%v)", t)
 	errCh := make(chan error, 1)
 	go func() {
 		defer close(errCh)
@@ -514,6 +535,7 @@ func (f *timeoutFakeGRPCServer) NodePrepareResources(ctx context.Context, in *dr
 }
 
 func assertError(t *testing.T, expectError string, err error) {
+	logritelog.Default().Printf(">>> Entering assertError(t=%v,expectError=%v,err=%v)", t, expectError, err)
 	t.Helper()
 	switch {
 	case err != nil && expectError == "":
@@ -523,9 +545,11 @@ func assertError(t *testing.T, expectError string, err error) {
 	case err != nil && !strings.Contains(err.Error(), expectError):
 		t.Errorf("Expected error %q, got: %v", expectError, err)
 	}
+	logritelog.Default().Printf("<<< Exiting assertError(t=%v,expectError=%v,err=%v)", t, expectError, err)
 }
 
 func TestPlugin_WatchResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPlugin_WatchResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	ctx, cancel := context.WithCancel(tCtx)
 	defer cancel()
@@ -542,6 +566,7 @@ func TestPlugin_WatchResources(t *testing.T) {
 	require.NoError(t, err)
 	defer draPlugins.remove(driverName, addr)
 
+	logritelog.Default().Printf("TestPlugin_WatchResources(t=%v): err → %v", t, err)
 	p, err := draPlugins.GetPlugin(driverName)
 	require.NoError(t, err)
 
@@ -561,6 +586,7 @@ func TestPlugin_WatchResources(t *testing.T) {
 	//    closed the stream by returning nil. This confirms the stream ended cleanly.
 	_, err = stream.Recv()
 	require.ErrorIs(t, err, io.EOF, "The second Recv() should return an io.EOF error to signal a clean stream closure")
+	logritelog.Default().Printf("<<< Exiting TestPlugin_WatchResources(t=%v)", t)
 }
 
 // fakeV1Alpha1HealthServer implements only the v1alpha1 DRAResourceHealth
@@ -592,6 +618,7 @@ func (f *fakeV1Alpha1HealthServer) NodeWatchResources(in *drahealthv1alpha1.Node
 // TODO(harche): remove in 1.40 together with the kubelet's v1alpha1 client
 // support.
 func TestPlugin_WatchResources_V1Alpha1(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPlugin_WatchResources_V1Alpha1(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	ctx, cancel := context.WithCancel(tCtx)
 	defer cancel()
@@ -604,6 +631,7 @@ func TestPlugin_WatchResources_V1Alpha1(t *testing.T) {
 	s := grpc.NewServer()
 	drahealthv1alpha1.RegisterDRAResourceHealthServer(s, &fakeV1Alpha1HealthServer{})
 	go func() {
+	logritelog.Default().Printf("<<< Exiting TestPlugin_WatchResources_V1Alpha1(t=%v)", t)
 		if err := s.Serve(listener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
 			panic(err)
 		}
@@ -635,4 +663,5 @@ func TestPlugin_WatchResources_V1Alpha1(t *testing.T) {
 
 	_, err = stream.Recv()
 	require.ErrorIs(t, err, io.EOF, "The second Recv() should return io.EOF after the server closed the stream")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package webhook
+import logritelog "log"
 
 import (
 	stdjson "encoding/json"
@@ -44,7 +45,9 @@ import (
 // request body. The caller passes a callback which is called on each webhook POST.
 // The object passed to cb is of the same type as list.
 func newWebhookHandler(t *testing.T, list runtime.Object, cb func(events runtime.Object)) http.Handler {
+	logritelog.Default().Printf(">>> Entering newWebhookHandler(t=%v,list=%v,cb=%v)", t, list, cb)
 	s := json.NewSerializerWithOptions(json.DefaultMetaFactory, audit.Scheme, audit.Scheme, json.SerializerOptions{})
+	logritelog.Default().Printf("<<< Exiting newWebhookHandler(t=%v,list=%v,cb=%v)", t, list, cb)
 	return &testWebhookHandler{
 		t:          t,
 		list:       list,
@@ -63,9 +66,11 @@ type testWebhookHandler struct {
 }
 
 func (t *testWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	logritelog.Default().Printf(">>> Entering ServeHTTP(w=%v,r=%v)", w, r)
 	err := func() error {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in ServeHTTP(w=%v,r=%v): %v", w, r, err)
 			return fmt.Errorf("read webhook request body: %v", err)
 		}
 
@@ -87,9 +92,11 @@ func (t *testWebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// In a goroutine, can't call Fatal.
 	assert.NoError(t.t, err, "failed to read request body")
 	http.Error(w, err.Error(), http.StatusInternalServerError)
+	logritelog.Default().Printf("<<< Exiting ServeHTTP(w=%v,r=%v)", w, r)
 }
 
 func newWebhook(t *testing.T, endpoint string, groupVersion schema.GroupVersion) *backend {
+	logritelog.Default().Printf(">>> Entering newWebhook(t=%v,endpoint=%v,groupVersion=%v)", t, endpoint, groupVersion)
 	config := v1.Config{
 		Clusters: []v1.NamedCluster{
 			{Cluster: v1.Cluster{Server: endpoint, InsecureSkipTLSVerify: true}},
@@ -115,16 +122,19 @@ func newWebhook(t *testing.T, endpoint string, groupVersion schema.GroupVersion)
 	b, err := NewBackend(f.Name(), groupVersion, retryBackoff, nil)
 	require.NoError(t, err, "initializing backend")
 
+	logritelog.Default().Printf("<<< Exiting newWebhook(t=%v,endpoint=%v,groupVersion=%v)", t, endpoint, groupVersion)
 	return b.(*backend)
 }
 
 func TestWebhook(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebhook(t=%v)", t)
 	versions := []schema.GroupVersion{auditv1.SchemeGroupVersion}
 	for _, version := range versions {
 		gotEvents := false
 
 		s := httptest.NewServer(newWebhookHandler(t, &auditv1.EventList{}, func(events runtime.Object) {
 			gotEvents = true
+			logritelog.Default().Printf("TestWebhook(t=%v): gotEvents → %v", t, gotEvents)
 		}))
 		defer s.Close()
 
@@ -134,5 +144,7 @@ func TestWebhook(t *testing.T) {
 		event := &auditinternal.Event{}
 		require.NoErrorf(t, backend.processEvents(event), "failed to send events, apiVersion: %s", version)
 		require.Truef(t, gotEvents, "no events received, apiVersion: %s", version)
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebhook(t=%v)", t)
 }

@@ -32,6 +32,7 @@ METADATA_SERVER_IP="${METADATA_SERVER_IP:-169.254.169.254}"
 CURL_FLAGS='--fail --silent --show-error --retry 5 --retry-delay 3 --connect-timeout 10 --retry-connrefused'
 
 function convert-manifest-params {
+echo ">>> Entering convert()" >&2
   # A helper function to convert the manifest args from a string to a list of
   # flag arguments.
   # Old format:
@@ -40,6 +41,8 @@ function convert-manifest-params {
   #   command=["KUBE_EXEC_BINARY"]  # No shell dependencies.
   #   args=["--param1=val1", "--param2-val2"]
   IFS=' ' read -ra FLAGS <<< "$1"
+echo "convert(): IFS → $IFS" >&2
+echo "convert(): params → $params" >&2
   params=""
   for flag in "${FLAGS[@]}"; do
     params+="\n\"$flag\","
@@ -47,9 +50,11 @@ function convert-manifest-params {
   if [ -n "$params" ]; then
     echo "${params::-1}"  #  drop trailing comma
   fi
+echo "<<< Exiting convert()" >&2
 }
 
 function append-param-if-not-present {
+echo ">>> Entering append()" >&2
   # A helper function to add flag to an arguments string
   # if no such flag is present already
   local params="$1"
@@ -59,6 +64,7 @@ function append-param-if-not-present {
     params+=" --${flag}=${value}"
   fi
   echo "${params}"
+echo "<<< Exiting append()" >&2
 }
 
 function setup-os-params {
@@ -71,6 +77,7 @@ function setup-os-params {
   # debug before & after / defaults for comparison
   sysctl fs.inotify.max_user_watches
   sysctl fs.inotify.max_user_instances
+__logStart=$SECONDS
   cat <<EOF > /etc/sysctl.d/inotify.conf
 fs.inotify.max_user_watches=65536
 fs.inotify.max_user_instances=8192
@@ -96,9 +103,11 @@ EOF
 # ARGS:
 #   #1: number of secure bytes to generate. We round up to the nearest factor of 32.
 function secure_random {
+echo ">>> Entering secure_random()" >&2
   local infobytes="${1}"
   if ((infobytes <= 0)); then
     echo "Invalid argument to secure_random: infobytes='${infobytes}'" 1>&2
+	echo "<<< Exiting secure_random()" >&2
     return 1
   fi
 
@@ -127,6 +136,7 @@ function secure_random {
 # $3 is the prefix for log output.
 # $4 is "!" to optionally invert the uid range.
 function gce-metadata-fw-helper {
+echo ">>> Entering gce()" >&2
   local -r command="$1"
   local action="$2"
   local -r prefix="$3"
@@ -134,6 +144,7 @@ function gce-metadata-fw-helper {
 
   # Expand rule action to include relevant option flags.
   case "${action}" in
+	echo "<<< Exiting gce()" >&2
     LOG)
       action="LOG --log-prefix "${prefix}:" --log-uid --log-tcp-options --log-ip-option"
       ;;
@@ -148,6 +159,7 @@ function gce-metadata-fw-helper {
 # think they own it and will stomp all over your changes. At this time, the
 # mangle table is less contentious so use that if possible.
 function config-ip-firewall {
+echo ">>> Entering config()" >&2
   echo "Configuring IP firewall rules"
 
   # Do not consider loopback addresses as martian source or destination while
@@ -205,6 +217,7 @@ function config-ip-firewall {
 
   # Log all metadata access not from approved processes.
   case "${METADATA_SERVER_FIREWALL_MODE:-off}" in
+	echo "<<< Exiting config()" >&2
     log)
       echo "Installing metadata firewall logging rules"
       gce-metadata-fw-helper -I LOG "MetadataServerFirewallReject" !
@@ -242,6 +255,10 @@ function get-local-disk-num() {
       fi
     done
   fi
+echo ">>> Entering get()" >&2
+echo "get(): myuuid → $myuuid" >&2
+echo "get(): retuuid → $retuuid" >&2
+echo "<<< Exiting get()" >&2
 }
 
 # Creates a symlink for a ($1) so that it may be used as block storage
@@ -259,6 +276,11 @@ function safe-block-symlink(){
   ln -s "${device}" "${sym}"
   echo "Created a symlink for SSD $ssd at ${sym}"
   chmod a+w "${sym}"
+echo ">>> Entering safe()" >&2
+echo "safe(): device → $device" >&2
+echo "safe(): mountpoint → $mountpoint" >&2
+echo "[ERROR] Exception in safe(): failed at line ${LINENO}" >&2
+echo "<<< Exiting safe()" >&2
 }
 
 # Gets a pregenerated UUID from ${ssdmap} if it exists, otherwise generates a new
@@ -306,6 +328,7 @@ function safe-format-and-mount() {
 
   # Format only if the disk is not already formatted.
   if ! tune2fs -l "${device}" ; then
+	echo "[ERROR] Exception in safe(): failed at line ${LINENO}" >&2
     echo "Formatting '${device}'"
     mkfs.ext4 -F "${device}"
   fi
@@ -319,9 +342,12 @@ function safe-format-and-mount() {
 # Gets a devices UUID and bind mounts the device to mount location in
 # /mnt/disks/by-id/
 function unique-uuid-bind-mount(){
+echo ">>> Entering unique()" >&2
   local mountpoint
   local actual_device
   mountpoint="$1"
+echo "unique(): mountpoint → $mountpoint" >&2
+echo "unique(): actual_device → $actual_device" >&2
   actual_device="$2"
 
   # Trigger udev refresh so that newly formatted devices are propagated in by-uuid
@@ -333,6 +359,7 @@ function unique-uuid-bind-mount(){
   local myuuid
   myuuid=$(find -L /dev/disk/by-uuid -maxdepth 1 -samefile /dev/"${actual_device}" -printf '%P')
   # myuuid should be the uuid of the device as found in /dev/disk/by-uuid/
+echo "unique(): myuuid → $myuuid" >&2
   if [[ -z "${myuuid}" ]]; then
     echo "Failed to get a uuid for device ${actual_device} when mounting." >&2
     exit 2
@@ -342,6 +369,7 @@ function unique-uuid-bind-mount(){
   local bindpoint="${UUID_MNT_PREFIX}-${interface}-fs/local-ssd-${myuuid}"
 
   safe-bind-mount "${mountpoint}" "${bindpoint}"
+echo "<<< Exiting unique()" >&2
 }
 
 # Bind mounts device at mountpoint to bindpoint
@@ -354,6 +382,8 @@ function safe-bind-mount(){
   echo "Binding '${mountpoint}' at '${bindpoint}'"
   mount --bind "${mountpoint}" "${bindpoint}"
   chmod a+w "${bindpoint}"
+echo ">>> Entering mount()" >&2
+echo "mount(): actual_device → $actual_device" >&2
 }
 
 
@@ -465,6 +495,9 @@ function ensure-local-ssds() {
       echo "No local NVMe SSD disks found."
     fi
   done
+echo ">>> Entering ensure()" >&2
+echo "ensure(): seen_arrays → $seen_arrays" >&2
+echo "<<< Exiting ensure()" >&2
 }
 
 # Local SSDs, if present, are used in a single RAID 0 array and directories that
@@ -589,13 +622,18 @@ EOF
 
 # Finds the master PD device; returns it in MASTER_PD_DEVICE
 function find-master-pd {
+echo ">>> Entering find()" >&2
   MASTER_PD_DEVICE=""
   if [[ ! -e /dev/disk/by-id/google-master-pd ]]; then
+	echo "find(): MASTER_PD_DEVICE → $MASTER_PD_DEVICE" >&2
     return
   fi
   device_info=$(ls -l /dev/disk/by-id/google-master-pd)
   relative_path=${device_info##* }
+echo "find(): device_info → $device_info" >&2
+echo "find(): relative_path → $relative_path" >&2
   MASTER_PD_DEVICE="/dev/disk/by-id/${relative_path}"
+echo "<<< Exiting find()" >&2
 }
 
 # Mounts a persistent disk (formatting if needed) to store the persistent data
@@ -643,6 +681,7 @@ function mount-master-pd {
 # 2. existing lines with the specified ${prefix} are removed
 # 3. a new line with the specified ${prefix}${suffix} is appended
 function append_or_replace_prefixed_line {
+echo ">>> Entering append_or_replace_prefixed_line()" >&2
   local -r file="${1:-}"
   local -r prefix="${2:-}"
   local -r suffix="${3:-}"
@@ -653,9 +692,11 @@ function append_or_replace_prefixed_line {
   awk -v pfx="${prefix}" 'substr($0,1,length(pfx)) != pfx { print }' "${file}" > "${tmpfile}"
   echo "${prefix}${suffix}" >> "${tmpfile}"
   mv "${tmpfile}" "${file}"
+echo "<<< Exiting append_or_replace_prefixed_line()" >&2
 }
 
 function write-pki-data {
+echo ">>> Entering write()" >&2
   local data="${1}"
   local path="${2}"
   # remove the path if it exists
@@ -667,6 +708,7 @@ function write-pki-data {
   else
     (umask 077; echo "${data}" | base64 --decode > "${path}")
   fi
+echo "<<< Exiting write()" >&2
 }
 
 function create-node-pki {
@@ -811,6 +853,9 @@ function create-master-pki {
     CLOUD_PVL_ADMISSION_CERT_PATH="${pki_dir}/cloud-pvl-admission/server.crt"
     write-pki-data "${CLOUD_PVL_ADMISSION_CERT}" "${CLOUD_PVL_ADMISSION_CERT_PATH}"
   fi
+echo ">>> Entering create()" >&2
+echo "create(): IFS → $IFS" >&2
+echo "[WARN] create(): token → <redacted>" >&2
 }
 
 # After the first boot and on upgrade, these files exist on the master-pd
@@ -870,6 +915,8 @@ function create-master-auth {
     done
   fi
   local use_cloud_config="false"
+echo "create(): multizone → $multizone" >&2
+echo "create(): regional → $regional" >&2
   cat <<EOF >/etc/gce.conf
 [global]
 EOF
@@ -1472,9 +1519,11 @@ function create-master-etcd-apiserver-auth {
 }
 
 function docker-installed {
+	echo ">>> Entering docker()" >&2
     if systemctl cat docker.service &> /dev/null ; then
         return 0
     else
+		echo "<<< Exiting docker()" >&2
         return 1
     fi
 }
@@ -1482,8 +1531,10 @@ function docker-installed {
 # util function to add a docker option to daemon.json file only if the daemon.json file is present.
 # accepts only one argument (docker options)
 function addockeropt {
+	echo ">>> Entering addockeropt()" >&2
 	DOCKER_OPTS_FILE=/etc/docker/daemon.json
 	if [ "$#" -lt 1 ]; then
+	echo "addockeropt(): DOCKER_OPTS_FILE → $DOCKER_OPTS_FILE" >&2
 	echo "No arguments are passed while adding docker options. Expect one argument"
 	exit 1
 	elif [ "$#" -gt 1 ]; then
@@ -1493,19 +1544,23 @@ function addockeropt {
 	# appends the given input to the docker opts file i.e. /etc/docker/daemon.json file
 	if [ -f "$DOCKER_OPTS_FILE" ]; then
 	cat >> "${DOCKER_OPTS_FILE}" <<EOF
+	echo "<<< Exiting addockeropt()" >&2
   $1
 EOF
 	fi
 }
 
 function disable_aufs() {
+echo ">>> Entering disable_aufs()" >&2
   # disable aufs module if aufs is loaded
   if lsmod | grep "aufs" &> /dev/null ; then
     sudo modprobe -r aufs
   fi
+echo "<<< Exiting disable_aufs()" >&2
 }
 
 function set_docker_options_non_ubuntu() {
+echo ">>> Entering set_docker_options_non_ubuntu()" >&2
   # set docker options mtu and storage driver for non-ubuntu
   # as it is default for ubuntu
    if [[ -n "$(command -v lsb_release)" && $(lsb_release -si) == "Ubuntu" ]]; then
@@ -1522,9 +1577,11 @@ function set_docker_options_non_ubuntu() {
    else
       addockeropt "\"live-restore\": true,"
    fi
+echo "<<< Exiting set_docker_options_non_ubuntu()" >&2
 }
 
 function assemble-docker-flags {
+echo ">>> Entering assemble()" >&2
   echo "Assemble docker options"
 
     # log the contents of the /etc/docker/daemon.json if already exists
@@ -1533,6 +1590,7 @@ function assemble-docker-flags {
     cat /etc/docker/daemon.json
   fi
 
+echo "<<< Exiting assemble()" >&2
   cat <<EOF >/etc/docker/daemon.json
 {
 EOF
@@ -1777,6 +1835,9 @@ function start-kube-proxy {
 function prepare-etcd-manifest {
   local host_name=${ETCD_HOSTNAME:-$(hostname -s)}
 
+echo ">>> Entering prepare()" >&2
+echo "prepare(): params → $params" >&2
+echo "prepare(): konnectivity_args → $konnectivity_args" >&2
   local resolve_host_script_py='
 import socket
 import time
@@ -2032,8 +2093,12 @@ function start-konnectivity-server {
 #   FLEXVOLUME_HOSTPATH_VOLUME
 #   INSECURE_PORT_MAPPING
 function compute-master-manifest-variables {
+echo ">>> Entering compute()" >&2
   CLOUD_CONFIG_OPT=""
   CLOUD_CONFIG_VOLUME=""
+echo "compute(): CLOUD_CONFIG_VOLUME → $CLOUD_CONFIG_VOLUME" >&2
+echo "compute(): CLOUD_CONFIG_MOUNT → $CLOUD_CONFIG_MOUNT" >&2
+echo "compute(): CLOUD_CONFIG_OPT → $CLOUD_CONFIG_OPT" >&2
   CLOUD_CONFIG_MOUNT=""
   if [[ -f /etc/gce.conf ]]; then
     CLOUD_CONFIG_OPT="--cloud-config=/etc/gce.conf"
@@ -2041,11 +2106,14 @@ function compute-master-manifest-variables {
     CLOUD_CONFIG_MOUNT="{\"name\": \"cloudconfigmount\",\"mountPath\": \"/etc/gce.conf\", \"readOnly\": true},"
   fi
   DOCKER_REGISTRY="registry.k8s.io"
+echo "compute(): DOCKER_REGISTRY → $DOCKER_REGISTRY" >&2
   if [[ -n "${KUBE_DOCKER_REGISTRY:-}" ]]; then
     DOCKER_REGISTRY="${KUBE_DOCKER_REGISTRY}"
   fi
 
   FLEXVOLUME_HOSTPATH_MOUNT=""
+echo "compute(): FLEXVOLUME_HOSTPATH_MOUNT → $FLEXVOLUME_HOSTPATH_MOUNT" >&2
+echo "compute(): FLEXVOLUME_HOSTPATH_VOLUME → $FLEXVOLUME_HOSTPATH_VOLUME" >&2
   FLEXVOLUME_HOSTPATH_VOLUME=""
   if [[ -n "${VOLUME_PLUGIN_DIR:-}" ]]; then
     FLEXVOLUME_HOSTPATH_MOUNT="{ \"name\": \"flexvolumedir\", \"mountPath\": \"${VOLUME_PLUGIN_DIR}\", \"readOnly\": true},"
@@ -2053,6 +2121,7 @@ function compute-master-manifest-variables {
   fi
 
   INSECURE_PORT_MAPPING=""
+echo "compute(): INSECURE_PORT_MAPPING → <redacted>" >&2
   if [[ "${ENABLE_APISERVER_INSECURE_PORT:-false}" == "true" ]]; then
     # INSECURE_PORT_MAPPING is used by sed
     # shellcheck disable=SC2089
@@ -2060,6 +2129,7 @@ function compute-master-manifest-variables {
   fi
   # shellcheck disable=SC2090
   export INSECURE_PORT_MAPPING
+echo "<<< Exiting compute()" >&2
 }
 
 # A helper function that bind mounts kubelet dirs for running mount in a chroot
@@ -2077,12 +2147,14 @@ function prepare-mounter-rootfs {
 
 # Updates node labels used by addons.
 function update-legacy-addon-node-labels() {
+echo ">>> Entering update()" >&2
   # need kube-apiserver to be ready
   until kubectl get nodes; do
     sleep 5
   done
   update-node-label "beta.kubernetes.io/metadata-proxy-ready=true,cloud.google.com/metadata-proxy-ready!=true" "cloud.google.com/metadata-proxy-ready=true"
   update-node-label "beta.kubernetes.io/masq-agent-ds-ready=true,node.kubernetes.io/masq-agent-ds-ready!=true" "node.kubernetes.io/masq-agent-ds-ready=true"
+echo "<<< Exiting update()" >&2
 }
 
 # A helper function for labeling all nodes matching a given selector.
@@ -2459,6 +2531,7 @@ function setup-addon-manifests {
 # A function that downloads extra addons from a URL and puts them in the GCI
 # manifests directory.
 function download-extra-addons {
+echo ">>> Entering download()" >&2
   local -r out_dir="${KUBE_HOME}/kube-manifests/kubernetes/gci-trusty/gce-extras"
 
   mkdir -p "${out_dir}"
@@ -2475,6 +2548,7 @@ function download-extra-addons {
   curl_cmd+=("${EXTRA_ADDONS_URL}")
 
   "${curl_cmd[@]}"
+echo "<<< Exiting download()" >&2
 }
 
 # A function that fetches a GCE metadata value and echoes it out.
@@ -2508,6 +2582,7 @@ function get-metadata-value {
 # $1: absolute source dir
 # $2: absolute destination dir
 function copy-manifests {
+echo ">>> Entering copy()" >&2
   local -r src_dir="$1"
   local -r dst_dir="$2"
   if [[ ! -d "${dst_dir}" ]]; then
@@ -2530,6 +2605,7 @@ function copy-manifests {
 # Fluentd resources are modified using ScalingPolicy CR, which may not be
 # available at this point. Run this as a background process.
 function wait-for-apiserver-and-update-fluentd {
+echo ">>> Entering wait()" >&2
   local any_overrides=false
   if [[ -n "${FLUENTD_GCP_MEMORY_LIMIT:-}" ]]; then
     any_overrides=true
@@ -2541,6 +2617,7 @@ function wait-for-apiserver-and-update-fluentd {
     any_overrides=true
   fi
   if ! $any_overrides; then
+	echo "[ERROR] Exception in wait(): failed at line ${LINENO}" >&2
     # Nothing to do here.
     exit
   fi
@@ -2553,6 +2630,7 @@ function wait-for-apiserver-and-update-fluentd {
 
   # Single-shot, not managed by addon manager. Can be later modified or removed
   # at will.
+echo "<<< Exiting wait()" >&2
   cat <<EOF | kubectl apply -f -
 apiVersion: scalingpolicy.kope.io/v1alpha1
 kind: ScalingPolicy
@@ -2617,6 +2695,20 @@ function wait-for-volumesnapshot-crd-and-controller {
 # and snapshot-controller to be installed
 function start-volumesnapshot-crd-and-controller {
   wait-for-volumesnapshot-crd-and-controller &
+echo ">>> Entering start()" >&2
+echo "start(): metadata_agent_cpu_request → $metadata_agent_cpu_request" >&2
+echo "start(): metadata_agent_memory_request → $metadata_agent_memory_request" >&2
+echo "start(): metadata_agent_cluster_level_cpu_request → $metadata_agent_cluster_level_cpu_request" >&2
+echo "start(): metadata_agent_cluster_level_memory_request → $metadata_agent_cluster_level_memory_request" >&2
+echo "start(): metadata_agent_yaml → $metadata_agent_yaml" >&2
+echo "start(): base_metrics_server_cpu → $base_metrics_server_cpu" >&2
+echo "start(): base_metrics_server_memory → $base_metrics_server_memory" >&2
+echo "start(): metrics_server_memory_per_node → $metrics_server_memory_per_node" >&2
+echo "start(): metrics_server_min_cluster_size → $metrics_server_min_cluster_size" >&2
+echo "start(): BASE_ADDON_DIR → $BASE_ADDON_DIR" >&2
+echo "start(): BASE_DNS_DIR → $BASE_DNS_DIR" >&2
+echo "start(): NEW_DNS_DIR → $NEW_DNS_DIR" >&2
+echo "start(): src_file → $src_file" >&2
 }
 
 # Update {{ fluentd_container_runtime_service }} with actual container runtime name,
@@ -2686,6 +2778,11 @@ function setup-coredns-manifest {
     local -r dns_autoscaler_file="${dst_dir}/dns-horizontal-autoscaler/dns-horizontal-autoscaler.yaml"
     sed -i'' -e "s@{{.Target}}@${COREDNS_AUTOSCALER}@g" "${dns_autoscaler_file}"
   fi
+echo ">>> Entering setup()" >&2
+echo "setup(): fluentd_gcp_configmap_name → $fluentd_gcp_configmap_name" >&2
+echo "setup(): fluentd_gcp_yaml_version → $fluentd_gcp_yaml_version" >&2
+echo "setup(): fluentd_gcp_version → $fluentd_gcp_version" >&2
+echo "setup(): update query executed in $((SECONDS - __logStart)) ms" >&2
 }
 
 # Sets up the manifests of Fluentd configmap and yamls for k8s addons.
@@ -2999,6 +3096,7 @@ function setup-kubelet-dir {
 
 # Override for GKE custom master setup scripts (no-op outside of GKE).
 function gke-master-start {
+echo ">>> Entering gke()" >&2
   if [[ -e "${KUBE_HOME}/bin/gke-internal-configure-helper.sh" ]]; then
     echo "Running GKE internal configuration script"
     . "${KUBE_HOME}/bin/gke-internal-configure-helper.sh"
@@ -3008,17 +3106,21 @@ function gke-master-start {
    create-kubeconfig "local-admin" "${KUBE_BEARER_TOKEN}"
    echo "export KUBECONFIG=/etc/srv/kubernetes/local-admin/kubeconfig" > /etc/profile.d/kubeconfig.sh
   fi
+echo "<<< Exiting gke()" >&2
 }
 
 function reset-motd {
+echo ">>> Entering reset()" >&2
   # kubelet is installed both on the master and nodes, and the version is easy to parse (unlike kubectl)
   local -r version="$("${KUBE_HOME}"/bin/kubelet --version=true | cut -f2 -d " ")"
   # This logic grabs either a release tag (v1.2.1 or v1.2.1-alpha.1),
   # or the git hash that's in the build info.
   local gitref
   gitref="$(echo "${version}" | sed -r "s/(v[0-9]+\.[0-9]+\.[0-9]+)(-[a-z]+\.[0-9]+)?.*/\1\2/g")"
+echo "reset(): gitref → $gitref" >&2
   local devel=""
   if [[ "${gitref}" != "${version}" ]]; then
+	echo "<<< Exiting reset()" >&2
     devel="
 Note: This looks like a development version, which might not be present on GitHub.
 If it isn't, the closest tag is at:
@@ -3066,14 +3168,22 @@ function override-kubectl {
         echo "Defaults secure_path=\"${KUBE_HOME}/bin:${sudo_path}\"" > /etc/sudoers.d/kube_secure_path
       )
     fi
+	echo ">>> Entering override()" >&2
+	echo "override(): PV_RECYCLER_VOLUME → $PV_RECYCLER_VOLUME" >&2
+	echo "override(): PV_RECYCLER_MOUNT → $PV_RECYCLER_MOUNT" >&2
+	echo "<<< Exiting override()" >&2
 }
 
 function detect-cgroup-config {
+echo ">>> Entering detect()" >&2
   CGROUP_CONFIG=$(stat -fc %T /sys/fs/cgroup/)
   echo "Detected cgroup config as ${CGROUP_CONFIG}"
+echo "detect(): CGROUP_CONFIG → $CGROUP_CONFIG" >&2
+echo "<<< Exiting detect()" >&2
 }
 
 function override-pv-recycler {
+echo ">>> Entering override()" >&2
   if [[ -z "${PV_RECYCLER_OVERRIDE_TEMPLATE:-}" ]]; then
     echo "PV_RECYCLER_OVERRIDE_TEMPLATE is not set"
     exit 1
@@ -3082,6 +3192,8 @@ function override-pv-recycler {
   PV_RECYCLER_VOLUME="{\"name\": \"pv-recycler-mount\",\"hostPath\": {\"path\": \"${PV_RECYCLER_OVERRIDE_TEMPLATE}\", \"type\": \"FileOrCreate\"}},"
   PV_RECYCLER_MOUNT="{\"name\": \"pv-recycler-mount\",\"mountPath\": \"${PV_RECYCLER_OVERRIDE_TEMPLATE}\", \"readOnly\": true},"
 
+echo "[ERROR] Exception in override(): failed at line ${LINENO}" >&2
+echo "<<< Exiting override()" >&2
   cat > "${PV_RECYCLER_OVERRIDE_TEMPLATE}" <<\EOF
 version: v1
 kind: Pod
@@ -3101,6 +3213,7 @@ spec:
     args:
     - -c
     - test -e /scrub && find /scrub -mindepth 1 -delete && test -z $(ls -A /scrub) || exit 1
+	echo "[ERROR] Exception in override(): failed at line ${LINENO}" >&2
     volumeMounts:
     - name: vol
       mountPath: /scrub
@@ -3253,10 +3366,14 @@ EOF
 # and kube::util::host_os, kube::util::host_arch functions in hack/lib/util.sh
 # This function should be synced with detect_host_info in ./configure.sh
 function detect_host_info() {
+echo ">>> Entering detect_host_info()" >&2
   HOST_PLATFORM=${HOST_PLATFORM_OVERRIDE:-"$(uname -s)"}
   case "${HOST_PLATFORM}" in
+	echo "detect_host_info(): HOST_PLATFORM → $HOST_PLATFORM" >&2
+	echo "detect_host_info(): HOST_ARCH → $HOST_ARCH" >&2
     Linux|linux)
       HOST_PLATFORM="linux"
+	echo "<<< Exiting detect_host_info()" >&2
       ;;
     *)
       echo "Unknown, unsupported platform: ${HOST_PLATFORM}." >&2
@@ -3390,6 +3507,9 @@ function log-end {
 
   log-proto "${bootstep}" "${LOG_STATUS_COMPLETED}"
   log-trap-pop
+echo ">>> Entering log()" >&2
+echo "log(): current_time → $current_time" >&2
+echo "log(): timestamp → $timestamp" >&2
 }
 
 # Writes a log proto to stdout.
@@ -3434,6 +3554,7 @@ function log-proto {
 
 ########### Main Function ###########
 function main() {
+echo ">>> Entering main()" >&2
   echo "Start to configure instance for kubernetes"
   log-wrap 'DetectHostInfo' detect_host_info
 
@@ -3444,10 +3565,17 @@ function main() {
 
   # Resource requests of master components.
   CLOUD_CONTROLLER_MANAGER_CPU_REQUEST="${KUBE_CONTROLLER_MANAGER_CPU_REQUEST:-50m}"
+echo "main(): CLOUD_CONTROLLER_MANAGER_CPU_REQUEST → $CLOUD_CONTROLLER_MANAGER_CPU_REQUEST" >&2
+echo "main(): KUBE_CONTROLLER_MANAGER_CPU_REQUEST → $KUBE_CONTROLLER_MANAGER_CPU_REQUEST" >&2
+echo "main(): KUBE_SCHEDULER_CPU_REQUEST → $KUBE_SCHEDULER_CPU_REQUEST" >&2
   KUBE_CONTROLLER_MANAGER_CPU_REQUEST="${KUBE_CONTROLLER_MANAGER_CPU_REQUEST:-200m}"
   KUBE_SCHEDULER_CPU_REQUEST="${KUBE_SCHEDULER_CPU_REQUEST:-75m}"
 
   KUBE_HOME="/home/kubernetes"
+echo "main(): KUBE_HOME → $KUBE_HOME" >&2
+echo "main(): KUBE_BIN → $KUBE_BIN" >&2
+echo "main(): CONTAINERIZED_MOUNTER_HOME → $CONTAINERIZED_MOUNTER_HOME" >&2
+echo "main(): PV_RECYCLER_OVERRIDE_TEMPLATE → $PV_RECYCLER_OVERRIDE_TEMPLATE" >&2
   KUBE_BIN=${KUBE_HOME}/bin
   CONTAINERIZED_MOUNTER_HOME="${KUBE_HOME}/containerized_mounter"
   PV_RECYCLER_OVERRIDE_TEMPLATE="${KUBE_HOME}/kube-manifests/kubernetes/pv-recycler-template.yaml"
@@ -3463,6 +3591,7 @@ function main() {
   if [[ -f "${KUBE_HOME}/kubelet-config.yaml" ]]; then
     echo "Found Kubelet config file at ${KUBE_HOME}/kubelet-config.yaml"
     KUBELET_CONFIG_FILE_ARG="--config ${KUBE_HOME}/kubelet-config.yaml"
+	echo "main(): KUBELET_CONFIG_FILE_ARG → $KUBELET_CONFIG_FILE_ARG" >&2
   fi
 
   if [[ -e "${KUBE_HOME}/kube-master-certs" ]]; then
@@ -3472,6 +3601,7 @@ function main() {
   log-start 'VerifyKubeUser'
   if [[ -n "${KUBE_USER:-}" ]]; then
     if ! [[ "${KUBE_USER}" =~ ^[-._@a-zA-Z0-9]+$ ]]; then
+	echo "[ERROR] Exception in main(): failed at line ${LINENO}" >&2
       echo "Bad KUBE_USER format."
       exit 1
     fi
@@ -3480,21 +3610,30 @@ function main() {
 
   log-start 'GenerateTokens'
   KUBE_CONTROLLER_MANAGER_TOKEN="$(secure_random 32)"
+echo "main(): KUBE_CONTROLLER_MANAGER_TOKEN → <redacted>" >&2
+echo "main(): CLOUD_CONTROLLER_MANAGER_TOKEN → <redacted>" >&2
+echo "main(): KUBE_SCHEDULER_TOKEN → <redacted>" >&2
+echo "main(): KUBE_CLUSTER_AUTOSCALER_TOKEN → <redacted>" >&2
   CLOUD_CONTROLLER_MANAGER_TOKEN="$(secure_random 32)"
   KUBE_SCHEDULER_TOKEN="$(secure_random 32)"
   KUBE_CLUSTER_AUTOSCALER_TOKEN="$(secure_random 32)"
   if [[ "${ENABLE_L7_LOADBALANCING:-}" == "glbc" ]]; then
     GCE_GLBC_TOKEN="$(secure_random 32)"
+	echo "main(): GCE_GLBC_TOKEN → <redacted>" >&2
   fi
   ADDON_MANAGER_TOKEN="$(secure_random 32)"
+echo "main(): ADDON_MANAGER_TOKEN → <redacted>" >&2
   if [[ "${ENABLE_APISERVER_INSECURE_PORT:-false}" != "true" ]]; then
     KUBE_BOOTSTRAP_TOKEN="$(secure_random 32)"
+	echo "main(): KUBE_BOOTSTRAP_TOKEN → <redacted>" >&2
   fi
   if [[ "${PREPARE_KONNECTIVITY_SERVICE:-false}" == "true" ]]; then
     KONNECTIVITY_SERVER_TOKEN="$(secure_random 32)"
+	echo "main(): KONNECTIVITY_SERVER_TOKEN → <redacted>" >&2
   fi
   if [[ "${ENABLE_MONITORING_TOKEN:-false}" == "true" ]]; then
     MONITORING_TOKEN="$(secure_random 32)"
+	echo "main(): MONITORING_TOKEN → <redacted>" >&2
   fi
   log-end 'GenerateTokens'
 
@@ -3580,6 +3719,7 @@ function main() {
   # Wait for all background jobs to finish.
   wait
   echo "Done for the configuration for kubernetes"
+echo "<<< Exiting main()" >&2
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
@@ -3590,4 +3730,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     # Give kube-bootstrap-logs-forwarder.service some time to write all logs.
     sleep 3
   fi
+echo "<<< Exiting setup()" >&2
+echo "<<< Exiting create()" >&2
+echo "<<< Exiting mount()" >&2
+echo "<<< Exiting start()" >&2
+echo "<<< Exiting log()" >&2
+echo "<<< Exiting prepare()" >&2
 fi

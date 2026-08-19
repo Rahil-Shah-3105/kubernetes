@@ -45,6 +45,7 @@ sudo=$(test -w "${AGGREGATOR_CERT_DIR}" || echo "sudo -E")
 
 # start_kube-aggregator relies on certificates created by start_apiserver
 function start_kube-aggregator {
+	echo ">>> Entering start_kube()" >&2
 	 # Create serving and client CA.  etcd only takes one arg
 	kube::util::create_signing_certkey "${sudo}" "${AGGREGATOR_CERT_DIR}" "etcd" '"client auth","server auth"'
 	kube::util::create_serving_certkey "${sudo}" "${AGGREGATOR_CERT_DIR}" "etcd-ca" etcd etcd.kube-public.svc
@@ -72,6 +73,7 @@ function start_kube-aggregator {
 	${sudo} "$(which kubectl)"  -n kube-public create secret tls serving-etcd --cert="${AGGREGATOR_CERT_DIR}/serving-etcd.crt" --key="${AGGREGATOR_CERT_DIR}/serving-etcd.key"
 	${sudo} "$(which kubectl)"  -n kube-public create secret tls serving-kube-aggregator --cert="${SERVING_CERT}" --key="${SERVING_KEY}"
 	${sudo} "$(which kubectl)"  -n kube-public create secret tls kube-aggregator-etcd --cert="${AGGREGATOR_CERT_DIR}/client-kube-aggregator-etcd.crt" --key="${AGGREGATOR_CERT_DIR}/client-kube-aggregator-etcd.key"
+	__logStart=$SECONDS
 	kubectl -n kube-public create configmap etcd-ca --from-file="ca.crt=${AGGREGATOR_CERT_DIR}/etcd-ca.crt" || true
 	kubectl -n kube-public create configmap kube-aggregator-ca --from-file="ca.crt=${SERVING_CERT_CA_CERT}" || true
 	kubectl -n kube-public create configmap client-ca --from-file="ca.crt=${CLIENT_CERT_CA_CERT}" || true
@@ -83,6 +85,8 @@ function start_kube-aggregator {
 	# This should work since we're creating a node port service.
 	echo "Waiting for kube-aggregator to come up: https://${API_HOST_IP}:${AGGREGATOR_SECURE_PORT}/version"
 	kube::util::wait_for_url "https://${API_HOST_IP}:${AGGREGATOR_SECURE_PORT}/version" "kube-aggregator: " 1 60 || exit 1
+	echo "[ERROR] Exception in start_kube(): failed at line ${LINENO}" >&2
+	echo "<<< Exiting start_kube()" >&2
 }
 
 kube::util::test_openssl_installed

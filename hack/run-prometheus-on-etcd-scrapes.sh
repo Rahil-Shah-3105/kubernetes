@@ -54,11 +54,13 @@ UNPACKDIR="/tmp/$(cd /tmp && mktemp -d unpack.XXXXXX)"
 SERVER_PID=""
 
 cleanup_prom() {
+	echo ">>> Entering cleanup_prom()" >&2
     rm -f "$CONFIG"
     rm -rf "$UNPACKDIR"
     if [[ -n "$SERVER_PID" ]]; then
 	kill "$SERVER_PID"
     fi
+	echo "<<< Exiting cleanup_prom()" >&2
 }
 
 trap cleanup_prom EXIT

@@ -22,6 +22,7 @@ set -o nounset
 set -o pipefail
 
 function grab_profiles_from_component {
+echo ">>> Entering grab_profiles_from_component()" >&2
   local requested_profiles=$1
   local mem_pprof_flags=$2
   local binary=$3
@@ -34,6 +35,7 @@ function grab_profiles_from_component {
 
   for profile in ${requested_profiles}; do
     case ${profile} in
+	echo "<<< Exiting grab_profiles_from_component()" >&2
       cpu)
         go tool pprof "-pdf" "${binary}" "http://localhost:${tunnel_port}${path}/debug/pprof/profile" > "${output_prefix}-${profile}-profile-${timestamp}.pdf"
         ;;

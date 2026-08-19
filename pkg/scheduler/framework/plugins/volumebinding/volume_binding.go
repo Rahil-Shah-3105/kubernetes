@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package volumebinding
+import logritelog "log"
 
 import (
 	"context"
@@ -65,6 +66,7 @@ type stateData struct {
 }
 
 func (d *stateData) Clone() fwk.StateData {
+	logritelog.Default().Printf(">>> Entering Clone()")
 	return d
 }
 
@@ -93,11 +95,13 @@ const Name = names.VolumeBinding
 
 // Name returns name of the plugin. It is used in logs, etc.
 func (pl *VolumeBinding) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return Name
 }
 
 // Feasibility and scoring based on the non-synthetic volume sources.
 func (pl *VolumeBinding) SignPod(ctx context.Context, pod *v1.Pod) ([]fwk.SignFragment, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering SignPod(ctx=%v,pod=%v)", ctx, pod)
 	return []fwk.SignFragment{
 		{Key: fwk.VolumesSignerName, Value: fwk.VolumesSigner(pod)},
 	}, nil
@@ -106,6 +110,7 @@ func (pl *VolumeBinding) SignPod(ctx context.Context, pod *v1.Pod) ([]fwk.SignFr
 // EventsToRegister returns the possible events that may make a Pod
 // failed by this plugin schedulable.
 func (pl *VolumeBinding) EventsToRegister(_ context.Context) ([]fwk.ClusterEventWithHint, error) {
+	logritelog.Default().Printf(">>> Entering EventsToRegister()")
 	events := []fwk.ClusterEventWithHint{
 		// Pods may fail because of missing or mis-configured storage class
 		// (e.g., allowedTopologies, volumeBindingMode), and hence may become
@@ -130,10 +135,12 @@ func (pl *VolumeBinding) EventsToRegister(_ context.Context) ([]fwk.ClusterEvent
 		{Event: fwk.ClusterEvent{Resource: fwk.CSIDriver, ActionType: fwk.Update}, QueueingHintFn: pl.isSchedulableAfterCSIDriverChange},
 		{Event: fwk.ClusterEvent{Resource: fwk.CSIStorageCapacity, ActionType: fwk.Add | fwk.Update}, QueueingHintFn: pl.isSchedulableAfterCSIStorageCapacityChange},
 	}
+	logritelog.Default().Printf("<<< Exiting EventsToRegister()")
 	return events, nil
 }
 
 func (pl *VolumeBinding) isSchedulableAfterCSINodeChange(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterCSINodeChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	if oldObj == nil {
 		logger.V(5).Info("CSINode creation could make the pod schedulable")
 		return fwk.Queue, nil
@@ -155,10 +162,12 @@ func (pl *VolumeBinding) isSchedulableAfterCSINodeChange(logger klog.Logger, pod
 	}
 
 	logger.V(5).Info("CISNode was created or updated but it doesn't make this pod schedulable")
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterCSINodeChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.QueueSkip, nil
 }
 
 func (pl *VolumeBinding) isSchedulableAfterPersistentVolumeClaimChange(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterPersistentVolumeClaimChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	_, newPVC, err := util.As[*v1.PersistentVolumeClaim](oldObj, newObj)
 	if err != nil {
 		return fwk.Queue, err
@@ -195,6 +204,7 @@ func (pl *VolumeBinding) isSchedulableAfterPersistentVolumeClaimChange(logger kl
 	}
 
 	logger.V(5).Info("PersistentVolumeClaim was created or updated, but it doesn't make this pod schedulable")
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterPersistentVolumeClaimChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.QueueSkip, nil
 }
 
@@ -203,6 +213,7 @@ func (pl *VolumeBinding) isSchedulableAfterPersistentVolumeClaimChange(logger kl
 // might make a Pod schedulable.
 // Note that an update to volume binding mode is not allowed and we don't have to consider while examining the update event.
 func (pl *VolumeBinding) isSchedulableAfterStorageClassChange(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterStorageClassChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	oldSC, newSC, err := util.As[*storagev1.StorageClass](oldObj, newObj)
 	if err != nil {
 		return fwk.Queue, err
@@ -227,6 +238,7 @@ func (pl *VolumeBinding) isSchedulableAfterStorageClassChange(logger klog.Logger
 	}
 
 	logger.V(5).Info("StorageClass was updated, but it doesn't make this pod schedulable")
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterStorageClassChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.QueueSkip, nil
 }
 
@@ -237,6 +249,7 @@ func (pl *VolumeBinding) isSchedulableAfterStorageClassChange(logger klog.Logger
 // Note that an update to nodeTopology and storageClassName is not allowed and
 // we don't have to consider while examining the update event.
 func (pl *VolumeBinding) isSchedulableAfterCSIStorageCapacityChange(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterCSIStorageCapacityChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	oldCap, newCap, err := util.As[*storagev1.CSIStorageCapacity](oldObj, newObj)
 	if err != nil {
 		return fwk.Queue, err
@@ -268,10 +281,12 @@ func (pl *VolumeBinding) isSchedulableAfterCSIStorageCapacityChange(logger klog.
 	}
 
 	logger.V(5).Info("CSIStorageCapacity was updated, but it doesn't make this pod schedulable")
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterCSIStorageCapacityChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.QueueSkip, nil
 }
 
 func (pl *VolumeBinding) isSchedulableAfterCSIDriverChange(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterCSIDriverChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	originalCSIDriver, modifiedCSIDriver, err := util.As[*storagev1.CSIDriver](oldObj, newObj)
 	if err != nil {
 		return fwk.Queue, err
@@ -295,6 +310,7 @@ func (pl *VolumeBinding) isSchedulableAfterCSIDriverChange(logger klog.Logger, p
 	}
 
 	logger.V(5).Info("CSIDriver was created or updated but it doesn't make this pod schedulable")
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterCSIDriverChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.QueueSkip, nil
 }
 
@@ -302,6 +318,7 @@ func (pl *VolumeBinding) isSchedulableAfterCSIDriverChange(logger klog.Logger, p
 // - the first one to denote if the given "pod" has any PVC defined.
 // - the second one to return any error if the requested PVC is illegal.
 func (pl *VolumeBinding) podHasPVCs(pod *v1.Pod) (bool, error) {
+	logritelog.Default().Printf(">>> Entering podHasPVCs(pod=%v)", pod)
 	hasPVC := false
 	for _, vol := range pod.Spec.Volumes {
 		var pvcName string
@@ -309,22 +326,27 @@ func (pl *VolumeBinding) podHasPVCs(pod *v1.Pod) (bool, error) {
 		switch {
 		case vol.PersistentVolumeClaim != nil:
 			pvcName = vol.PersistentVolumeClaim.ClaimName
+			logritelog.Default().Printf("podHasPVCs(pod=%v): pvcName → %v", pod, pvcName)
 		case vol.Ephemeral != nil:
 			pvcName = ephemeral.VolumeClaimName(pod, &vol)
 			isEphemeral = true
+			logritelog.Default().Printf("podHasPVCs(pod=%v): isEphemeral → %v", pod, isEphemeral)
 		default:
 			// Volume is not using a PVC, ignore
 			continue
 		}
 		hasPVC = true
+		logritelog.Default().Printf("podHasPVCs(pod=%v): hasPVC → %v", pod, hasPVC)
 		pvc, err := pl.PVCLister.PersistentVolumeClaims(pod.Namespace).Get(pvcName)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in podHasPVCs(pod=%v): %v", pod, err)
 			// The error usually has already enough context ("persistentvolumeclaim "myclaim" not found"),
 			// but we can do better for generic ephemeral inline volumes where that situation
 			// is normal directly after creating a pod.
 			if isEphemeral && apierrors.IsNotFound(err) {
 				err = fmt.Errorf("waiting for ephemeral volume controller to create the persistentvolumeclaim %q", pvcName)
 			}
+				logritelog.Default().Printf("podHasPVCs(pod=%v): err → %v", pod, err)
 			return hasPVC, err
 		}
 
@@ -342,6 +364,7 @@ func (pl *VolumeBinding) podHasPVCs(pod *v1.Pod) (bool, error) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting podHasPVCs(pod=%v)", pod)
 	return hasPVC, nil
 }
 
@@ -349,6 +372,7 @@ func (pl *VolumeBinding) podHasPVCs(pod *v1.Pod) (bool, error) {
 // immediate PVCs bound. If not all immediate PVCs are bound, an
 // UnschedulableAndUnresolvable is returned.
 func (pl *VolumeBinding) PreFilter(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodes []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v)", ctx, state, pod, nodes)
 	if pl.fts.EnableInPlacePodVerticalScalingSchedulerPreemption && resource.IsPodResizeDeferred(pod) {
 		return nil, fwk.NewStatus(fwk.Skip)
 	}
@@ -362,6 +386,7 @@ func (pl *VolumeBinding) PreFilter(ctx context.Context, state fwk.CycleState, po
 	}
 	podVolumeClaims, err := pl.Binder.GetPodVolumeClaims(logger, pod)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v): %v", ctx, state, pod, nodes, err)
 		return nil, fwk.AsStatus(err)
 	}
 	if len(podVolumeClaims.unboundClaimsImmediate) > 0 {
@@ -380,21 +405,26 @@ func (pl *VolumeBinding) PreFilter(ctx context.Context, state fwk.CycleState, po
 			unboundVolumesDelayBinding: podVolumeClaims.unboundVolumesDelayBinding,
 		},
 	})
+	logritelog.Default().Printf("<<< Exiting PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v)", ctx, state, pod, nodes)
 	return nil, nil
 }
 
 // PreFilterExtensions returns prefilter extensions, pod add and remove.
 func (pl *VolumeBinding) PreFilterExtensions() fwk.PreFilterExtensions {
+	logritelog.Default().Printf(">>> Entering PreFilterExtensions()")
 	return nil
 }
 
 func getStateData(cs fwk.CycleState) (*stateData, error) {
+	logritelog.Default().Printf(">>> Entering getStateData(cs=%v)", cs)
 	state, err := cs.Read(stateKey)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in getStateData(cs=%v): %v", cs, err)
 		return nil, err
 	}
 	s, ok := state.(*stateData)
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting getStateData(cs=%v)", cs)
 		return nil, errors.New("unable to convert state into stateData")
 	}
 	return s, nil
@@ -416,6 +446,7 @@ func getStateData(cs fwk.CycleState) (*stateData, error) {
 // The predicate returns true if all bound PVCs have compatible PVs with the node, and if all unbound
 // PVCs can be matched with an available and node-compatible PV.
 func (pl *VolumeBinding) Filter(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeInfo fwk.NodeInfo) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
 	if pl.fts.EnableInPlacePodVerticalScalingSchedulerPreemption && resource.IsPodResizeDeferred(pod) {
 		return nil
 	}
@@ -424,6 +455,7 @@ func (pl *VolumeBinding) Filter(ctx context.Context, cs fwk.CycleState, pod *v1.
 
 	state, err := getStateData(cs)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v): %v", ctx, cs, pod, nodeInfo, err)
 		return fwk.AsStatus(err)
 	}
 
@@ -446,21 +478,27 @@ func (pl *VolumeBinding) Filter(ctx context.Context, cs fwk.CycleState, pod *v1.
 	state.podVolumesByNode[node.Name] = podVolumes
 	state.hasStaticBindings = state.hasStaticBindings || (podVolumes != nil && len(podVolumes.StaticBindings) > 0)
 	state.Unlock()
+	logritelog.Default().Printf("<<< Exiting Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
 	return nil
 }
 
 // PreScore invoked at the preScore extension point. It checks whether volumeBinding can skip Score
 func (pl *VolumeBinding) PreScore(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodes []fwk.NodeInfo) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering PreScore(ctx=%v,cs=%v,pod=%v,nodes=%v)", ctx, cs, pod, nodes)
 	if pl.scorer == nil {
 		return fwk.NewStatus(fwk.Skip)
 	}
 	state, err := getStateData(cs)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in PreScore(ctx=%v,cs=%v,pod=%v,nodes=%v): %v", ctx, cs, pod, nodes, err)
 		return fwk.AsStatus(err)
 	}
 	if state.hasStaticBindings || pl.fts.EnableStorageCapacityScoring {
+	logritelog.Default().Printf("<<< Exiting PreScore(ctx=%v,cs=%v,pod=%v,nodes=%v)", ctx, cs, pod, nodes)
 		return nil
 	}
+	logritelog.Default().Printf(">>> Entering Score(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
+	logritelog.Default().Printf("<<< Exiting Score(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
 	return fwk.NewStatus(fwk.Skip)
 }
 
@@ -521,11 +559,13 @@ func (pl *VolumeBinding) Score(ctx context.Context, cs fwk.CycleState, pod *v1.P
 
 // ScoreExtensions of the Score plugin.
 func (pl *VolumeBinding) ScoreExtensions() fwk.ScoreExtensions {
+	logritelog.Default().Printf(">>> Entering ScoreExtensions()")
 	return nil
 }
 
 // Reserve reserves volumes of pod and saves binding status in cycle state.
 func (pl *VolumeBinding) Reserve(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeName string) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering Reserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	state, err := getStateData(cs)
 	if err != nil {
 		return fwk.AsStatus(err)
@@ -535,6 +575,7 @@ func (pl *VolumeBinding) Reserve(ctx context.Context, cs fwk.CycleState, pod *v1
 	if ok {
 		allBound, err := pl.Binder.AssumePodVolumes(klog.FromContext(ctx), pod, nodeName, podVolumes)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in Reserve(ctx=%v,cs=%v,pod=%v,nodeName=%v): %v", ctx, cs, pod, nodeName, err)
 			return fwk.AsStatus(err)
 		}
 		state.allBound = allBound
@@ -542,6 +583,7 @@ func (pl *VolumeBinding) Reserve(ctx context.Context, cs fwk.CycleState, pod *v1
 		// may not exist if the pod does not reference any PVC
 		state.allBound = true
 	}
+	logritelog.Default().Printf("<<< Exiting Reserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	return nil
 }
 
@@ -550,9 +592,11 @@ var errNoPodVolumeForNode = fmt.Errorf("no pod volume found for node")
 // PreBindPreFlight is called before PreBind, and determines whether PreBind is going to do something for this pod, or not.
 // It checks state.podVolumesByNode to determine whether there are any pod volumes for the node and hence the plugin has to handle them at PreBind.
 func (pl *VolumeBinding) PreBindPreFlight(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodeName string) (*fwk.PreBindPreFlightResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PreBindPreFlight(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 	result := &fwk.PreBindPreFlightResult{AllowParallel: true}
 	s, err := getStateData(state)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in PreBindPreFlight(ctx=%v,state=%v,pod=%v,nodeName=%v): %v", ctx, state, pod, nodeName, err)
 		return result, fwk.AsStatus(err)
 	}
 	if s.allBound {
@@ -561,6 +605,7 @@ func (pl *VolumeBinding) PreBindPreFlight(ctx context.Context, state fwk.CycleSt
 	}
 
 	if _, ok := s.podVolumesByNode[nodeName]; !ok {
+	logritelog.Default().Printf("<<< Exiting PreBindPreFlight(ctx=%v,state=%v,pod=%v,nodeName=%v)", ctx, state, pod, nodeName)
 		return result, fwk.AsStatus(fmt.Errorf("%w %q", errNoPodVolumeForNode, nodeName))
 	}
 	return result, nil
@@ -572,8 +617,10 @@ func (pl *VolumeBinding) PreBindPreFlight(ctx context.Context, state fwk.CycleSt
 // If binding errors, times out or gets undone, then an error will be returned to
 // retry scheduling.
 func (pl *VolumeBinding) PreBind(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeName string) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering PreBind(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	s, err := getStateData(cs)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in PreBind(ctx=%v,cs=%v,pod=%v,nodeName=%v): %v", ctx, cs, pod, nodeName, err)
 		return fwk.AsStatus(err)
 	}
 	if s.allBound {
@@ -589,18 +636,22 @@ func (pl *VolumeBinding) PreBind(ctx context.Context, cs fwk.CycleState, pod *v1
 	logger.V(5).Info("Trying to bind volumes for pod", "pod", klog.KObj(pod))
 	err = pl.Binder.BindPodVolumes(ctx, pod, podVolumes)
 	if err != nil {
+	logritelog.Default().Printf("PreBind(ctx=%v,cs=%v,pod=%v,nodeName=%v): err → %v", ctx, cs, pod, nodeName, err)
 		logger.V(5).Info("Failed to bind volumes for pod", "pod", klog.KObj(pod), "err", err)
 		return fwk.AsStatus(err)
 	}
 	logger.V(5).Info("Success binding volumes for pod", "pod", klog.KObj(pod))
+	logritelog.Default().Printf("<<< Exiting PreBind(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	return nil
 }
 
 // Unreserve clears assumed PV and PVC cache.
 // It's idempotent, and does nothing if no cache found for the given pod.
 func (pl *VolumeBinding) Unreserve(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeName string) {
+	logritelog.Default().Printf(">>> Entering Unreserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	s, err := getStateData(cs)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Unreserve(ctx=%v,cs=%v,pod=%v,nodeName=%v): %v", ctx, cs, pod, nodeName, err)
 		return
 	}
 	// we don't need to hold the lock as only one node may be unreserved
@@ -609,10 +660,12 @@ func (pl *VolumeBinding) Unreserve(ctx context.Context, cs fwk.CycleState, pod *
 		return
 	}
 	pl.Binder.RevertAssumedPodVolumes(podVolumes)
+	logritelog.Default().Printf("<<< Exiting Unreserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 }
 
 // New initializes a new plugin and returns it.
 func New(ctx context.Context, plArgs runtime.Object, fh fwk.Handle, fts feature.Features) (fwk.Plugin, error) {
+	logritelog.Default().Printf(">>> Entering New(ctx=%v,plArgs=%v,fh=%v,fts=%v)", ctx, plArgs, fh, fts)
 	args, ok := plArgs.(*config.VolumeBindingArgs)
 	if !ok {
 		return nil, fmt.Errorf("want args to be of type VolumeBindingArgs, got %T", plArgs)
@@ -634,6 +687,7 @@ func New(ctx context.Context, plArgs runtime.Object, fh fwk.Handle, fts feature.
 	}
 	binder, err := NewVolumeBinder(klog.FromContext(ctx), fh.ClientSet(), fts, podInformer, nodeInformer, csiNodeInformer, pvcInformer, pvInformer, storageClassInformer, capacityCheck, time.Duration(args.BindTimeoutSeconds)*time.Second)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in New(ctx=%v,plArgs=%v,fh=%v,fts=%v): %v", ctx, plArgs, fh, fts, err)
 		return nil, fmt.Errorf("failed to build volume binder: %w", err)
 	}
 
@@ -649,6 +703,8 @@ func New(ctx context.Context, plArgs runtime.Object, fh fwk.Handle, fts feature.
 		}
 		scorer = buildScorerFunction(shape)
 	}
+		logritelog.Default().Printf("New(ctx=%v,plArgs=%v,fh=%v,fts=%v): scorer → %v", ctx, plArgs, fh, fts, scorer)
+	logritelog.Default().Printf("<<< Exiting New(ctx=%v,plArgs=%v,fh=%v,fts=%v)", ctx, plArgs, fh, fts)
 	return &VolumeBinding{
 		Binder:      binder,
 		PVCLister:   pvcInformer.Lister(),

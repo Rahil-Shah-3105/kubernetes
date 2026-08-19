@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package discovery
+import logritelog "log"
 
 import (
 	"context"
@@ -43,6 +44,7 @@ var (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	// Register Unversioned types under their own special group
 	scheme.AddUnversionedTypes(schema.GroupVersion{Group: "", Version: "v1"},
 		&metav1.Status{},
@@ -51,9 +53,11 @@ func init() {
 		&metav1.APIGroup{},
 		&metav1.APIResourceList{},
 	)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func decodeResponse(t *testing.T, resp *http.Response, obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering decodeResponse(t=%v,resp=%v,obj=%v)", t, resp, obj)
 	defer resp.Body.Close()
 
 	data, err := io.ReadAll(resp.Body)
@@ -62,15 +66,18 @@ func decodeResponse(t *testing.T, resp *http.Response, obj interface{}) error {
 		return err
 	}
 	if err := json.Unmarshal(data, obj); err != nil {
+	logritelog.Default().Printf("<<< Exiting decodeResponse(t=%v,resp=%v,obj=%v)", t, resp, obj)
 		return err
 	}
 	return nil
 }
 
 func getGroupList(t *testing.T, server *httptest.Server) (*metav1.APIGroupList, error) {
+	logritelog.Default().Printf(">>> Entering getGroupList(t=%v,server=%v)", t, server)
 	ctx := t.Context()
 	req, err := http.NewRequestWithContext(ctx, request.MethodGet, server.URL, nil)
 	require.NoError(t, err)
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -82,10 +89,15 @@ func getGroupList(t *testing.T, server *httptest.Server) (*metav1.APIGroupList, 
 
 	groupList := metav1.APIGroupList{}
 	err = decodeResponse(t, resp, &groupList)
+	logritelog.Default().Printf("getGroupList(t=%v,server=%v): err → %v", t, server, err)
+	logritelog.Default().Printf("<<< Exiting getGroupList(t=%v,server=%v)", t, server)
 	return &groupList, err
 }
 
 func contextHandler(handler http.Handler) http.Handler {
+	logritelog.Default().Printf(">>> Entering contextHandler(handler=%v)", handler)
+	logritelog.Default().Printf("contextHandler(handler=%v): ctx → %v", handler, ctx)
+	logritelog.Default().Printf("contextHandler(handler=%v): req → %v", handler, req)
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		ctx := req.Context()
 		resolver := &request.RequestInfoFactory{
@@ -102,6 +114,7 @@ func contextHandler(handler http.Handler) http.Handler {
 }
 
 func TestDiscoveryAtAPIS(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiscoveryAtAPIS(t=%v)", t)
 	handler := NewRootAPIsHandler(DefaultAddresses{DefaultAddress: "192.168.1.1"}, codecs)
 
 	server := httptest.NewServer(contextHandler(handler))
@@ -150,9 +163,11 @@ func TestDiscoveryAtAPIS(t *testing.T) {
 	}
 
 	assert.Empty(t, groupList.Groups)
+	logritelog.Default().Printf("<<< Exiting TestDiscoveryAtAPIS(t=%v)", t)
 }
 
 func TestDiscoveryOrdering(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiscoveryOrdering(t=%v)", t)
 	handler := NewRootAPIsHandler(DefaultAddresses{DefaultAddress: "192.168.1.1"}, codecs)
 
 	server := httptest.NewServer(handler)
@@ -214,4 +229,5 @@ func TestDiscoveryOrdering(t *testing.T) {
 	assert.Equal(t, "b", groupList.Groups[3].Name)
 	assert.Equal(t, "c", groupList.Groups[4].Name)
 	assert.Equal(t, "a", groupList.Groups[5].Name)
+	logritelog.Default().Printf("<<< Exiting TestDiscoveryOrdering(t=%v)", t)
 }

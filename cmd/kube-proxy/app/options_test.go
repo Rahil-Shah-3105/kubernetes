@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package app
+import logritelog "log"
 
 import (
 	"fmt"
@@ -39,6 +40,7 @@ import (
 
 // TestLoadConfig tests proper operation of loadConfig()
 func TestLoadConfig(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestLoadConfig(t=%v)", t)
 
 	yamlTemplate := `apiVersion: kubeproxy.config.k8s.io/v1alpha1
 bindAddress: %s
@@ -187,6 +189,7 @@ nodePortAddresses:
 				// Surrounding double quotes will get stripped by the yaml parser.
 				expBindAddr = expBindAddr[1 : len(tc.bindAddress)-1]
 			}
+			logritelog.Default().Printf("TestLoadConfig(t=%v): expBindAddr → %v", t, expBindAddr)
 			expected := &kubeproxyconfig.KubeProxyConfiguration{
 				BindAddress: expBindAddr,
 				ClientConnection: componentbaseconfig.ClientConnectionConfiguration{
@@ -255,10 +258,12 @@ nodePortAddresses:
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestLoadConfig(t=%v)", t)
 }
 
 // TestLoadConfigFailures tests failure modes for loadConfig()
 func TestLoadConfigFailures(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLoadConfigFailures(t=%v)", t)
 	// TODO(phenixblue): Uncomment below template when v1alpha2+ of kube-proxy config is
 	// released with strict decoding. These associated tests will fail with
 	// the lenient codec and only one config API version.
@@ -322,10 +327,12 @@ func TestLoadConfigFailures(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestLoadConfigFailures(t=%v)", t)
 }
 
 // TestProcessHostnameOverrideFlag tests processing hostname-override arg
 func TestProcessHostnameOverrideFlag(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestProcessHostnameOverrideFlag(t=%v)", t)
 	testCases := []struct {
 		name                 string
 		hostnameOverrideFlag string
@@ -358,6 +365,7 @@ func TestProcessHostnameOverrideFlag(t *testing.T) {
 			}
 
 			options.hostnameOverride = tc.hostnameOverrideFlag
+			logritelog.Default().Printf("TestProcessHostnameOverrideFlag(t=%v): options.hostnameOverride → %v", t, options.hostnameOverride)
 
 			err := options.processHostnameOverrideFlag()
 			if tc.expectError {
@@ -372,10 +380,12 @@ func TestProcessHostnameOverrideFlag(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestProcessHostnameOverrideFlag(t=%v)", t)
 }
 
 // TestProcessV1Alpha1Flags tests processing v1alpha1 flags.
 func TestProcessV1Alpha1Flags(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestProcessV1Alpha1Flags(t=%v)", t)
 	testCases := []struct {
 		name     string
 		flags    []string
@@ -465,11 +475,14 @@ func TestProcessV1Alpha1Flags(t *testing.T) {
 			require.True(t, tc.validate(options.config))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestProcessV1Alpha1Flags(t=%v)", t)
 }
 
 // TestOptionsComplete checks that command line flags are combined with a
 // config properly.
 func TestOptionsComplete(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOptionsComplete(t=%v)", t)
+	logritelog.Default().Printf("<<< Exiting TestOptionsComplete(t=%v)", t)
 	header := `apiVersion: kubeproxy.config.k8s.io/v1alpha1
 kind: KubeProxyConfiguration
 `
@@ -602,6 +615,7 @@ kind: KubeProxyConfiguration
 				require.NoError(t, os.WriteFile(configFile, []byte(tc.config), 0666))
 				flags = append(flags, "--config", configFile)
 			}
+				logritelog.Default().Printf("TestOptionsComplete(t=%v): flags → %v", t, flags)
 			require.NoError(t, fs.Parse(flags))
 			require.NoError(t, options.Complete(fs))
 			require.Equal(t, tc.expected, options.config)
@@ -610,6 +624,7 @@ kind: KubeProxyConfiguration
 }
 
 func TestAddressFromDeprecatedFlags(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddressFromDeprecatedFlags(t=%v)", t)
 	testCases := []struct {
 		name               string
 		healthzPort        int32
@@ -673,6 +688,8 @@ func TestAddressFromDeprecatedFlags(t *testing.T) {
 
 			require.Equal(t, tc.expHealthz, gotHealthz)
 			require.Equal(t, tc.expMetrics, gotMetrics)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAddressFromDeprecatedFlags(t=%v)", t)
 }

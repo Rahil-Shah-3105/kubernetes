@@ -36,6 +36,7 @@ declare -r KUBE_DEV_RELEASE_BUCKET_URL="https://storage.googleapis.com/k8s-relea
 declare -r KUBE_TAR_NAME="kubernetes.tar.gz"
 
 usage() {
+echo ">>> Entering usage()" >&2
   echo "${0} [-v] <version number or publication>"
   echo "  -v:  Don't get tars, just print the version number"
   echo ""
@@ -48,6 +49,7 @@ usage() {
   echo '    - "ci/latest"'
   echo '  See the docs on getting builds for more information about version'
   echo '  publication.'
+echo "<<< Exiting usage()" >&2
 }
 
 print_version=false

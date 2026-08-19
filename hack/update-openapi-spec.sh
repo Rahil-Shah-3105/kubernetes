@@ -36,6 +36,7 @@ make -C "${KUBE_ROOT}" WHAT=cmd/kube-apiserver
 
 function cleanup()
 {
+	echo ">>> Entering cleanup()" >&2
     if [[ -n ${APISERVER_PID-} ]]; then
       kill "${APISERVER_PID}" 1>&2 2>/dev/null
       wait "${APISERVER_PID}" || true
@@ -45,6 +46,7 @@ function cleanup()
     kube::etcd::cleanup
 
     kube::log::status "Clean up complete"
+	echo "<<< Exiting cleanup()" >&2
 }
 
 trap cleanup EXIT SIGINT

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package config
+import logritelog "log"
 
 import (
 	"fmt"
@@ -51,6 +52,7 @@ type ServiceHandlerMock struct {
 }
 
 func NewServiceHandlerMock() *ServiceHandlerMock {
+	logritelog.Default().Printf(">>> Entering NewServiceHandlerMock()")
 	shm := &ServiceHandlerMock{
 		state:   make(map[types.NamespacedName]*v1.Service),
 		updated: make(chan []*v1.Service, 5),
@@ -58,41 +60,52 @@ func NewServiceHandlerMock() *ServiceHandlerMock {
 	shm.process = func(services []*v1.Service) {
 		shm.updated <- services
 	}
+	logritelog.Default().Printf("<<< Exiting NewServiceHandlerMock()")
 	return shm
 }
 
 func (h *ServiceHandlerMock) OnServiceAdd(service *v1.Service) {
+	logritelog.Default().Printf(">>> Entering OnServiceAdd(service=%v)", service)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	namespacedName := types.NamespacedName{Namespace: service.Namespace, Name: service.Name}
 	h.state[namespacedName] = service
 	h.sendServices()
+	logritelog.Default().Printf("<<< Exiting OnServiceAdd(service=%v)", service)
 }
 
 func (h *ServiceHandlerMock) OnServiceUpdate(oldService, service *v1.Service) {
+	logritelog.Default().Printf(">>> Entering OnServiceUpdate(oldService=%v,service=%v)", oldService, service)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	namespacedName := types.NamespacedName{Namespace: service.Namespace, Name: service.Name}
 	h.state[namespacedName] = service
 	h.sendServices()
+	logritelog.Default().Printf("<<< Exiting OnServiceUpdate(oldService=%v,service=%v)", oldService, service)
 }
 
 func (h *ServiceHandlerMock) OnServiceDelete(service *v1.Service) {
+	logritelog.Default().Printf(">>> Entering OnServiceDelete(service=%v)", service)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	namespacedName := types.NamespacedName{Namespace: service.Namespace, Name: service.Name}
 	delete(h.state, namespacedName)
 	h.sendServices()
+	logritelog.Default().Printf("<<< Exiting OnServiceDelete(service=%v)", service)
 }
 
 func (h *ServiceHandlerMock) OnServiceSynced() {
+	logritelog.Default().Printf(">>> Entering OnServiceSynced()")
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.synced = true
+	logritelog.Default().Printf("OnServiceSynced(): h.synced → %v", h.synced)
 	h.sendServices()
+	logritelog.Default().Printf("<<< Exiting OnServiceSynced()")
 }
 
 func (h *ServiceHandlerMock) sendServices() {
+	logritelog.Default().Printf(">>> Entering sendServices()")
 	if !h.synced {
 		return
 	}
@@ -102,9 +115,11 @@ func (h *ServiceHandlerMock) sendServices() {
 	}
 	slices.SortFunc(services, func(a, b *v1.Service) int { return strings.Compare(a.Name, b.Name) })
 	h.process(services)
+	logritelog.Default().Printf("<<< Exiting sendServices()")
 }
 
 func (h *ServiceHandlerMock) ValidateServices(t *testing.T, expectedServices []*v1.Service) {
+	logritelog.Default().Printf(">>> Entering ValidateServices(t=%v,expectedServices=%v)", t, expectedServices)
 	// We might get 1 or more updates for N service updates, because we
 	// over write older snapshots of services from the producer go-routine
 	// if the consumer falls behind.
@@ -119,12 +134,14 @@ func (h *ServiceHandlerMock) ValidateServices(t *testing.T, expectedServices []*
 		// and surface a clearer reason for failure.
 		case <-time.After(wait.ForeverTestTimeout):
 			t.Errorf("Timed out. Expected %#v, Got %#v", expectedServices, services)
+			logritelog.Default().Printf("<<< Exiting ValidateServices(t=%v,expectedServices=%v)", t, expectedServices)
 			return
 		}
 	}
 }
 
 func TestNewServiceAddedAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewServiceAddedAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -147,9 +164,11 @@ func TestNewServiceAddedAndNotified(t *testing.T) {
 	}
 	fakeWatch.Add(service)
 	handler.ValidateServices(t, []*v1.Service{service})
+	logritelog.Default().Printf("<<< Exiting TestNewServiceAddedAndNotified(t=%v)", t)
 }
 
 func TestServiceAddedRemovedSetAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServiceAddedRemovedSetAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -183,10 +202,13 @@ func TestServiceAddedRemovedSetAndNotified(t *testing.T) {
 
 	fakeWatch.Delete(service1)
 	services = []*v1.Service{service2}
+	logritelog.Default().Printf("TestServiceAddedRemovedSetAndNotified(t=%v): services → %v", t, services)
 	handler.ValidateServices(t, services)
+	logritelog.Default().Printf("<<< Exiting TestServiceAddedRemovedSetAndNotified(t=%v)", t)
 }
 
 func TestNewServicesMultipleHandlersAddedAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewServicesMultipleHandlersAddedAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -219,6 +241,7 @@ func TestNewServicesMultipleHandlersAddedAndNotified(t *testing.T) {
 	services := []*v1.Service{service2, service1}
 	handler.ValidateServices(t, services)
 	handler2.ValidateServices(t, services)
+	logritelog.Default().Printf("<<< Exiting TestNewServicesMultipleHandlersAddedAndNotified(t=%v)", t)
 }
 
 type EndpointSliceHandlerMock struct {
@@ -231,6 +254,7 @@ type EndpointSliceHandlerMock struct {
 }
 
 func NewEndpointSliceHandlerMock() *EndpointSliceHandlerMock {
+	logritelog.Default().Printf(">>> Entering NewEndpointSliceHandlerMock()")
 	ehm := &EndpointSliceHandlerMock{
 		state:   make(map[types.NamespacedName]*discoveryv1.EndpointSlice),
 		updated: make(chan []*discoveryv1.EndpointSlice, 5),
@@ -238,41 +262,52 @@ func NewEndpointSliceHandlerMock() *EndpointSliceHandlerMock {
 	ehm.process = func(endpoints []*discoveryv1.EndpointSlice) {
 		ehm.updated <- endpoints
 	}
+	logritelog.Default().Printf("<<< Exiting NewEndpointSliceHandlerMock()")
 	return ehm
 }
 
 func (h *EndpointSliceHandlerMock) OnEndpointSliceAdd(slice *discoveryv1.EndpointSlice) {
+	logritelog.Default().Printf(">>> Entering OnEndpointSliceAdd(slice=%v)", slice)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	namespacedName := types.NamespacedName{Namespace: slice.Namespace, Name: slice.Name}
 	h.state[namespacedName] = slice
 	h.sendEndpointSlices()
+	logritelog.Default().Printf("<<< Exiting OnEndpointSliceAdd(slice=%v)", slice)
 }
 
 func (h *EndpointSliceHandlerMock) OnEndpointSliceUpdate(oldSlice, slice *discoveryv1.EndpointSlice) {
+	logritelog.Default().Printf(">>> Entering OnEndpointSliceUpdate(oldSlice=%v,slice=%v)", oldSlice, slice)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	namespacedName := types.NamespacedName{Namespace: slice.Namespace, Name: slice.Name}
 	h.state[namespacedName] = slice
 	h.sendEndpointSlices()
+	logritelog.Default().Printf("<<< Exiting OnEndpointSliceUpdate(oldSlice=%v,slice=%v)", oldSlice, slice)
 }
 
 func (h *EndpointSliceHandlerMock) OnEndpointSliceDelete(slice *discoveryv1.EndpointSlice) {
+	logritelog.Default().Printf(">>> Entering OnEndpointSliceDelete(slice=%v)", slice)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	namespacedName := types.NamespacedName{Namespace: slice.Namespace, Name: slice.Name}
 	delete(h.state, namespacedName)
 	h.sendEndpointSlices()
+	logritelog.Default().Printf("<<< Exiting OnEndpointSliceDelete(slice=%v)", slice)
 }
 
 func (h *EndpointSliceHandlerMock) OnEndpointSlicesSynced() {
+	logritelog.Default().Printf(">>> Entering OnEndpointSlicesSynced()")
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.synced = true
+	logritelog.Default().Printf("OnEndpointSlicesSynced(): h.synced → %v", h.synced)
 	h.sendEndpointSlices()
+	logritelog.Default().Printf("<<< Exiting OnEndpointSlicesSynced()")
 }
 
 func (h *EndpointSliceHandlerMock) sendEndpointSlices() {
+	logritelog.Default().Printf(">>> Entering sendEndpointSlices()")
 	if !h.synced {
 		return
 	}
@@ -280,11 +315,14 @@ func (h *EndpointSliceHandlerMock) sendEndpointSlices() {
 	for _, eps := range h.state {
 		endpointSlices = append(endpointSlices, eps)
 	}
+		logritelog.Default().Printf("sendEndpointSlices(): endpointSlices → %v", endpointSlices)
 	slices.SortFunc(endpointSlices, func(a, b *discoveryv1.EndpointSlice) int { return strings.Compare(a.Name, b.Name) })
 	h.process(endpointSlices)
+	logritelog.Default().Printf("<<< Exiting sendEndpointSlices()")
 }
 
 func (h *EndpointSliceHandlerMock) ValidateEndpointSlices(t *testing.T, expectedSlices []*discoveryv1.EndpointSlice) {
+	logritelog.Default().Printf(">>> Entering ValidateEndpointSlices(t=%v,expectedSlices=%v)", t, expectedSlices)
 	// We might get 1 or more updates for N endpointslice updates, because we
 	// over write older snapshots of endpointslices from the producer go-routine
 	// if the consumer falls behind. Unittests will hard timeout in 5m.
@@ -299,12 +337,14 @@ func (h *EndpointSliceHandlerMock) ValidateEndpointSlices(t *testing.T, expected
 		// and surface a clearer reason for failure.
 		case <-time.After(wait.ForeverTestTimeout):
 			t.Errorf("Timed out. Expected %#v, Got %#v", expectedSlices, slices)
+			logritelog.Default().Printf("<<< Exiting ValidateEndpointSlices(t=%v,expectedSlices=%v)", t, expectedSlices)
 			return
 		}
 	}
 }
 
 func TestNewEndpointsMultipleHandlersAddedAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewEndpointsMultipleHandlersAddedAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -349,9 +389,11 @@ func TestNewEndpointsMultipleHandlersAddedAndNotified(t *testing.T) {
 	endpoints := []*discoveryv1.EndpointSlice{endpoints2, endpoints1}
 	handler.ValidateEndpointSlices(t, endpoints)
 	handler2.ValidateEndpointSlices(t, endpoints)
+	logritelog.Default().Printf("<<< Exiting TestNewEndpointsMultipleHandlersAddedAndNotified(t=%v)", t)
 }
 
 func TestNewEndpointsMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewEndpointsMultipleHandlersAddRemoveSetAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -410,6 +452,7 @@ func TestNewEndpointsMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
 	}
 	fakeWatch.Add(endpoints3)
 	endpoints = []*discoveryv1.EndpointSlice{endpoints2, endpoints1, endpoints3}
+	logritelog.Default().Printf("TestNewEndpointsMultipleHandlersAddRemoveSetAndNotified(t=%v): endpoints → %v", t, endpoints)
 	handler.ValidateEndpointSlices(t, endpoints)
 	handler2.ValidateEndpointSlices(t, endpoints)
 
@@ -432,6 +475,7 @@ func TestNewEndpointsMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
 	endpoints = []*discoveryv1.EndpointSlice{endpoints1v2, endpoints3}
 	handler.ValidateEndpointSlices(t, endpoints)
 	handler2.ValidateEndpointSlices(t, endpoints)
+	logritelog.Default().Printf("<<< Exiting TestNewEndpointsMultipleHandlersAddRemoveSetAndNotified(t=%v)", t)
 }
 
 type NodeHandlerMock struct {
@@ -444,6 +488,7 @@ type NodeHandlerMock struct {
 }
 
 func NewNodeHandlerMock() *NodeHandlerMock {
+	logritelog.Default().Printf(">>> Entering NewNodeHandlerMock()")
 	h := &NodeHandlerMock{
 		state:   make(map[string]*v1.Node),
 		updated: make(chan []*v1.Node, 5),
@@ -451,31 +496,40 @@ func NewNodeHandlerMock() *NodeHandlerMock {
 	h.process = func(nodes []*v1.Node) {
 		h.updated <- nodes
 	}
+	logritelog.Default().Printf("<<< Exiting NewNodeHandlerMock()")
 	return h
 }
 
 func (h *NodeHandlerMock) OnNodeChange(node *v1.Node) {
+	logritelog.Default().Printf(">>> Entering OnNodeChange(node=%v)", node)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.state[node.Name] = node
 	h.sendNodes()
+	logritelog.Default().Printf("<<< Exiting OnNodeChange(node=%v)", node)
 }
 
 func (h *NodeHandlerMock) OnNodeDelete(node *v1.Node) {
+	logritelog.Default().Printf(">>> Entering OnNodeDelete(node=%v)", node)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	delete(h.state, node.Name)
 	h.sendNodes()
+	logritelog.Default().Printf("<<< Exiting OnNodeDelete(node=%v)", node)
 }
 
 func (h *NodeHandlerMock) OnNodeSynced() {
+	logritelog.Default().Printf(">>> Entering OnNodeSynced()")
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.synced = true
+	logritelog.Default().Printf("OnNodeSynced(): h.synced → %v", h.synced)
 	h.sendNodes()
+	logritelog.Default().Printf("<<< Exiting OnNodeSynced()")
 }
 
 func (h *NodeHandlerMock) sendNodes() {
+	logritelog.Default().Printf(">>> Entering sendNodes()")
 	if !h.synced {
 		return
 	}
@@ -485,9 +539,11 @@ func (h *NodeHandlerMock) sendNodes() {
 	}
 	slices.SortFunc(nodes, func(a, b *v1.Node) int { return strings.Compare(a.Name, b.Name) })
 	h.process(nodes)
+	logritelog.Default().Printf("<<< Exiting sendNodes()")
 }
 
 func (h *NodeHandlerMock) ValidateNodes(t *testing.T, expectedNodes []*v1.Node) {
+	logritelog.Default().Printf(">>> Entering ValidateNodes(t=%v,expectedNodes=%v)", t, expectedNodes)
 	// We might get 1 or more updates for N node updates, because we
 	// over write older snapshots of nodes from the producer go-routine
 	// if the consumer falls behind.
@@ -502,12 +558,14 @@ func (h *NodeHandlerMock) ValidateNodes(t *testing.T, expectedNodes []*v1.Node) 
 		// and surface a clearer reason for failure.
 		case <-time.After(wait.ForeverTestTimeout):
 			t.Errorf("Timed out. Expected %#v, Got %#v", expectedNodes, nodes)
+			logritelog.Default().Printf("<<< Exiting ValidateNodes(t=%v,expectedNodes=%v)", t, expectedNodes)
 			return
 		}
 	}
 }
 
 func TestNewNodesMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewNodesMultipleHandlersAddRemoveSetAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -577,6 +635,7 @@ func TestNewNodesMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
 	}
 	fakeWatch.Add(nodes3)
 	nodes = []*v1.Node{nodes2, nodes1, nodes3}
+	logritelog.Default().Printf("TestNewNodesMultipleHandlersAddRemoveSetAndNotified(t=%v): nodes → %v", t, nodes)
 	handler.ValidateNodes(t, nodes)
 	handler2.ValidateNodes(t, nodes)
 
@@ -602,6 +661,7 @@ func TestNewNodesMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
 	nodes = []*v1.Node{nodes1v2, nodes3}
 	handler.ValidateNodes(t, nodes)
 	handler2.ValidateNodes(t, nodes)
+	logritelog.Default().Printf("<<< Exiting TestNewNodesMultipleHandlersAddRemoveSetAndNotified(t=%v)", t)
 }
 
 type ServiceCIDRHandlerMock struct {
@@ -613,29 +673,37 @@ type ServiceCIDRHandlerMock struct {
 }
 
 func NewServiceCIDRHandlerMock() *ServiceCIDRHandlerMock {
+	logritelog.Default().Printf(">>> Entering NewServiceCIDRHandlerMock()")
 	h := &ServiceCIDRHandlerMock{
 		updated: make(chan []string, 5),
 	}
 	h.process = func(serviceCIDRs []string) {
 		h.updated <- serviceCIDRs
 	}
+	logritelog.Default().Printf("<<< Exiting NewServiceCIDRHandlerMock()")
 	return h
 }
 
 func (h *ServiceCIDRHandlerMock) OnServiceCIDRsChanged(serviceCIDRs []string) {
+	logritelog.Default().Printf(">>> Entering OnServiceCIDRsChanged(serviceCIDRs=%v)", serviceCIDRs)
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.state = serviceCIDRs
+	logritelog.Default().Printf("OnServiceCIDRsChanged(serviceCIDRs=%v): h.state → %v", serviceCIDRs, h.state)
 	h.sendServiceCIDRs()
+	logritelog.Default().Printf("<<< Exiting OnServiceCIDRsChanged(serviceCIDRs=%v)", serviceCIDRs)
 }
 
 func (h *ServiceCIDRHandlerMock) sendServiceCIDRs() {
+	logritelog.Default().Printf(">>> Entering sendServiceCIDRs()")
 	serviceCIDRs := append([]string{}, h.state...)
 	slices.Sort(serviceCIDRs)
 	h.process(serviceCIDRs)
+	logritelog.Default().Printf("<<< Exiting sendServiceCIDRs()")
 }
 
 func (h *ServiceCIDRHandlerMock) ValidateServiceCIDRs(t *testing.T, expectedServiceCIDRs []string) {
+	logritelog.Default().Printf(">>> Entering ValidateServiceCIDRs(t=%v,expectedServiceCIDRs=%v)", t, expectedServiceCIDRs)
 	// We might get 1 or more updates for N serviceCIDR updates, because we
 	// over write older snapshots of nodes from the producer go-routine
 	// if the consumer falls behind.
@@ -651,12 +719,14 @@ func (h *ServiceCIDRHandlerMock) ValidateServiceCIDRs(t *testing.T, expectedServ
 		// and surface a clearer reason for failure.
 		case <-time.After(wait.ForeverTestTimeout):
 			t.Errorf("Timed out. Expected %#v, Got %#v", expectedServiceCIDRs, serviceCIDRs)
+			logritelog.Default().Printf("<<< Exiting ValidateServiceCIDRs(t=%v,expectedServiceCIDRs=%v)", t, expectedServiceCIDRs)
 			return
 		}
 	}
 }
 
 func TestNewServiceCIDRsMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewServiceCIDRsMultipleHandlersAddRemoveSetAndNotified(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewSimpleClientset()
 	fakeWatch := watch.NewFake()
@@ -703,6 +773,7 @@ func TestNewServiceCIDRsMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
 	}
 	fakeWatch.Add(serviceCIDRs3)
 	serviceCIDRs = []string{"1.1.1.0/24", "2.2.2.0/24", "2001:db8::/64", "3.3.3.0/24", "fc00::/64"}
+	logritelog.Default().Printf("TestNewServiceCIDRsMultipleHandlersAddRemoveSetAndNotified(t=%v): serviceCIDRs → %v", t, serviceCIDRs)
 	handler.ValidateServiceCIDRs(t, serviceCIDRs)
 	handler2.ValidateServiceCIDRs(t, serviceCIDRs)
 
@@ -723,6 +794,7 @@ func TestNewServiceCIDRsMultipleHandlersAddRemoveSetAndNotified(t *testing.T) {
 	serviceCIDRs = []string{"2001:db8::/64", "3.3.3.0/24", "4.4.4.0/24"}
 	handler.ValidateServiceCIDRs(t, serviceCIDRs)
 	handler2.ValidateServiceCIDRs(t, serviceCIDRs)
+	logritelog.Default().Printf("<<< Exiting TestNewServiceCIDRsMultipleHandlersAddRemoveSetAndNotified(t=%v)", t)
 }
 
 type nodeTopologyHandlerMock struct {
@@ -730,22 +802,28 @@ type nodeTopologyHandlerMock struct {
 }
 
 func (n *nodeTopologyHandlerMock) OnTopologyChange(topologyLabels map[string]string) {
+	logritelog.Default().Printf(">>> Entering OnTopologyChange(topologyLabels=%v)", topologyLabels)
+	logritelog.Default().Printf("OnTopologyChange(topologyLabels=%v): n.topologyLabels → %v", topologyLabels, n.topologyLabels)
+logritelog.Default().Printf("<<< Exiting OnTopologyChange(topologyLabels=%v)", topologyLabels)
 	n.topologyLabels = topologyLabels
 }
 
 // waitForInvocation waits for event handler to complete processing of the invocation.
 func waitForInvocation(invoked <-chan struct{}) error {
+	logritelog.Default().Printf(">>> Entering waitForInvocation(invoked=%v)", invoked)
 	select {
 	// unit tests will hard timeout in 5m with a stack trace, prevent that
 	// and surface a clearer reason for failure.
 	case <-time.After(wait.ForeverTestTimeout):
 		return fmt.Errorf("timed out waiting for event handler to process update")
 	case <-invoked:
+		logritelog.Default().Printf("<<< Exiting waitForInvocation(invoked=%v)", invoked)
 		return nil
 	}
 }
 
 func TestNewNodeTopologyConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewNodeTopologyConfig(t=%v)", t)
 	_, ctx := klogtesting.NewTestContext(t)
 	client := fake.NewClientset()
 	fakeWatch := watch.NewFake()
@@ -801,6 +879,7 @@ func TestNewNodeTopologyConfig(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, handler.topologyLabels)
 
+	logritelog.Default().Printf("TestNewNodeTopologyConfig(t=%v): err → %v", t, err)
 	// add relevant zone topology label, handle should receive notification
 	fakeWatch.Add(&v1.Node{
 		ObjectMeta: metav1.ObjectMeta{
@@ -855,6 +934,8 @@ func TestNewNodeTopologyConfig(t *testing.T) {
 	err = waitForInvocation(invoked)
 	require.NoError(t, err)
 	require.Len(t, handler.topologyLabels, 1)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestNewNodeTopologyConfig(t=%v)", t)
 }
 
 // TODO: Add a unittest for interrupts getting processed in a timely manner.

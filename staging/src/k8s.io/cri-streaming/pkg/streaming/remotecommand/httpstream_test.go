@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package remotecommand
+import logritelog "log"
 
 import (
 	"bytes"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestHandleResizeEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHandleResizeEvents(t=%v)", t)
 	var testTerminalSize TerminalSize
 	rawTerminalSize, err := json.Marshal(&testTerminalSize)
 	require.NoError(t, err)
@@ -68,6 +70,7 @@ func TestHandleResizeEvents(t *testing.T) {
 			if testCase.readFromChannel {
 				gotTerminalSize := <-connCtx.resizeChan
 				require.Equal(t, gotTerminalSize, testTerminalSize)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 			if testCase.cancelContext {
 				cancel()
@@ -77,4 +80,5 @@ func TestHandleResizeEvents(t *testing.T) {
 			cancel()
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHandleResizeEvents(t=%v)", t)
 }

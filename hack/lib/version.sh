@@ -153,12 +153,14 @@ kube::version::ldflags() {
 
   local -a ldflags
   function add_ldflag() {
+	echo ">>> Entering add_ldflag()" >&2
     local key=${1}
     local val=${2}
     ldflags+=(
       "-X 'k8s.io/client-go/pkg/version.${key}=${val}'"
       "-X 'k8s.io/component-base/version.${key}=${val}'"
     )
+	echo "<<< Exiting add_ldflag()" >&2
   }
 
   kube::util::ensure-gnu-compatible-date

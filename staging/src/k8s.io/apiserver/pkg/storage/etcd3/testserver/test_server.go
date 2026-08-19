@@ -36,16 +36,20 @@ import (
 
 // getAvailablePort returns a TCP port that is available for binding.
 func getAvailablePorts(count int) ([]int, error) {
+	zap.S().Debugf(">>> Entering getAvailablePorts(count=%v)", count)
 	ports := []int{}
 	for i := 0; i < count; i++ {
 		l, err := net.Listen("tcp", ":0")
 		if err != nil {
+			zap.S().Errorf("Exception in getAvailablePorts(count=%v): %v", count, err)
 			return nil, fmt.Errorf("could not bind to a port: %v", err)
 		}
 		// It is possible but unlikely that someone else will bind this port before we get a chance to use it.
 		defer l.Close()
 		ports = append(ports, l.Addr().(*net.TCPAddr).Port)
 	}
+		zap.S().Debugf("getAvailablePorts(count=%v): ports → %v", count, ports)
+	zap.S().Debugf("<<< Exiting getAvailablePorts(count=%v)", count)
 	return ports, nil
 }
 
@@ -57,12 +61,14 @@ func getAvailablePorts(count int) ([]int, error) {
 //   - cleans up the data directory on test termination
 //   - silences server logs other than errors
 func NewTestConfig(t testing.TB) *embed.Config {
+	zap.S().Debugf(">>> Entering NewTestConfig(t=%v)", t)
 	cfg := embed.NewConfig()
 
 	cfg.UnsafeNoFsync = true
 
 	ports, err := getAvailablePorts(2)
 	if err != nil {
+		zap.S().Errorf("Exception in NewTestConfig(t=%v): %v", t, err)
 		t.Fatal(err)
 	}
 	clientURL := url.URL{Scheme: "http", Host: net.JoinHostPort("localhost", strconv.Itoa(ports[0]))}
@@ -77,6 +83,7 @@ func NewTestConfig(t testing.TB) *embed.Config {
 	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	cfg.Dir = t.TempDir()
 	os.Chmod(cfg.Dir, 0700)
+	zap.S().Debugf("<<< Exiting NewTestConfig(t=%v)", t)
 	return cfg
 }
 
@@ -86,6 +93,7 @@ var autoPortLock sync.Mutex
 // (or NewTestConfig(t) if nil), and returns a client connected to the server.
 // The server is terminated when the test ends.
 func RunEtcd(t testing.TB, cfg *embed.Config) *kubernetes.Client {
+	zap.S().Debugf(">>> Entering RunEtcd(t=%v,cfg=%v)", t, cfg)
 	t.Helper()
 
 	if cfg == nil {
@@ -97,6 +105,7 @@ func RunEtcd(t testing.TB, cfg *embed.Config) *kubernetes.Client {
 
 	e, err := embed.StartEtcd(cfg)
 	if err != nil {
+		zap.S().Errorf("Exception in RunEtcd(t=%v,cfg=%v): %v", t, cfg, err)
 		t.Fatal(err)
 	}
 	t.Cleanup(e.Close)
@@ -131,5 +140,6 @@ func RunEtcd(t testing.TB, cfg *embed.Config) *kubernetes.Client {
 	kubernetesRecorder := storagetesting.NewKubernetesRecorder(client.Kubernetes)
 	client.KV = storagetesting.NewKVRecorder(client.KV, kubernetesRecorder)
 	client.Kubernetes = kubernetesRecorder
+	zap.S().Debugf("<<< Exiting RunEtcd(t=%v,cfg=%v)", t, cfg)
 	return client
 }

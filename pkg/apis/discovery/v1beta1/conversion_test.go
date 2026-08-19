@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v1beta1
+import logritelog "log"
 
 import (
 	"testing"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestEndpointZoneConverstion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEndpointZoneConverstion(t=%v)", t)
 	testcases := []struct {
 		desc     string
 		external v1beta1.Endpoint
@@ -139,7 +141,9 @@ func TestEndpointZoneConverstion(t *testing.T) {
 
 			convertedV1beta1 := v1beta1.Endpoint{}
 			require.NoError(t, Convert_discovery_Endpoint_To_v1beta1_Endpoint(&tc.internal, &convertedV1beta1, nil))
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.Equal(t, tc.external, convertedV1beta1, "discovery.Endpoint -> v1beta1.Endpoint")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEndpointZoneConverstion(t=%v)", t)
 }

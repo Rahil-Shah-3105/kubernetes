@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package watchlist
+import logritelog "log"
 
 import (
 	"testing"
@@ -36,6 +37,7 @@ type doesNotSupportWLS struct{}
 func (doesNotSupportWLS) IsWatchListSemanticsUnSupported() bool { return true }
 
 func TestDoesClientNotSupportWatchListSemantics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoesClientNotSupportWatchListSemantics(t=%v)", t)
 	scenarios := []struct {
 		name                                string
 		client                              any
@@ -71,6 +73,7 @@ func TestDoesClientNotSupportWatchListSemantics(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDoesClientNotSupportWatchListSemantics(t=%v)", t)
 }
 
 // TestPrepareWatchListOptionsFromListOptions test the following cases:
@@ -81,6 +84,7 @@ func TestDoesClientNotSupportWatchListSemantics(t *testing.T) {
 // | unset/NotOlderThan/Exact | unset/0/100     | unset/4 | unset/FakeToken |
 // +--------------------------+-----------------+---------+-----------------+
 func TestPrepareWatchListOptionsFromListOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPrepareWatchListOptionsFromListOptions(t=%v)", t)
 	scenarios := []struct {
 		name              string
 		listOptions       metav1.ListOptions
@@ -229,11 +233,14 @@ func TestPrepareWatchListOptionsFromListOptions(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, scenario.expectToPrepareWatchListOptions, hasWatchListOptionsPrepared)
 			require.Equal(t, scenario.expectedWatchListOptions, watchListOptions)
+			logger = klog.LoggerWithName(logger, "TestLogger")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPrepareWatchListOptionsFromListOptions(t=%v)", t)
 }
 
 func expectedWatchListOptionsFor(rv string) metav1.ListOptions {
+	logritelog.Default().Printf(">>> Entering expectedWatchListOptionsFor(rv=%v)", rv)
 	var watchListOptions metav1.ListOptions
 
 	watchListOptions.ResourceVersion = rv
@@ -242,5 +249,6 @@ func expectedWatchListOptionsFor(rv string) metav1.ListOptions {
 	watchListOptions.AllowWatchBookmarks = true
 	watchListOptions.SendInitialEvents = ptr.To(true)
 
+	logritelog.Default().Printf("<<< Exiting expectedWatchListOptionsFor(rv=%v)", rv)
 	return watchListOptions
 }

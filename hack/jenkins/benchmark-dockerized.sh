@@ -20,6 +20,7 @@ set -o pipefail
 set -o xtrace
 
 retry() {
+echo ">>> Entering retry()" >&2
   for i in {1..5}; do
     if "$@"
     then
@@ -29,6 +30,7 @@ retry() {
     fi
   done
   "$@"
+echo "<<< Exiting retry()" >&2
 }
 
 # The root of the build/dist directory

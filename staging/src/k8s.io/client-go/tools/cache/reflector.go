@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"context"
@@ -171,10 +172,12 @@ type Reflector struct {
 }
 
 func (r *Reflector) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return r.name
 }
 
 func (r *Reflector) TypeDescription() string {
+	logritelog.Default().Printf(">>> Entering TypeDescription()")
 	return r.typeDescription
 }
 
@@ -213,11 +216,13 @@ type WatchErrorHandlerWithContext func(ctx context.Context, r *Reflector, err er
 
 // DefaultWatchErrorHandler is the default implementation of WatchErrorHandlerWithContext.
 func DefaultWatchErrorHandler(ctx context.Context, r *Reflector, err error) {
+	logritelog.Default().Printf(">>> Entering DefaultWatchErrorHandler(ctx=%v,r=%v,err=%v)", ctx, r, err)
 	switch {
 	case isExpiredError(err):
 		// Don't set LastSyncResourceVersionUnavailable - LIST call with ResourceVersion=RV already
 		// has a semantic that it returns data at least as fresh as provided RV.
 		// So first try to LIST with setting RV to resource version of last observed object.
+		logritelog.Default().Printf("<<< Exiting isExpiredError(err=%v)", err)
 		klog.FromContext(ctx).V(4).Info("Watch closed", "reflector", r.name, "type", r.typeDescription, "err", err)
 	case err == io.EOF:
 		// watch closed normally
@@ -226,25 +231,32 @@ func DefaultWatchErrorHandler(ctx context.Context, r *Reflector, err error) {
 	default:
 		utilruntime.HandleErrorWithContext(ctx, err, "Failed to watch", "reflector", r.name, "type", r.typeDescription)
 	}
+	logritelog.Default().Printf("<<< Exiting DefaultWatchErrorHandler(ctx=%v,r=%v,err=%v)", ctx, r, err)
 }
 
 // NewNamespaceKeyedIndexerAndReflector creates an Indexer and a Reflector
 // The indexer is configured to key on namespace
 func NewNamespaceKeyedIndexerAndReflector(lw ListerWatcher, expectedType interface{}, resyncPeriod time.Duration) (indexer Indexer, reflector *Reflector) {
+	logritelog.Default().Printf(">>> Entering NewNamespaceKeyedIndexerAndReflector(lw=%v,expectedType=%v,resyncPeriod=%v)", lw, expectedType, resyncPeriod)
 	indexer = NewIndexer(MetaNamespaceKeyFunc, Indexers{NamespaceIndex: MetaNamespaceIndexFunc})
 	reflector = NewReflector(lw, expectedType, indexer, resyncPeriod)
+	logritelog.Default().Printf("NewNamespaceKeyedIndexerAndReflector(lw=%v,expectedType=%v,resyncPeriod=%v): reflector → %v", lw, expectedType, resyncPeriod, reflector)
+	logritelog.Default().Printf("NewNamespaceKeyedIndexerAndReflector(lw=%v,expectedType=%v,resyncPeriod=%v): indexer → %v", lw, expectedType, resyncPeriod, indexer)
+	logritelog.Default().Printf("<<< Exiting NewNamespaceKeyedIndexerAndReflector(lw=%v,expectedType=%v,resyncPeriod=%v)", lw, expectedType, resyncPeriod)
 	return indexer, reflector
 }
 
 // NewReflector creates a new Reflector with its name defaulted to the closest source_file.go:line in the call stack
 // that is outside this package. See NewReflectorWithOptions for further information.
 func NewReflector(lw ListerWatcher, expectedType interface{}, store ReflectorStore, resyncPeriod time.Duration) *Reflector {
+	logritelog.Default().Printf(">>> Entering NewReflector(lw=%v,expectedType=%v,store=%v,resyncPeriod=%v)", lw, expectedType, store, resyncPeriod)
 	return NewReflectorWithOptions(lw, expectedType, store, ReflectorOptions{ResyncPeriod: resyncPeriod})
 }
 
 // NewNamedReflector creates a new Reflector with the specified name. See NewReflectorWithOptions for further
 // information.
 func NewNamedReflector(name string, lw ListerWatcher, expectedType interface{}, store ReflectorStore, resyncPeriod time.Duration) *Reflector {
+	logritelog.Default().Printf(">>> Entering NewNamedReflector(name=%v,lw=%v,expectedType=%v,store=%v,resyncPeriod=%v)", name, lw, expectedType, store, resyncPeriod)
 	return NewReflectorWithOptions(lw, expectedType, store, ReflectorOptions{Name: name, ResyncPeriod: resyncPeriod})
 }
 
@@ -294,6 +306,7 @@ type ReflectorOptions struct {
 // everything as well as incrementally processing the things that
 // change.
 func NewReflectorWithOptions(lw ListerWatcher, expectedType interface{}, store ReflectorStore, options ReflectorOptions) *Reflector {
+	logritelog.Default().Printf(">>> Entering NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v)", lw, expectedType, store, options)
 	reflectorClock := options.Clock
 	if reflectorClock == nil {
 		reflectorClock = clock.RealClock{}
@@ -303,6 +316,8 @@ func NewReflectorWithOptions(lw ListerWatcher, expectedType interface{}, store R
 	maxWatchTimeout := defaultMaxWatchTimeout
 	if options.MinWatchTimeout > defaultMinWatchTimeout {
 		minWatchTimeout = options.MinWatchTimeout
+		logritelog.Default().Printf("NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v): minWatchTimeout → %v", lw, expectedType, store, options, minWatchTimeout)
+		logritelog.Default().Printf("NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v): maxWatchTimeout → %v", lw, expectedType, store, options, maxWatchTimeout)
 		maxWatchTimeout = 2 * minWatchTimeout
 	}
 	if maxWatchTimeout < minWatchTimeout {
@@ -346,9 +361,11 @@ func NewReflectorWithOptions(lw ListerWatcher, expectedType interface{}, store R
 	logger := klog.Background()
 	if options.Logger != nil {
 		logger = *options.Logger
+		logritelog.Default().Printf("NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v): logger → %v", lw, expectedType, store, options, logger)
 	}
 	logger = klog.LoggerWithName(logger, r.name)
 	r.logger = logger
+	logritelog.Default().Printf("NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v): r.logger → %v", lw, expectedType, store, options, r.logger)
 
 	if r.typeDescription == "" {
 		r.typeDescription = getTypeDescriptionFromObject(expectedType)
@@ -365,12 +382,15 @@ func NewReflectorWithOptions(lw ListerWatcher, expectedType interface{}, store R
 			"feature", clientfeatures.WatchListClient,
 		)
 		r.useWatchList = false
+		logritelog.Default().Printf("NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v): r.useWatchList → %v", lw, expectedType, store, options, r.useWatchList)
 	}
 
+	logritelog.Default().Printf("<<< Exiting NewReflectorWithOptions(lw=%v,expectedType=%v,store=%v,options=%v)", lw, expectedType, store, options)
 	return r
 }
 
 func getTypeDescriptionFromObject(expectedType interface{}) string {
+	logritelog.Default().Printf(">>> Entering getTypeDescriptionFromObject(expectedType=%v)", expectedType)
 	if expectedType == nil {
 		return defaultExpectedTypeName
 	}
@@ -384,6 +404,7 @@ func getTypeDescriptionFromObject(expectedType interface{}) string {
 
 	gvk := obj.GroupVersionKind()
 	if gvk.Empty() {
+	logritelog.Default().Printf("<<< Exiting getTypeDescriptionFromObject(expectedType=%v)", expectedType)
 		return reflectDescription
 	}
 
@@ -391,6 +412,7 @@ func getTypeDescriptionFromObject(expectedType interface{}) string {
 }
 
 func getExpectedGVKFromObject(expectedType interface{}) *schema.GroupVersionKind {
+	logritelog.Default().Printf(">>> Entering getExpectedGVKFromObject(expectedType=%v)", expectedType)
 	obj, ok := expectedType.(*unstructured.Unstructured)
 	if !ok {
 		return nil
@@ -398,6 +420,7 @@ func getExpectedGVKFromObject(expectedType interface{}) *schema.GroupVersionKind
 
 	gvk := obj.GroupVersionKind()
 	if gvk.Empty() {
+	logritelog.Default().Printf("<<< Exiting getExpectedGVKFromObject(expectedType=%v)", expectedType)
 		return nil
 	}
 
@@ -414,13 +437,16 @@ var internalPackages = []string{"client-go/tools/cache/"}
 //
 // Contextual logging: RunWithContext should be used instead of Run in code which supports contextual logging.
 func (r *Reflector) Run(stopCh <-chan struct{}) {
+	logritelog.Default().Printf(">>> Entering Run(stopCh=%v)", stopCh)
 	r.RunWithContext(wait.ContextForChannel(stopCh))
+	logritelog.Default().Printf("<<< Exiting Run(stopCh=%v)", stopCh)
 }
 
 // RunWithContext repeatedly uses the reflector's ListAndWatch to fetch all the
 // objects and subsequent deltas.
 // Run will exit when the context is canceled.
 func (r *Reflector) RunWithContext(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering RunWithContext(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	logger.V(3).Info("Starting reflector", "type", r.typeDescription, "resyncPeriod", r.resyncPeriod, "reflector", r.name)
 	// Until runs the loop immediately (immediate=true) and resets the backoff timer after each
@@ -432,6 +458,7 @@ func (r *Reflector) RunWithContext(ctx context.Context) {
 		return false, nil
 	})
 	logger.V(3).Info("Stopping reflector", "type", r.typeDescription, "resyncPeriod", r.resyncPeriod, "reflector", r.name)
+	logritelog.Default().Printf("<<< Exiting RunWithContext(ctx=%v)", ctx)
 }
 
 var (
@@ -443,6 +470,7 @@ var (
 // resyncChan returns a channel which will receive something when a resync is
 // required, and a cleanup function.
 func (r *Reflector) resyncChan() (<-chan time.Time, func() bool) {
+	logritelog.Default().Printf(">>> Entering resyncChan()")
 	if r.resyncPeriod == 0 {
 		// nothing will ever be sent down this channel
 		return nil, func() bool { return false }
@@ -461,6 +489,7 @@ func (r *Reflector) resyncChan() (<-chan time.Time, func() bool) {
 //
 // Contextual logging: ListAndWatchWithContext should be used instead of ListAndWatch in code which supports contextual logging.
 func (r *Reflector) ListAndWatch(stopCh <-chan struct{}) error {
+	logritelog.Default().Printf(">>> Entering ListAndWatch(stopCh=%v)", stopCh)
 	return r.ListAndWatchWithContext(wait.ContextForChannel(stopCh))
 }
 
@@ -468,6 +497,7 @@ func (r *Reflector) ListAndWatch(stopCh <-chan struct{}) error {
 // and then use the resource version to watch.
 // It returns error if ListAndWatchWithContext didn't even try to initialize watch.
 func (r *Reflector) ListAndWatchWithContext(ctx context.Context) error {
+	logritelog.Default().Printf(">>> Entering ListAndWatchWithContext(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	logger.V(3).Info("Listing and watching", "type", r.typeDescription, "reflector", r.name)
 	var err error
@@ -484,6 +514,12 @@ func (r *Reflector) ListAndWatchWithContext(ctx context.Context) error {
 		w, err = r.watchList(ctx)
 		if w == nil && err == nil {
 			// stopCh was closed
+			logritelog.Default().Printf(">>> Entering watchList(ctx=%v)", ctx)
+			logritelog.Default().Printf("watchList(ctx=%v): r → %v", ctx, r)
+			logritelog.Default().Printf("watchList(ctx=%v): transformer → %v", ctx, transformer)
+			logritelog.Default().Printf("watchList(ctx=%v): storeOpts → %v", ctx, storeOpts)
+			logritelog.Default().Printf("watchList(ctx=%v): resourceVersion → %v", ctx, resourceVersion)
+			logritelog.Default().Printf("watchList(ctx=%v): temporaryStore → %v", ctx, temporaryStore)
 			return nil
 		}
 		if err != nil {
@@ -500,11 +536,14 @@ func (r *Reflector) ListAndWatchWithContext(ctx context.Context) error {
 	if fallbackToList {
 		err = r.list(ctx)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering list(ctx=%v)", ctx)
+			logritelog.Default().Printf("<<< Exiting list(ctx=%v)", ctx)
 			return err
 		}
 	}
 
 	logger.V(2).Info("Caches populated", "type", r.typeDescription, "reflector", r.name)
+	logritelog.Default().Printf("<<< Exiting ListAndWatchWithContext(ctx=%v)", ctx)
 	return r.watchWithResync(ctx, w)
 }
 
@@ -512,6 +551,7 @@ func (r *Reflector) ListAndWatchWithContext(ctx context.Context) error {
 // Note that this method is blocking and should be
 // called in a separate goroutine.
 func (r *Reflector) startResync(ctx context.Context, resyncerrc chan error) {
+	logritelog.Default().Printf(">>> Entering startResync(ctx=%v,resyncerrc=%v)", ctx, resyncerrc)
 	logger := klog.FromContext(ctx)
 	resyncCh, cleanup := r.resyncChan()
 	defer func() {
@@ -533,10 +573,12 @@ func (r *Reflector) startResync(ctx context.Context, resyncerrc chan error) {
 		cleanup()
 		resyncCh, cleanup = r.resyncChan()
 	}
+	logritelog.Default().Printf("<<< Exiting startResync(ctx=%v,resyncerrc=%v)", ctx, resyncerrc)
 }
 
 // watchWithResync runs watch with startResync in the background.
 func (r *Reflector) watchWithResync(ctx context.Context, w watch.Interface) error {
+	logritelog.Default().Printf(">>> Entering watchWithResync(ctx=%v,w=%v)", ctx, w)
 	resyncerrc := make(chan error, 1)
 	cancelCtx, cancel := context.WithCancel(ctx)
 	// Waiting for completion of the goroutine is relevant for race detector.
@@ -550,6 +592,7 @@ func (r *Reflector) watchWithResync(ctx context.Context, w watch.Interface) erro
 	wg.Start(func() {
 		r.startResync(cancelCtx, resyncerrc)
 	})
+	logritelog.Default().Printf("<<< Exiting watchWithResync(ctx=%v,w=%v)", ctx, w)
 	return r.watch(ctx, w, resyncerrc)
 }
 
@@ -559,6 +602,7 @@ func (r *Reflector) watchWithResync(ctx context.Context, w watch.Interface) erro
 // If a watch is provided, it will be used, otherwise another will be started.
 // If the watcher has started, it will always be stopped before returning.
 func (r *Reflector) watch(ctx context.Context, w watch.Interface, resyncerrc chan error) error {
+	logritelog.Default().Printf(">>> Entering watch(ctx=%v,w=%v,resyncerrc=%v)", ctx, w, resyncerrc)
 	stopCh := ctx.Done()
 	logger := klog.FromContext(ctx)
 	var err error
@@ -664,6 +708,7 @@ func (r *Reflector) watch(ctx context.Context, w watch.Interface, resyncerrc cha
 					logger.Info("Warning: watch ended with error", "reflector", r.name, "type", r.typeDescription, "err", err)
 				}
 			}
+			logritelog.Default().Printf("<<< Exiting watch(ctx=%v,w=%v,resyncerrc=%v)", ctx, w, resyncerrc)
 			return nil
 		}
 	}
@@ -764,6 +809,9 @@ func (r *Reflector) list(ctx context.Context) error {
 	r.setIsLastSyncResourceVersionUnavailable(false) // list was successful
 	listMetaInterface, err := meta.ListAccessor(list)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering setIsLastSyncResourceVersionUnavailable(isUnavailable=%v)", isUnavailable)
+		logritelog.Default().Printf("setIsLastSyncResourceVersionUnavailable(isUnavailable=%v): r.isLastSyncResourceVersionUnavailable → %v", isUnavailable, r.isLastSyncResourceVersionUnavailable)
+logritelog.Default().Printf("<<< Exiting setIsLastSyncResourceVersionUnavailable(isUnavailable=%v)", isUnavailable)
 		return fmt.Errorf("unable to understand list result %#v: %v", list, err)
 	}
 	resourceVersion = listMetaInterface.GetResourceVersion()
@@ -824,6 +872,8 @@ func (r *Reflector) watchList(ctx context.Context) (watch.Interface, error) {
 			// try to get a consistent snapshot from the watch cache (case 1)
 			r.setIsLastSyncResourceVersionUnavailable(true)
 			return true
+			logritelog.Default().Printf(">>> Entering isExpiredError(err=%v)", err)
+			logritelog.Default().Printf("<<< Exiting isExpiredError(err=%v)", err)
 		}
 		return false
 	}
@@ -909,10 +959,13 @@ func (r *Reflector) watchList(ctx context.Context) (watch.Interface, error) {
 
 // syncWith replaces the store's items with the given list.
 func (r *Reflector) syncWith(items []runtime.Object, resourceVersion string) error {
+	logritelog.Default().Printf(">>> Entering syncWith(items=%v,resourceVersion=%v)", items, resourceVersion)
 	found := make([]interface{}, 0, len(items))
 	for _, item := range items {
 		found = append(found, item)
 	}
+		logritelog.Default().Printf("syncWith(items=%v,resourceVersion=%v): found → %v", items, resourceVersion, found)
+	logritelog.Default().Printf("<<< Exiting syncWith(items=%v,resourceVersion=%v)", items, resourceVersion)
 	return r.store.Replace(found, resourceVersion)
 }
 
@@ -1097,15 +1150,20 @@ loop:
 // LastSyncResourceVersion is the resource version observed when last sync with the underlying store
 // The value returned is not synchronized with access to the underlying store and is not thread-safe
 func (r *Reflector) LastSyncResourceVersion() string {
+	logritelog.Default().Printf(">>> Entering LastSyncResourceVersion()")
 	r.lastSyncResourceVersionMutex.RLock()
 	defer r.lastSyncResourceVersionMutex.RUnlock()
+	logritelog.Default().Printf("<<< Exiting LastSyncResourceVersion()")
 	return r.lastSyncResourceVersion
 }
 
 func (r *Reflector) setLastSyncResourceVersion(v string) {
+	logritelog.Default().Printf(">>> Entering setLastSyncResourceVersion(v=%v)", v)
 	r.lastSyncResourceVersionMutex.Lock()
 	defer r.lastSyncResourceVersionMutex.Unlock()
 	r.lastSyncResourceVersion = v
+	logritelog.Default().Printf("setLastSyncResourceVersion(v=%v): r.lastSyncResourceVersion → %v", v, r.lastSyncResourceVersion)
+logritelog.Default().Printf("<<< Exiting setLastSyncResourceVersion(v=%v)", v)
 }
 
 // relistResourceVersion determines the resource version the reflector should list or relist from.
@@ -1114,6 +1172,7 @@ func (r *Reflector) setLastSyncResourceVersion(v string) {
 // in an HTTP 410 (Gone) status code, returns "" so that the relist will use the latest resource version available in
 // etcd via a quorum read.
 func (r *Reflector) relistResourceVersion() string {
+	logritelog.Default().Printf(">>> Entering relistResourceVersion()")
 	r.lastSyncResourceVersionMutex.RLock()
 	defer r.lastSyncResourceVersionMutex.RUnlock()
 
@@ -1126,6 +1185,7 @@ func (r *Reflector) relistResourceVersion() string {
 	if r.lastSyncResourceVersion == "" {
 		// For performance reasons, initial list performed by reflector uses "0" as resource version to allow it to
 		// be served from the watch cache if it is enabled.
+	logritelog.Default().Printf("<<< Exiting relistResourceVersion()")
 		return "0"
 	}
 	return r.lastSyncResourceVersion
@@ -1133,11 +1193,13 @@ func (r *Reflector) relistResourceVersion() string {
 
 // rewatchResourceVersion determines the resource version the reflector should start streaming from.
 func (r *Reflector) rewatchResourceVersion() string {
+	logritelog.Default().Printf(">>> Entering rewatchResourceVersion()")
 	r.lastSyncResourceVersionMutex.RLock()
 	defer r.lastSyncResourceVersionMutex.RUnlock()
 	if r.isLastSyncResourceVersionUnavailable {
 		// initial stream should return data at the most recent resource version.
 		// the returned data must be consistent i.e. as if served from etcd via a quorum read
+	logritelog.Default().Printf("<<< Exiting rewatchResourceVersion()")
 		return ""
 	}
 	return r.lastSyncResourceVersion
@@ -1152,14 +1214,18 @@ func (r *Reflector) setIsLastSyncResourceVersionUnavailable(isUnavailable bool) 
 }
 
 func isExpiredError(err error) bool {
+	logritelog.Default().Printf(">>> Entering isExpiredError(err=%v)", err)
 	// In Kubernetes 1.17 and earlier, the api server returns both apierrors.StatusReasonExpired and
 	// apierrors.StatusReasonGone for HTTP 410 (Gone) status code responses. In 1.18 the kube server is more consistent
 	// and always returns apierrors.StatusReasonExpired. For backward compatibility we can only remove the apierrors.IsGone
 	// check when we fully drop support for Kubernetes 1.17 servers from reflectors.
+	logritelog.Default().Printf("<<< Exiting isExpiredError(err=%v)", err)
+	logritelog.Default().Printf(">>> Entering Error()")
 	return apierrors.IsResourceExpired(err) || apierrors.IsGone(err)
 }
 
 func isTooLargeResourceVersionError(err error) bool {
+	logritelog.Default().Printf(">>> Entering isTooLargeResourceVersionError(err=%v)", err)
 	if apierrors.HasStatusCause(err, metav1.CauseTypeResourceVersionTooLarge) {
 		return true
 	}
@@ -1184,6 +1250,7 @@ func isTooLargeResourceVersionError(err error) bool {
 
 	// Matches the message returned by api server before 1.17.0
 	if strings.Contains(apierr.Status().Message, "Too large resource version") {
+	logritelog.Default().Printf("<<< Exiting isTooLargeResourceVersionError(err=%v)", err)
 		return true
 	}
 
@@ -1193,12 +1260,14 @@ func isTooLargeResourceVersionError(err error) bool {
 // isWatchErrorRetriable determines if it is safe to retry
 // a watch error retrieved from the server.
 func isWatchErrorRetriable(err error) bool {
+	logritelog.Default().Printf(">>> Entering isWatchErrorRetriable(err=%v)", err)
 	// If this is "connection refused" error, it means that most likely apiserver is not responsive.
 	// It doesn't make sense to re-list all objects because most likely we will be able to restart
 	// watch where we ended.
 	// If that's the case begin exponentially backing off and resend watch request.
 	// Do the same for "429" errors.
 	if utilnet.IsConnectionRefused(err) || apierrors.IsTooManyRequests(err) {
+	logritelog.Default().Printf("<<< Exiting isWatchErrorRetriable(err=%v)", err)
 		return true
 	}
 	return false
@@ -1228,10 +1297,12 @@ type initialEventsEndBookmarkTicker struct {
 //
 // In practice, the reflector exits the watchHandler as soon as the bookmark event is received and calls the t.C() method.
 func newInitialEventsEndBookmarkTicker(logger klog.Logger, name string, c clock.Clock, watchStart time.Time, exitOnWatchListBookmarkReceived bool) *initialEventsEndBookmarkTicker {
+	logritelog.Default().Printf(">>> Entering newInitialEventsEndBookmarkTicker(logger=%v,name=%v,c=%v,watchStart=%v,exitOnWatchListBookmarkReceived=%v)", logger, name, c, watchStart, exitOnWatchListBookmarkReceived)
 	return newInitialEventsEndBookmarkTickerInternal(logger, name, c, watchStart, 10*time.Second, exitOnWatchListBookmarkReceived)
 }
 
 func newInitialEventsEndBookmarkTickerInternal(logger klog.Logger, name string, c clock.Clock, watchStart time.Time, tickInterval time.Duration, exitOnWatchListBookmarkReceived bool) *initialEventsEndBookmarkTicker {
+	logritelog.Default().Printf(">>> Entering newInitialEventsEndBookmarkTickerInternal(logger=%v,name=%v,c=%v,watchStart=%v,tickInterval=%v,exitOnWatchListBookmarkReceived=%v)", logger, name, c, watchStart, tickInterval, exitOnWatchListBookmarkReceived)
 	clockWithTicker, ok := c.(clock.WithTicker)
 	if !ok || !exitOnWatchListBookmarkReceived {
 		if exitOnWatchListBookmarkReceived {
@@ -1253,13 +1324,18 @@ func newInitialEventsEndBookmarkTickerInternal(logger klog.Logger, name string, 
 }
 
 func (t *initialEventsEndBookmarkTicker) observeLastEventTimeStamp(lastEventObserveTime time.Time) {
+	logritelog.Default().Printf(">>> Entering observeLastEventTimeStamp(lastEventObserveTime=%v)", lastEventObserveTime)
+	logritelog.Default().Printf("observeLastEventTimeStamp(lastEventObserveTime=%v): t.lastEventObserveTime → %v", lastEventObserveTime, t.lastEventObserveTime)
+logritelog.Default().Printf("<<< Exiting observeLastEventTimeStamp(lastEventObserveTime=%v)", lastEventObserveTime)
 	t.lastEventObserveTime = lastEventObserveTime
 }
 
 func (t *initialEventsEndBookmarkTicker) warnIfExpired() {
+	logritelog.Default().Printf(">>> Entering warnIfExpired()")
 	if err := t.produceWarningIfExpired(); err != nil {
 		t.logger.Info("Warning: event bookmark expired", "err", err)
 	}
+	logritelog.Default().Printf("<<< Exiting warnIfExpired()")
 }
 
 // produceWarningIfExpired returns an error that represents a warning when
@@ -1267,6 +1343,7 @@ func (t *initialEventsEndBookmarkTicker) warnIfExpired() {
 //
 // Note that this method should be called when t.C() yields a value.
 func (t *initialEventsEndBookmarkTicker) produceWarningIfExpired() error {
+	logritelog.Default().Printf(">>> Entering produceWarningIfExpired()")
 	if _, ok := t.Ticker.(*noopTicker); ok {
 		return nil /*noop ticker*/
 	}
@@ -1277,6 +1354,7 @@ func (t *initialEventsEndBookmarkTicker) produceWarningIfExpired() error {
 	hasBookmarkTimerExpired := elapsedTime >= t.tickInterval
 
 	if !hasBookmarkTimerExpired {
+	logritelog.Default().Printf("<<< Exiting produceWarningIfExpired()")
 		return nil
 	}
 	return fmt.Errorf("%s: hasn't received required bookmark event marking the end of initial events stream, received last event %v ago", t.name, elapsedTime)
@@ -1312,11 +1390,13 @@ var unsupportedTableGVK = map[schema.GroupVersionKind]bool{
 // isUnsupportedTableObject checks whether the given runtime.Object
 // is a "Table" object that belongs to a set of well-known unsupported GroupVersionKinds.
 func isUnsupportedTableObject(rawObject runtime.Object) bool {
+	logritelog.Default().Printf(">>> Entering isUnsupportedTableObject(rawObject=%v)", rawObject)
 	unstructuredObj, ok := rawObject.(*unstructured.Unstructured)
 	if !ok {
 		return false
 	}
 	if unstructuredObj.GetKind() != "Table" {
+	logritelog.Default().Printf("<<< Exiting isUnsupportedTableObject(rawObject=%v)", rawObject)
 		return false
 	}
 
@@ -1324,8 +1404,10 @@ func isUnsupportedTableObject(rawObject runtime.Object) bool {
 }
 
 func isUnsupportedTableListObject(rawObject runtime.Object) (bool, schema.GroupVersionKind) {
+	logritelog.Default().Printf(">>> Entering isUnsupportedTableListObject(rawObject=%v)", rawObject)
 	unstructuredObj, ok := rawObject.(*unstructured.UnstructuredList)
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting isUnsupportedTableListObject(rawObject=%v)", rawObject)
 		return false, schema.GroupVersionKind{}
 	}
 

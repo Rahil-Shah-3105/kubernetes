@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package tracker
+import logritelog "log"
 
 import (
 	"context"
@@ -124,6 +125,7 @@ type Options struct {
 
 // StartTracker creates and initializes informers for a new [Tracker].
 func StartTracker(ctx context.Context, opts Options) (finalT *Tracker, finalErr error) {
+	logritelog.Default().Printf(">>> Entering StartTracker(ctx=%v,opts=%v)", ctx, opts)
 	if !opts.EnableDeviceTaintRules {
 		// Minimal wrapper. All public methods shortcut by calling the underlying informer.
 		return &Tracker{
@@ -134,6 +136,10 @@ func StartTracker(ctx context.Context, opts Options) (finalT *Tracker, finalErr 
 
 	t, err := newTracker(ctx, opts)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in StartTracker(ctx=%v,opts=%v): %v", ctx, opts, err)
+		logritelog.Default().Printf("<<< Exiting StartTracker(ctx=%v,opts=%v)", ctx, opts)
+		logritelog.Default().Printf(">>> Entering newTracker(ctx=%v,opts=%v)", ctx, opts)
+		logritelog.Default().Printf("<<< Exiting newTracker(ctx=%v,opts=%v)", ctx, opts)
 		return nil, err
 	}
 	defer func() {
@@ -184,6 +190,7 @@ func newTracker(ctx context.Context, opts Options) (finalT *Tracker, finalErr er
 
 // initInformers adds event handlers to a tracker constructed with newTracker.
 func (t *Tracker) initInformers(ctx context.Context) error {
+	logritelog.Default().Printf(">>> Entering initInformers(ctx=%v)", ctx)
 	var err error
 	logger := klog.FromContext(ctx)
 	options := cache.HandlerOptions{Logger: &logger}
@@ -195,6 +202,7 @@ func (t *Tracker) initInformers(ctx context.Context) error {
 	}
 	t.resourceSlicesHandle, err = t.resourceSlices.AddTypedEventHandler(sliceHandler, options)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in initInformers(ctx=%v): %v", ctx, err)
 		return fmt.Errorf("add event handler for ResourceSlices: %w", err)
 	}
 
@@ -212,6 +220,7 @@ func (t *Tracker) initInformers(ctx context.Context) error {
 	// closes our own synced channel when they are synced.
 	monitorCtx, cancel := context.WithCancelCause(ctx)
 	t.cancel = cancel
+	logritelog.Default().Printf("initInformers(ctx=%v): t.cancel → %v", ctx, t.cancel)
 	t.wg.Go(func() {
 		for _, handle := range []cache.ResourceEventHandlerRegistration{t.resourceSlicesHandle, t.deviceTaintsHandle} {
 			select {
@@ -224,6 +233,7 @@ func (t *Tracker) initInformers(ctx context.Context) error {
 		close(t.synced)
 	})
 
+	logritelog.Default().Printf("<<< Exiting initInformers(ctx=%v)", ctx)
 	return nil
 }
 
@@ -232,16 +242,20 @@ func (t *Tracker) initInformers(ctx context.Context) error {
 // point is possible and will emit events with up-to-date ResourceSlice
 // objects.
 func (t *Tracker) HasSynced() bool {
+	logritelog.Default().Printf(">>> Entering HasSynced()")
 	select {
 	case <-t.HasSyncedChecker().Done():
 		return true
 	default:
+		logritelog.Default().Printf("<<< Exiting HasSynced()")
 		return false
 	}
 }
 
 func (t *Tracker) HasSyncedChecker() cache.DoneChecker {
+	logritelog.Default().Printf(">>> Entering HasSyncedChecker()")
 	if !t.enableDeviceTaintRules {
+	logritelog.Default().Printf("<<< Exiting HasSyncedChecker()")
 		return t.resourceSlices.HasSyncedChecker()
 	}
 
@@ -253,11 +267,13 @@ type trackerHasSynced struct{ t *Tracker }
 func (s trackerHasSynced) Name() string { return "ResourceSlice tracker" }
 
 func (s trackerHasSynced) Done() <-chan struct{} {
+	logritelog.Default().Printf(">>> Entering Done()")
 	return s.t.synced
 }
 
 // Stop ends all background activity and blocks until that shutdown is complete.
 func (t *Tracker) Stop() {
+	logritelog.Default().Printf(">>> Entering Stop()")
 	if !t.enableDeviceTaintRules {
 		return
 	}
@@ -271,12 +287,15 @@ func (t *Tracker) Stop() {
 	_ = t.deviceTaints.RemoveEventHandler(t.deviceTaintsHandle)
 
 	t.wg.Wait()
+	logritelog.Default().Printf("<<< Exiting Stop()")
 }
 
 // ListPatchedResourceSlices returns all ResourceSlices in the cluster with
 // modifications from DeviceTaints applied.
 func (t *Tracker) ListPatchedResourceSlices() ([]*resourceapi.ResourceSlice, error) {
+	logritelog.Default().Printf(">>> Entering ListPatchedResourceSlices()")
 	if !t.enableDeviceTaintRules {
+	logritelog.Default().Printf("<<< Exiting ListPatchedResourceSlices()")
 		return t.resourceSliceLister.List(labels.Everything())
 	}
 
@@ -292,6 +311,7 @@ func (t *Tracker) ListPatchedResourceSlices() ([]*resourceapi.ResourceSlice, err
 // All currently know ResourceSlices get delivered via Add events
 // before this method returns.
 func (t *Tracker) AddEventHandler(handler cache.ResourceEventHandler) (cache.ResourceEventHandlerRegistration, error) {
+	logritelog.Default().Printf(">>> Entering AddEventHandler(handler=%v)", handler)
 	if !t.enableDeviceTaintRules {
 		return t.resourceSlices.AddEventHandler(handler)
 	}
@@ -311,12 +331,14 @@ func (t *Tracker) AddEventHandler(handler cache.ResourceEventHandler) (cache.Res
 	// The tracker itself provides HasSynced for all registered event handlers.
 	// We don't support removal, so returning the same handle here for all
 	// of them is fine.
+	logritelog.Default().Printf("<<< Exiting AddEventHandler(handler=%v)", handler)
 	return t, nil
 }
 
 // emitEvents delivers all pending events that are in the queue, in the order
 // in which they were stored there (FIFO).
 func (t *Tracker) emitEvents() {
+	logritelog.Default().Printf(">>> Entering emitEvents()")
 	for {
 		t.rwMutex.Lock()
 		deliver, ok := t.eventQueue.ReadOne()
@@ -330,6 +352,7 @@ func (t *Tracker) emitEvents() {
 			deliver()
 		}()
 	}
+	logritelog.Default().Printf("<<< Exiting emitEvents()")
 }
 
 // pushEvent ensures that all currently registered event handlers get
@@ -339,6 +362,7 @@ func (t *Tracker) emitEvents() {
 // For a delete event, newObj is nil. For an add, oldObj is nil.
 // An update has both as non-nil.
 func (t *Tracker) pushEvent(oldObj, newObj any) {
+	logritelog.Default().Printf(">>> Entering pushEvent(oldObj=%v,newObj=%v)", oldObj, newObj)
 	t.rwMutex.Lock()
 	defer t.rwMutex.Unlock()
 	for _, handler := range t.eventHandlers {
@@ -356,9 +380,11 @@ func (t *Tracker) pushEvent(oldObj, newObj any) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting pushEvent(oldObj=%v,newObj=%v)", oldObj, newObj)
 }
 
 func sliceDriverPoolDeviceIndexFunc(slice *resourceapi.ResourceSlice) ([]string, error) {
+	logritelog.Default().Printf(">>> Entering sliceDriverPoolDeviceIndexFunc(slice=%v)", slice)
 	drivers := []string{
 		anyDriver,
 		slice.Spec.Driver,
@@ -372,32 +398,40 @@ func sliceDriverPoolDeviceIndexFunc(slice *resourceapi.ResourceSlice) ([]string,
 		for _, pool := range pools {
 			indexValues = append(indexValues, deviceID(driver, pool, anyDevice))
 			for _, device := range slice.Spec.Devices {
+			logritelog.Default().Printf("sliceDriverPoolDeviceIndexFunc(slice=%v): indexValues → %v", slice, indexValues)
 				indexValues = append(indexValues, deviceID(driver, pool, device.Name))
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting sliceDriverPoolDeviceIndexFunc(slice=%v)", slice)
 	return indexValues, nil
 }
 
 func driverPoolDeviceIndexPatchKey(patch *resourceapi.DeviceTaintRule) string {
+	logritelog.Default().Printf(">>> Entering driverPoolDeviceIndexPatchKey(patch=%v)", patch)
 	deviceSelector := ptr.Deref(patch.Spec.DeviceSelector, resourceapi.DeviceTaintSelector{})
 	driverKey := ptr.Deref(deviceSelector.Driver, anyDriver)
 	poolKey := ptr.Deref(deviceSelector.Pool, anyPool)
 	deviceKey := ptr.Deref(deviceSelector.Device, anyDevice)
+	logritelog.Default().Printf("<<< Exiting driverPoolDeviceIndexPatchKey(patch=%v)", patch)
 	return deviceID(driverKey, poolKey, deviceKey)
 }
 
 func (t *Tracker) sliceNamesForRule(ctx context.Context, rule *resourceapi.DeviceTaintRule) []string {
+	logritelog.Default().Printf(">>> Entering sliceNamesForRule(ctx=%v,rule=%v)", ctx, rule)
 	key := driverPoolDeviceIndexPatchKey(rule)
 	sliceNames, err := t.resourceSlices.GetIndexer().IndexKeys(driverPoolDeviceIndexName, key)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in sliceNamesForRule(ctx=%v,rule=%v): %v", ctx, rule, err)
 		t.handleError(ctx, err, "failed listing ResourceSlices for driver/pool/device key", "key", key)
+	logritelog.Default().Printf("<<< Exiting sliceNamesForRule(ctx=%v,rule=%v)", ctx, rule)
 		return nil
 	}
 	return sliceNames
 }
 
 func (t *Tracker) resourceSliceAdd(ctx context.Context) func(*resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering resourceSliceAdd(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	return func(slice *resourceapi.ResourceSlice) {
 		if loggerV := logger.V(6); loggerV.Enabled() {
@@ -407,9 +441,11 @@ func (t *Tracker) resourceSliceAdd(ctx context.Context) func(*resourceapi.Resour
 		}
 		t.syncSlice(ctx, slice.Name, true)
 	}
+	logritelog.Default().Printf("<<< Exiting resourceSliceAdd(ctx=%v)", ctx)
 }
 
 func (t *Tracker) resourceSliceUpdate(ctx context.Context) func(_, _ *resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering resourceSliceUpdate(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	return func(oldSlice, newSlice *resourceapi.ResourceSlice) {
 		if loggerV := logger.V(6); loggerV.Enabled() {
@@ -421,17 +457,21 @@ func (t *Tracker) resourceSliceUpdate(ctx context.Context) func(_, _ *resourceap
 		}
 		t.syncSlice(ctx, newSlice.Name, true)
 	}
+	logritelog.Default().Printf("<<< Exiting resourceSliceUpdate(ctx=%v)", ctx)
 }
 
 func (t *Tracker) resourceSliceDelete(ctx context.Context) func(resourceinformers.DeletedResourceSlice) {
+	logritelog.Default().Printf(">>> Entering resourceSliceDelete(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	return func(deletedSlice resourceinformers.DeletedResourceSlice) {
 		logger.V(5).Info("ResourceSlice deleted", "slice", klog.KObj(deletedSlice))
 		t.syncSlice(ctx, deletedSlice.GetName(), true)
 	}
+	logritelog.Default().Printf("<<< Exiting resourceSliceDelete(ctx=%v)", ctx)
 }
 
 func (t *Tracker) deviceTaintAdd(ctx context.Context) func(*resourceapi.DeviceTaintRule) {
+	logritelog.Default().Printf(">>> Entering deviceTaintAdd(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	return func(rule *resourceapi.DeviceTaintRule) {
 		if loggerV := logger.V(6); loggerV.Enabled() {
@@ -443,9 +483,11 @@ func (t *Tracker) deviceTaintAdd(ctx context.Context) func(*resourceapi.DeviceTa
 			t.syncSlice(ctx, sliceName, false)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting deviceTaintAdd(ctx=%v)", ctx)
 }
 
 func (t *Tracker) deviceTaintUpdate(ctx context.Context) func(_, _ *resourceapi.DeviceTaintRule) {
+	logritelog.Default().Printf(">>> Entering deviceTaintUpdate(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	return func(oldRule, newRule *resourceapi.DeviceTaintRule) {
 		if loggerV := logger.V(6); loggerV.Enabled() {
@@ -464,9 +506,11 @@ func (t *Tracker) deviceTaintUpdate(ctx context.Context) func(_, _ *resourceapi.
 			t.syncSlice(ctx, sliceName, false)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting deviceTaintUpdate(ctx=%v)", ctx)
 }
 
 func (t *Tracker) deviceTaintDelete(ctx context.Context) func(resourceinformers.DeletedDeviceTaintRule) {
+	logritelog.Default().Printf(">>> Entering deviceTaintDelete(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	return func(deletedRule resourceinformers.DeletedDeviceTaintRule) {
 		logger.V(5).Info("DeviceTaintRule deleted", "deviceTaintRule", klog.KObj(deletedRule))
@@ -482,6 +526,7 @@ func (t *Tracker) deviceTaintDelete(ctx context.Context) func(resourceinformers.
 			t.syncSlice(ctx, sliceName, false)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting deviceTaintDelete(ctx=%v)", ctx)
 }
 
 // syncSlice updates the slice with the given name, applying
@@ -490,6 +535,7 @@ func (t *Tracker) deviceTaintDelete(ctx context.Context) func(resourceinformers.
 // is set when syncSlice is triggered by a ResourceSlice event to avoid
 // doing costly DeepEqual comparisons where possible.
 func (t *Tracker) syncSlice(ctx context.Context, name string, sendEvent bool) {
+	logritelog.Default().Printf(">>> Entering syncSlice(ctx=%v,name=%v,sendEvent=%v)", ctx, name, sendEvent)
 	defer t.emitEvents()
 
 	logger := klog.FromContext(ctx)
@@ -497,8 +543,10 @@ func (t *Tracker) syncSlice(ctx context.Context, name string, sendEvent bool) {
 	ctx = klog.NewContext(ctx, logger)
 	logger.V(5).Info("syncing ResourceSlice")
 
+	logritelog.Default().Printf("syncSlice(ctx=%v,name=%v,sendEvent=%v): logger → %v", ctx, name, sendEvent, logger)
 	obj, sliceExists, err := t.resourceSlices.GetIndexer().GetByKey(name)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in syncSlice(ctx=%v,name=%v,sendEvent=%v): %v", ctx, name, sendEvent, err)
 		t.handleError(ctx, err, "failed to lookup existing resource slice", "resourceslice", name)
 		return
 	}
@@ -536,6 +584,9 @@ func (t *Tracker) syncSlice(ctx context.Context, name string, sendEvent bool) {
 	patchedSlice, err := t.applyPatches(ctx, slice, patches)
 	if err != nil {
 		t.handleError(ctx, err, "failed to apply patches to ResourceSlice", "resourceslice", klog.KObj(slice))
+		logritelog.Default().Printf(">>> Entering applyPatches(ctx=%v,slice=%v,taintRules=%v)", ctx, slice, taintRules)
+		logritelog.Default().Printf("applyPatches(ctx=%v,slice=%v,taintRules=%v): deviceName → %v", ctx, slice, taintRules, deviceName)
+		logritelog.Default().Printf("<<< Exiting applyPatches(ctx=%v,slice=%v,taintRules=%v)", ctx, slice, taintRules)
 		return
 	}
 
@@ -553,6 +604,7 @@ func (t *Tracker) syncSlice(ctx context.Context, name string, sendEvent bool) {
 
 	err = t.patchedResourceSlices.Add(patchedSlice)
 	if err != nil {
+	logritelog.Default().Printf("syncSlice(ctx=%v,name=%v,sendEvent=%v): err → %v", ctx, name, sendEvent, err)
 		t.handleError(ctx, err, "failed to add patched resource slice to cache", "resourceslice", klog.KObj(patchedSlice))
 		return
 	}
@@ -565,6 +617,7 @@ func (t *Tracker) syncSlice(ctx context.Context, name string, sendEvent bool) {
 	} else {
 		logger.V(5).Info("ResourceSlice synced")
 	}
+	logritelog.Default().Printf("<<< Exiting syncSlice(ctx=%v,name=%v,sendEvent=%v)", ctx, name, sendEvent)
 }
 
 func (t *Tracker) applyPatches(ctx context.Context, slice *resourceapi.ResourceSlice, taintRules []*resourceapi.DeviceTaintRule) (*resourceapi.ResourceSlice, error) {
@@ -611,6 +664,7 @@ func (t *Tracker) applyPatches(ctx context.Context, slice *resourceapi.ResourceS
 }
 
 func taintsEqual(a, b resourceapi.DeviceTaint) bool {
+	logritelog.Default().Printf(">>> Entering taintsEqual(a=%v,b=%v)", a, b)
 	return a.Key == b.Key &&
 		a.Effect == b.Effect &&
 		a.Value == b.Value &&
@@ -618,6 +672,7 @@ func taintsEqual(a, b resourceapi.DeviceTaint) bool {
 }
 
 func deviceID(driver, pool, device string) string {
+	logritelog.Default().Printf(">>> Entering deviceID(driver=%v,pool=%v,device=%v)", driver, pool, device)
 	return driver + "/" + pool + "/" + device
 }
 

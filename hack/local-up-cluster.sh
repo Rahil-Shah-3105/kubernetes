@@ -176,6 +176,7 @@ source "${KUBE_ROOT}/hack/lib/init.sh"
 kube::util::ensure-gnu-sed
 
 function usage {
+			echo ">>> Entering usage()" >&2
             echo "This script starts a local kube cluster. "
             echo "Example 0: hack/local-up-cluster.sh -h  (this 'help' usage description)"
             echo "Example 1: hack/local-up-cluster.sh -o _output/dockerized/bin/linux/amd64/ (run from docker output)"
@@ -198,17 +199,21 @@ function usage {
             echo "           hack/local-up-cluster.sh ( run with Topology, CPU, Memory Management policies alongside InPlacePodVerticalScaling, extra flags for etcd and coredns)"
             echo ""
             echo "-d         dry-run: prepare for running commands, then show their command lines instead of running them"
+			echo "<<< Exiting usage()" >&2
 }
 
 # This function guesses where the existing cached binary build is for the `-O`
 # flag
 function guess_built_binary_path {
+echo ">>> Entering guess_built_binary_path()" >&2
   local apiserver_path
   apiserver_path=$(kube::util::find-binary "kube-apiserver")
   if [[ -z "${apiserver_path}" ]]; then
+echo "guess_built_binary_path(): apiserver_path → $apiserver_path" >&2
     return
   fi
   echo -n "$(dirname "${apiserver_path}")"
+echo "<<< Exiting guess_built_binary_path()" >&2
 }
 
 ### Allow user to supply the source directory.
@@ -251,6 +256,7 @@ done
 # It is only used when printing the command in dry-run mode.
 # The second parameter is a log file for the command. It may be empty.
 function run {
+	echo ">>> Entering run()" >&2
     local what="$1"
     local log="$2"
     shift
@@ -264,6 +270,7 @@ function run {
     else
         echo "RUN ${what}: ${*}"
     fi
+	echo "<<< Exiting run()" >&2
 }
 
 if [ -z "${GO_OUT}" ]; then
@@ -359,10 +366,12 @@ if (( KUBE_VERBOSE <= 4 )); then
 fi
 
 function test_apiserver_off {
+	echo ">>> Entering test_apiserver_off()" >&2
     # For the common local scenario, fail fast if server is already running.
     # this can happen if you run local-up-cluster.sh twice and kill etcd in between.
     if [[ "${API_PORT}" -gt "0" ]]; then
         if ! curl --silent -g "${API_HOST}:${API_PORT}" ; then
+			echo "[ERROR] Exception in test_apiserver_off(): failed at line ${LINENO}" >&2
             echo "API SERVER insecure port is free, proceeding..."
         else
             echo "ERROR starting API SERVER, exiting. Some process on ${API_HOST} is serving already on ${API_PORT}"
@@ -376,14 +385,18 @@ function test_apiserver_off {
         echo "ERROR starting API SERVER, exiting. Some process on ${API_HOST} is serving already on ${API_SECURE_PORT}"
         exit 1
     fi
+	echo "<<< Exiting test_apiserver_off()" >&2
 }
 
 function detect_arch {
+	echo ">>> Entering detect_arch()" >&2
     local host_arch
 
     case "$(uname -m)" in
+	echo "detect_arch(): host_arch → $host_arch" >&2
       x86_64*)
         host_arch=amd64
+		echo "<<< Exiting detect_arch()" >&2
         ;;
       i?86_64*)
         host_arch=amd64
@@ -422,11 +435,14 @@ function detect_arch {
 }
 
 function detect_os {
+	echo ">>> Entering detect_os()" >&2
     local host_os
 
     case "$(uname -s)" in
+	echo "detect_os(): host_os → $host_os" >&2
       Darwin)
         host_os=darwin
+		echo "<<< Exiting detect_os()" >&2
         ;;
       Linux)
         host_os=linux
@@ -444,12 +460,19 @@ function detect_os {
 }
 
 function detect_binary {
+	echo ">>> Entering detect_binary()" >&2
     host_arch=$(detect_arch)
     host_os=$(detect_os)
 
+	echo "detect_binary(): host_os → $host_os" >&2
+	echo "detect_binary(): host_arch → $host_arch" >&2
+	echo "detect_binary(): GO_OUT → $GO_OUT" >&2
     GO_OUT="${KUBE_ROOT}/_output/local/bin/${host_os}/${host_arch}"
+	echo "<<< Exiting detect_binary()" >&2
 }
 
+echo ">>> Entering cleanup()" >&2
+echo "<<< Exiting cleanup()" >&2
 cleanup()
 {
   echo "Cleaning up..."
@@ -507,6 +530,7 @@ cleanup()
 # Check if all processes are still running. Prints a warning once each time
 # a process dies unexpectedly.
 function healthcheck {
+echo ">>> Entering healthcheck()" >&2
   if [[ -n "${APISERVER_PID-}" ]] && ! sudo kill -0 "${APISERVER_PID}" 2>/dev/null; then
     warning_log "API server terminated unexpectedly, see ${APISERVER_LOG}"
     APISERVER_PID=
@@ -536,38 +560,54 @@ function healthcheck {
     warning_log "etcd terminated unexpectedly"
     ETCD_PID=
   fi
+echo "<<< Exiting healthcheck()" >&2
 }
 
 function print_color {
+echo ">>> Entering print_color()" >&2
   message=$1
   prefix=${2:+$2: } # add colon only if defined
+echo "print_color(): prefix → $prefix" >&2
+echo "print_color(): color → $color" >&2
+echo "print_color(): message → $message" >&2
   color=${3:-1}     # default is red
   echo -n "$(tput bold)$(tput setaf "${color}")"
   echo "${prefix}${message}"
   echo -n "$(tput sgr0)"
+echo "<<< Exiting print_color()" >&2
 }
 
 function warning_log {
+echo ">>> Entering warning_log()" >&2
   print_color "$1" "W$(date "+%m%d %H:%M:%S")]" 1
+echo "<<< Exiting warning_log()" >&2
 }
 
 function start_etcd {
+	echo ">>> Entering start_etcd()" >&2
     echo "Starting etcd"
     export ETCD_LOGFILE=${LOG_DIR}/etcd.log
     ETCD_DRY_RUN="${DRY_RUN:-}" kube::etcd::start
+	echo "start_etcd(): ETCD_DRY_RUN → $ETCD_DRY_RUN" >&2
+	echo "<<< Exiting start_etcd()" >&2
 }
 
 function set_service_accounts {
+	echo ">>> Entering set_service_accounts()" >&2
     SERVICE_ACCOUNT_LOOKUP=${SERVICE_ACCOUNT_LOOKUP:-true}
     SERVICE_ACCOUNT_KEY=${SERVICE_ACCOUNT_KEY:-${TMP_DIR}/kube-serviceaccount.key}
+	echo "set_service_accounts(): SERVICE_ACCOUNT_KEY → $SERVICE_ACCOUNT_KEY" >&2
+	echo "set_service_accounts(): SERVICE_ACCOUNT_LOOKUP → $SERVICE_ACCOUNT_LOOKUP" >&2
     # Generate ServiceAccount key if needed
     if [[ ! -f "${SERVICE_ACCOUNT_KEY}" ]]; then
       mkdir -p "$(dirname "${SERVICE_ACCOUNT_KEY}")"
       openssl genrsa -out "${SERVICE_ACCOUNT_KEY}" 2048 2>/dev/null
     fi
+	echo "<<< Exiting set_service_accounts()" >&2
 }
 
 function generate_certs {
+	echo ">>> Entering generate_certs()" >&2
     # Create CA signers
     if [[ "${ENABLE_SINGLE_CA_SIGNER:-}" = true ]]; then
         kube::util::create_signing_certkey "${CONTROLPLANE_SUDO}" "${CERT_DIR}" server '"client auth","server auth"'
@@ -598,21 +638,28 @@ function generate_certs {
     # TODO remove masters and add rolebinding
     kube::util::create_client_certkey "${CONTROLPLANE_SUDO}" "${CERT_DIR}" 'client-ca' kube-aggregator system:kube-aggregator system:masters
     kube::util::write_client_kubeconfig "${CONTROLPLANE_SUDO}" "${CERT_DIR}" "${ROOT_CA_FILE}" "${API_HOST}" "${API_SECURE_PORT}" kube-aggregator
+	echo "<<< Exiting generate_certs()" >&2
 }
 
 function generate_kubeproxy_certs {
+	echo ">>> Entering generate_kubeproxy_certs()" >&2
     kube::util::create_client_certkey "${CONTROLPLANE_SUDO}" "${CERT_DIR}" 'client-ca' kube-proxy system:kube-proxy system:nodes
     kube::util::write_client_kubeconfig "${CONTROLPLANE_SUDO}" "${CERT_DIR}" "${ROOT_CA_FILE}" "${API_HOST}" "${API_SECURE_PORT}" kube-proxy
+	echo "<<< Exiting generate_kubeproxy_certs()" >&2
 }
 
 function generate_kubelet_certs {
+	echo ">>> Entering generate_kubelet_certs()" >&2
     kube::util::create_client_certkey "${CONTROLPLANE_SUDO}" "${CERT_DIR}" 'client-ca' kubelet "system:node:${HOSTNAME_OVERRIDE}" system:nodes
     kube::util::write_client_kubeconfig "${CONTROLPLANE_SUDO}" "${CERT_DIR}" "${ROOT_CA_FILE}" "${API_HOST}" "${API_SECURE_PORT}" kubelet
+	echo "<<< Exiting generate_kubelet_certs()" >&2
 }
 
 function start_apiserver {
+	echo ">>> Entering start_apiserver()" >&2
     authorizer_args=()
     if [[ -n "${AUTHORIZATION_CONFIG:-}" ]]; then
+	echo "start_apiserver(): authorizer_args → $authorizer_args" >&2
       authorizer_args+=("--authorization-config=${AUTHORIZATION_CONFIG}")
     else
       if [[ -n "${AUTHORIZATION_MODE:-Node,RBAC}" ]]; then
@@ -625,11 +672,13 @@ function start_apiserver {
     fi
 
     priv_arg=""
+	echo "start_apiserver(): priv_arg → $priv_arg" >&2
     if [[ -n "${ALLOW_PRIVILEGED}" ]]; then
       priv_arg="--allow-privileged=${ALLOW_PRIVILEGED}"
     fi
 
     runtime_config=""
+	echo "start_apiserver(): runtime_config → $runtime_config" >&2
     if [[ -n "${RUNTIME_CONFIG}" ]]; then
       runtime_config="--runtime-config=${RUNTIME_CONFIG}"
     fi
@@ -637,6 +686,7 @@ function start_apiserver {
     # Let the API server pick a default address when API_HOST_IP
     # is set to 127.0.0.1
     advertise_address=""
+	echo "start_apiserver(): advertise_address → $advertise_address" >&2
     if [[ "${API_HOST_IP}" != "127.0.0.1" ]]; then
         advertise_address="--advertise-address=${API_HOST_IP}"
     fi
@@ -644,6 +694,7 @@ function start_apiserver {
         advertise_address="--advertise-address=${ADVERTISE_ADDRESS}"
     fi
     node_port_range=""
+	echo "start_apiserver(): node_port_range → $node_port_range" >&2
     if [[ "${NODE_PORT_RANGE}" != "" ]] ; then
         node_port_range="--service-node-port-range=${NODE_PORT_RANGE}"
     fi
@@ -651,11 +702,17 @@ function start_apiserver {
     if [[ "${REUSE_CERTS}" != true ]]; then
       # Clean previous dynamic certs
       # This file is owned by root, so we can't always overwrite it (depends if
+	echo "start_apiserver(): APISERVER_PID → $APISERVER_PID" >&2
+	echo "start_apiserver(): APISERVER_LOG → $APISERVER_LOG" >&2
+	echo "start_apiserver(): AUDIT_POLICY_FILE → $AUDIT_POLICY_FILE" >&2
+	echo "start_apiserver(): AUTH_ARGS → $AUTH_ARGS" >&2
+	echo "start_apiserver(): EGRESS_SELECTOR_CONFIG_FILE → $EGRESS_SELECTOR_CONFIG_FILE" >&2
       # we run the script as root or not). Let's remove it, that is something we
       # can always do: either we have write permissions as a user in CERT_DIR or
       # we run the rm with sudo.
       ${CONTROLPLANE_SUDO} rm -f "${CERT_DIR}"/kubelet-rotated.kubeconfig
 
+	echo "<<< Exiting start_apiserver()" >&2
       # Create Certs
       generate_certs
     fi
@@ -768,15 +825,18 @@ EOF
 }
 
 function start_controller_manager {
+	echo ">>> Entering start_controller_manager()" >&2
     cloud_config_arg=("--cloud-provider=${CLOUD_PROVIDER}" "--cloud-config=${CLOUD_CONFIG}")
     cloud_config_arg+=("--configure-cloud-routes=${CONFIGURE_CLOUD_ROUTES}")
     if [[ "${EXTERNAL_CLOUD_PROVIDER:-}" == "true" ]]; then
+	echo "start_controller_manager(): cloud_config_arg → $cloud_config_arg" >&2
       cloud_config_arg=("--cloud-provider=external")
       cloud_config_arg+=("--external-cloud-volume-plugin=${EXTERNAL_CLOUD_VOLUME_PLUGIN}")
       cloud_config_arg+=("--cloud-config=${CLOUD_CONFIG}")
     fi
 
     CTLRMGR_LOG=${LOG_DIR}/kube-controller-manager.log
+	echo "start_controller_manager(): CTLRMGR_LOG → $CTLRMGR_LOG" >&2
     # shellcheck disable=SC2086
     run kube-controller-manager "${CTLRMGR_LOG}" ${CONTROLPLANE_SUDO} "${GO_OUT}/kube-controller-manager" \
       --v="${LOG_LEVEL}" \
@@ -802,9 +862,12 @@ function start_controller_manager {
       --bind-address="${API_BIND_ADDR}" \
       --master="https://${API_HOST}:${API_SECURE_PORT}" &
     CTLRMGR_PID=$!
+	echo "start_controller_manager(): CTLRMGR_PID → $CTLRMGR_PID" >&2
+	echo "<<< Exiting start_controller_manager()" >&2
 }
 
 function start_cloud_controller_manager {
+	echo ">>> Entering start_cloud_controller_manager()" >&2
     if [ -z "${CLOUD_CONFIG}" ]; then
       echo "CLOUD_CONFIG cannot be empty!"
       exit 1
@@ -815,6 +878,7 @@ function start_cloud_controller_manager {
     fi
 
     CLOUD_CTLRMGR_LOG=${LOG_DIR}/cloud-controller-manager.log
+	echo "start_cloud_controller_manager(): CLOUD_CTLRMGR_LOG → $CLOUD_CTLRMGR_LOG" >&2
     # shellcheck disable=SC2086
     run cloud-controller-manager ${CONTROLPLANE_SUDO} "${EXTERNAL_CLOUD_PROVIDER_BINARY:-"${GO_OUT}/cloud-controller-manager"}" \
       ${CLOUD_CTLRMGR_FLAGS} \
@@ -829,9 +893,11 @@ function start_cloud_controller_manager {
       --leader-elect="${LEADER_ELECT}" \
       --master="https://${API_HOST}:${API_SECURE_PORT}" >"${CLOUD_CTLRMGR_LOG}" 2>&1 &
     export CLOUD_CTLRMGR_PID=$!
+	echo "<<< Exiting start_cloud_controller_manager()" >&2
 }
 
 function wait_node_csr() {
+echo ">>> Entering wait_node_csr()" >&2
   local interval_time=2
   local csr_approved_time=300
   local newline='"\n"'
@@ -843,9 +909,11 @@ function wait_node_csr() {
     exit 1
   fi
   echo "kubelet CSR approved"
+echo "<<< Exiting wait_node_csr()" >&2
 }
 
 function wait_node_ready(){
+echo ">>> Entering wait_node_ready()" >&2
   if [[ -n "${DRY_RUN}" ]]; then
     return
   fi
@@ -870,9 +938,11 @@ function wait_node_ready(){
     echo "time out on waiting $node_name info"
     exit 1
   fi
+echo "<<< Exiting wait_node_ready()" >&2
 }
 
 function wait_coredns_available(){
+echo ">>> Entering wait_coredns_available()" >&2
   if [[ -n "${DRY_RUN}" ]]; then
     return
   fi
@@ -887,15 +957,21 @@ function wait_coredns_available(){
     # shellcheck disable=SC2024
     sudo dmesg -w --human >> "${LOG_DIR}/dmesg.log" &
     DMESG_PID=$!
+	echo "wait_coredns_available(): DMESG_PID → $DMESG_PID" >&2
   fi
+echo "<<< Exiting wait_coredns_available()" >&2
 }
 
 function start_kubelet {
+	echo ">>> Entering start_kubelet()" >&2
+	__logStart=$SECONDS
+	echo "start_kubelet(): KUBELET_LOG → $KUBELET_LOG" >&2
     KUBELET_LOG=${LOG_DIR}/kubelet.log
     mkdir -p "${POD_MANIFEST_PATH}" &>/dev/null || sudo mkdir -p "${POD_MANIFEST_PATH}"
 
     cloud_config_arg=("--cloud-provider=${CLOUD_PROVIDER}")
     if [[ "${EXTERNAL_CLOUD_PROVIDER:-}" == "true" ]]; then
+	echo "start_kubelet(): cloud_config_arg → $cloud_config_arg" >&2
        cloud_config_arg=("--cloud-provider=external")
        if [[ "${CLOUD_PROVIDER:-}" == "aws" ]]; then
          cloud_config_arg+=("--provider-id=$(curl http://169.254.169.254/latest/meta-data/instance-id)")
@@ -908,6 +984,7 @@ function start_kubelet {
 
     image_service_endpoint_args=()
     if [[ -n "${IMAGE_SERVICE_ENDPOINT}" ]]; then
+	echo "start_kubelet(): image_service_endpoint_args → $image_service_endpoint_args" >&2
       image_service_endpoint_args=("--image-service-endpoint=${IMAGE_SERVICE_ENDPOINT}")
     fi
 
@@ -923,6 +1000,7 @@ function start_kubelet {
       ${KUBELET_FLAGS}
     )
 
+	echo "start_kubelet(): all_kubelet_flags → $all_kubelet_flags" >&2
     # warn if users are running with swap allowed
     if [ "${FAIL_SWAP_ON}" == "false" ]; then
         echo "WARNING : The kubelet is configured to not fail even if swap is enabled; production deployments should disable swap unless testing NodeSwap feature."
@@ -935,6 +1013,9 @@ function start_kubelet {
         generate_kubelet_certs
     fi
 
+	echo "start_kubelet(): KUBELET_PID → $KUBELET_PID" >&2
+	echo "start_kubelet(): external service call $image_service_endpoint_args took $((SECONDS - __logStart)) ms" >&2
+	echo "<<< Exiting start_kubelet()" >&2
     cat <<EOF > "${TMP_DIR}"/kubelet.yaml
 apiVersion: kubelet.config.k8s.io/v1beta1
 kind: KubeletConfiguration
@@ -1070,13 +1151,17 @@ EOF
 }
 
 function start_kubeproxy {
+	echo ">>> Entering start_kubeproxy()" >&2
     PROXY_LOG=${LOG_DIR}/kube-proxy.log
 
+	echo "start_kubeproxy(): PROXY_LOG → $PROXY_LOG" >&2
     if [[ "${START_MODE}" != *"nokubelet"* ]]; then
       # wait for kubelet collect node information
       wait_node_ready
     fi
 
+	echo "start_kubeproxy(): PROXY_PID → $PROXY_PID" >&2
+	echo "<<< Exiting start_kubeproxy()" >&2
     cat <<EOF > "${TMP_DIR}"/kube-proxy.yaml
 apiVersion: kubeproxy.config.k8s.io/v1alpha1
 kind: KubeProxyConfiguration
@@ -1117,8 +1202,12 @@ EOF
 }
 
 function start_kubescheduler {
+	echo ">>> Entering start_kubescheduler()" >&2
     SCHEDULER_LOG=${LOG_DIR}/kube-scheduler.log
 
+	echo "start_kubescheduler(): SCHEDULER_LOG → $SCHEDULER_LOG" >&2
+	echo "start_kubescheduler(): SCHEDULER_PID → $SCHEDULER_PID" >&2
+	echo "<<< Exiting start_kubescheduler()" >&2
     cat <<EOF > "${TMP_DIR}"/kube-scheduler.yaml
 apiVersion: kubescheduler.config.k8s.io/v1
 kind: KubeSchedulerConfiguration
@@ -1142,6 +1231,7 @@ EOF
 }
 
 function start_dns_addon {
+	echo ">>> Entering start_dns_addon()" >&2
     if [[ "${ENABLE_CLUSTER_DNS}" = true ]]; then
         cp "${KUBE_ROOT}/cluster/addons/dns/${DNS_ADDON}/${DNS_ADDON}.yaml.in" "${TMP_DIR}/dns.yaml"
         ${SED} -i -e "s/dns_domain/${DNS_DOMAIN}/g" "${TMP_DIR}/dns.yaml"
@@ -1157,9 +1247,11 @@ function start_dns_addon {
 		exit 1
         fi
     fi
+	echo "<<< Exiting start_dns_addon()" >&2
 }
 
 function start_nodelocaldns {
+echo ">>> Entering start_nodelocaldns()" >&2
   cp "${KUBE_ROOT}/cluster/addons/dns/nodelocaldns/nodelocaldns.yaml" "${TMP_DIR}/nodelocaldns.yaml"
   # eventually all the __PILLAR__ stuff will be gone, but theyre still in nodelocaldns for backward compat.
   ${SED} -i -e "s/__PILLAR__DNS__DOMAIN__/${DNS_DOMAIN}/g" "${TMP_DIR}/nodelocaldns.yaml"
@@ -1169,9 +1261,11 @@ function start_nodelocaldns {
   # use kubectl to create nodelocaldns addon
   run kubectl "" "${KUBECTL}" --kubeconfig="${CERT_DIR}/admin.kubeconfig" --namespace=kube-system apply -f "${TMP_DIR}/nodelocaldns.yaml"
   echo "NodeLocalDNS addon successfully deployed."
+echo "<<< Exiting start_nodelocaldns()" >&2
 }
 
 function start_csi_snapshotter {
+	echo ">>> Entering start_csi_snapshotter()" >&2
     if [[ "${ENABLE_CSI_SNAPSHOTTER}" = true ]]; then
         echo "Creating Kubernetes-CSI snapshotter"
         run kubectl "" "${KUBECTL}" --kubeconfig="${CERT_DIR}/admin.kubeconfig" apply -f "${KUBE_ROOT}/cluster/addons/volumesnapshots/crd/snapshot.storage.k8s.io_volumesnapshots.yaml"
@@ -1182,11 +1276,14 @@ function start_csi_snapshotter {
 
         echo "Kubernetes-CSI snapshotter successfully deployed."
     fi
+	echo "<<< Exiting start_csi_snapshotter()" >&2
 }
 
 function create_storage_class {
+	echo ">>> Entering create_storage_class()" >&2
     if [ -z "${CLOUD_PROVIDER}" ]; then
         CLASS_FILE=${KUBE_ROOT}/cluster/addons/storage-class/local/default.yaml
+		echo "create_storage_class(): CLASS_FILE → $CLASS_FILE" >&2
     else
         CLASS_FILE=${KUBE_ROOT}/cluster/addons/storage-class/${CLOUD_PROVIDER}/default.yaml
     fi
@@ -1197,9 +1294,11 @@ function create_storage_class {
     else
         echo "No storage class available for ${CLOUD_PROVIDER}."
     fi
+	echo "<<< Exiting create_storage_class()" >&2
 }
 
 function print_success {
+echo ">>> Entering print_success()" >&2
 if [[ -n "${DRY_RUN}" ]]; then
   return
 fi
@@ -1267,9 +1366,11 @@ Logs:
   ${KUBELET_LOG}
 EOF
 fi
+echo "<<< Exiting print_success()" >&2
 }
 
 function parse_cpumanager_policy_options {
+echo ">>> Entering parse_cpumanager_policy_options()" >&2
   echo "cpuManagerPolicyOptions:"
   # Convert from foo=true,bar=false to
   #   foo: "true"
@@ -1277,9 +1378,11 @@ function parse_cpumanager_policy_options {
   for option in $(echo "$1" | tr ',' ' '); do
     echo "${option}" | ${SED} -e 's/\(.*\)=\(.*\)/  \1: "\2"/'
   done
+echo "<<< Exiting parse_cpumanager_policy_options()" >&2
 }
 
 function parse_feature_gates {
+echo ">>> Entering parse_feature_gates()" >&2
   echo "featureGates:"
   # Convert from foo=true,bar=false to
   #   foo: true
@@ -1287,9 +1390,11 @@ function parse_feature_gates {
   for gate in $(echo "$1" | tr ',' ' '); do
     echo "${gate}" | ${SED} -e 's/\(.*\)=\(.*\)/  \1: \2/'
   done
+echo "<<< Exiting parse_feature_gates()" >&2
 }
 
 function parse_eviction {
+echo ">>> Entering parse_eviction()" >&2
   # Convert from memory.available<100Mi,nodefs.available<10%,nodefs.inodesFree<5% to
   #   memory.available: "100Mi"
   #   nodefs.available: "10%"
@@ -1297,9 +1402,11 @@ function parse_eviction {
   for eviction in $(echo "$1" | tr ',' ' '); do
     echo "${eviction}" | ${SED} -e 's/</: \"/' | ${SED} -e 's/^/  /' | ${SED} -e 's/$/\"/'
   done
+echo "<<< Exiting parse_eviction()" >&2
 }
 
 function tolerate_cgroups_v2 {
+echo ">>> Entering tolerate_cgroups_v2()" >&2
   # https://github.com/moby/moby/blob/be220af9fb36e9baa9a75bbc41f784260aa6f96e/hack/dind#L28-L38
   # cgroup v2: enable nesting
   if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
@@ -1312,16 +1419,22 @@ function tolerate_cgroups_v2 {
     sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers \
       > /sys/fs/cgroup/cgroup.subtree_control
   fi
+echo "<<< Exiting tolerate_cgroups_v2()" >&2
 }
 
 function install_cni {
+echo ">>> Entering install_cni()" >&2
   if [[ -n "${CNI_TARGETARCH}" ]]; then
     host_arch="${CNI_TARGETARCH}"
+	echo "install_cni(): host_arch → $host_arch" >&2
   else
     host_arch=$(detect_arch)
   fi
 
   cni_plugin_tarball="cni-plugins-linux-${host_arch}-${CNI_PLUGINS_VERSION}.tgz"
+echo "install_cni(): cni_plugin_tarball → $cni_plugin_tarball" >&2
+echo "install_cni(): cni_plugins_url → $cni_plugins_url" >&2
+echo "install_cni(): cni_plugin_sha_url → $cni_plugin_sha_url" >&2
   cni_plugins_url="${CNI_PLUGINS_URL}/${CNI_PLUGINS_VERSION}/${cni_plugin_tarball}"
   cni_plugin_sha_url="${cni_plugins_url}.sha256"
 
@@ -1350,6 +1463,8 @@ function install_cni {
   # https://github.com/kubernetes-sigs/kind/blob/main/images/kindnetd/cmd/kindnetd/cni.go#L83-L121
   echo "Configuring cni (ptp mode)"
   sudo mkdir -p "$CNI_CONFIG_DIR"
+echo "install_cni(): external service call $host_arch took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting install_cni()" >&2
   cat << EOF | sudo tee "$CNI_CONFIG_DIR"/10-containerd-net.conflist
 {
  "cniVersion": "1.0.0",
@@ -1385,11 +1500,14 @@ EOF
 }
 
 function install_cni_if_needed {
+echo ">>> Entering install_cni_if_needed()" >&2
   echo "Checking CNI Installation at /opt/cni/bin"
   if ! command -v /opt/cni/bin/loopback &> /dev/null ; then
+	echo "[ERROR] Exception in install_cni_if_needed(): failed at line ${LINENO}" >&2
     echo "CNI Installation not found at /opt/cni/bin"
     install_cni
   fi
+echo "<<< Exiting install_cni_if_needed()" >&2
 }
 
 # If we are running in the CI, we need a few more things before we can start

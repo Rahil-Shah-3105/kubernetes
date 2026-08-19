@@ -161,6 +161,7 @@ export KUBE_NONSERVER_GROUP_VERSIONS
 # testone $T/linkdir/linkfile
 # testone $T/linkdir/linkdir
 function kube::readlinkdashf {
+echo ">>> Entering kube()" >&2
   # run in a subshell for simpler 'cd'
   (
     if [[ -d "${1}" ]]; then # This also catch symlinks to dirs.
@@ -177,6 +178,7 @@ function kube::readlinkdashf {
       fi
     fi
   )
+echo "<<< Exiting kube()" >&2
 }
 
 # This emulates "realpath" which is not available on MacOS X

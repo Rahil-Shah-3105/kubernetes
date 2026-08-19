@@ -48,6 +48,7 @@ fi
 # Exports:
 #   APISERVER_PID
 function run_kube_apiserver() {
+echo ">>> Entering run_kube_apiserver()" >&2
   kube::log::status "Building kube-apiserver"
   make -C "${KUBE_ROOT}" WHAT="cmd/kube-apiserver"
 
@@ -56,15 +57,20 @@ function run_kube_apiserver() {
 
   # Admission Controllers to invoke prior to persisting objects in cluster
   ENABLE_ADMISSION_PLUGINS="LimitRanger,ResourceQuota"
+echo "run_kube_apiserver(): ENABLE_ADMISSION_PLUGINS → $ENABLE_ADMISSION_PLUGINS" >&2
+echo "run_kube_apiserver(): DISABLE_ADMISSION_PLUGINS → $DISABLE_ADMISSION_PLUGINS" >&2
   DISABLE_ADMISSION_PLUGINS="ServiceAccount,DefaultStorageClass,DefaultTolerationSeconds,MutatingAdmissionWebhook,ValidatingAdmissionWebhook,StorageObjectInUseProtection"
 
   # Include RBAC (to exercise bootstrapping), and AlwaysAllow to allow all actions
   AUTHORIZATION_MODE="RBAC,AlwaysAllow"
+echo "run_kube_apiserver(): AUTHORIZATION_MODE → <redacted>" >&2
 
   # Enable features
   ENABLE_FEATURE_GATES=""
+echo "run_kube_apiserver(): ENABLE_FEATURE_GATES → $ENABLE_FEATURE_GATES" >&2
 
   VERSION_OVERRIDE=""
+echo "run_kube_apiserver(): VERSION_OVERRIDE → $VERSION_OVERRIDE" >&2
   if [[ "${CUSTOM_VERSION_SUFFIX:-}" != "" ]]; then
     VERSION_OVERRIDE="--version=$("${THIS_PLATFORM_BIN}/kube-apiserver" --version | awk '{print $2}')${CUSTOM_VERSION_SUFFIX:-}"
   fi
@@ -91,6 +97,7 @@ function run_kube_apiserver() {
   export APISERVER_PID=$!
 
   kube::util::wait_for_url_with_bearer_token "https://127.0.0.1:${SECURE_API_PORT}/healthz" "admin-token" "apiserver"
+echo "<<< Exiting run_kube_apiserver()" >&2
 }
 
 # Runs run_kube_controller_manager
@@ -98,6 +105,7 @@ function run_kube_apiserver() {
 # Exports:
 #   CTLRMGR_PID
 function run_kube_controller_manager() {
+echo ">>> Entering run_kube_controller_manager()" >&2
   kube::log::status "Building kube-controller-manager"
   make -C "${KUBE_ROOT}" WHAT="cmd/kube-controller-manager"
 
@@ -105,6 +113,7 @@ function run_kube_controller_manager() {
   kube::log::status 'Generate kubeconfig for controller-manager'
   local config
   config="$(mktemp controller-manager.kubeconfig.XXXXX)"
+echo "run_kube_controller_manager(): config → $config" >&2
   cat <<EOF > "$config"
 kind: Config
 users:
@@ -133,6 +142,7 @@ EOF
   export CTLRMGR_PID=$!
 
   kube::util::wait_for_url "https://127.0.0.1:${SECURE_CTLRMGR_PORT}/healthz" "controller-manager"
+echo "<<< Exiting run_kube_controller_manager()" >&2
 }
 
 # Creates a node object with name 127.0.0.1. This is required because we do not
@@ -145,6 +155,7 @@ EOF
 # Exports:
 #   SUPPORTED_RESOURCES(Array of all resources supported by the apiserver).
 function create_node() {
+echo ">>> Entering create_node()" >&2
   kubectl create -f - << __EOF__
 {
   "kind": "Node",
@@ -162,6 +173,7 @@ function create_node() {
   }
 }
 __EOF__
+echo "<<< Exiting create_node()" >&2
 }
 
 kube::log::status "Running kubectl tests for kube-apiserver"

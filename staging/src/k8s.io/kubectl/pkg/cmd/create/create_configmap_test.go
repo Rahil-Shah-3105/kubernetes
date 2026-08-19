@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package create
+import logritelog "log"
 
 import (
 	"os"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestCreateConfigMap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreateConfigMap(t=%v)", t)
 	tests := map[string]struct {
 		configMapName string
 		configMapType string
@@ -454,18 +456,22 @@ func TestCreateConfigMap(t *testing.T) {
 			} else {
 				require.Error(t, err)
 				require.EqualError(t, err, test.expectErr)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCreateConfigMap(t=%v)", t)
 }
 
 func setupEnvFile(lines [][]string) func(*testing.T, *ConfigMapOptions) func() {
+	logritelog.Default().Printf(">>> Entering setupEnvFile(lines=%v)", lines)
 	return func(t *testing.T, configMapOptions *ConfigMapOptions) func() {
 		files := []*os.File{}
 		filenames := configMapOptions.EnvFileSources
 		for _, filename := range filenames {
 			file, err := os.CreateTemp("", filename)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in setupEnvFile(lines=%v): %v", lines, err)
 				t.Errorf("unexpected error: %v", err)
 			}
 			files = append(files, file)
@@ -487,6 +493,7 @@ func setupEnvFile(lines [][]string) func(*testing.T, *ConfigMapOptions) func() {
 }
 
 func setupBinaryFile(data []byte) func(*testing.T, *ConfigMapOptions) func() {
+	logritelog.Default().Printf(">>> Entering setupBinaryFile(data=%v)", data)
 	return func(t *testing.T, configMapOptions *ConfigMapOptions) func() {
 		tmp, _ := os.MkdirTemp("", "")
 		files := configMapOptions.FileSources

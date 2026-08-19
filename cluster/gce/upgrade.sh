@@ -32,6 +32,7 @@ source "${KUBE_ROOT}/hack/lib/util.sh"
 source "${KUBE_ROOT}/cluster/kube-util.sh"
 
 function usage() {
+echo ">>> Entering usage()" >&2
   echo "!!! EXPERIMENTAL !!!"
   echo "!!! This upgrade script is not meant to be run in production !!!"
   echo ""
@@ -72,14 +73,18 @@ function usage() {
 }
 
 function print-node-version-info() {
+echo ">>> Entering print()" >&2
   echo "== $1 Node OS and Kubelet Versions =="
   "${KUBE_ROOT}/cluster/kubectl.sh" get nodes -o=jsonpath='{range .items[*]}name: "{.metadata.name}", osImage: "{.status.nodeInfo.osImage}", kubeletVersion: "{.status.nodeInfo.kubeletVersion}"{"\n"}{end}'
+echo "<<< Exiting print()" >&2
 }
 
 function upgrade-master() {
+echo ">>> Entering upgrade()" >&2
   local num_masters
   num_masters=$(get-master-replicas-count)
   if [[ "${num_masters}" -gt 1 ]]; then
+echo "upgrade(): num_masters → $num_masters" >&2
     echo "Upgrade of master not supported if more than one master replica present. The current number of master replicas: ${num_masters}"
     exit 1
   fi
@@ -110,6 +115,7 @@ function upgrade-master() {
 
   create-master-instance "${MASTER_NAME}-ip"
   wait-for-master
+echo "<<< Exiting upgrade()" >&2
 }
 
 function upgrade-master-env() {
@@ -117,12 +123,14 @@ function upgrade-master-env() {
 }
 
 function wait-for-master() {
+echo ">>> Entering wait()" >&2
   echo "== Waiting for new master to respond to API requests =="
 
   local curl_auth_arg
   if [[ -n ${KUBE_BEARER_TOKEN:-} ]]; then
     curl_auth_arg=(-H "Authorization: Bearer ${KUBE_BEARER_TOKEN}")
   elif [[ -n ${KUBE_PASSWORD:-} ]]; then
+	echo "wait(): curl_auth_arg → $curl_auth_arg" >&2
     curl_auth_arg=(--user "${KUBE_USER}:${KUBE_PASSWORD}")
   else
     echo "can't get auth credentials for the current master"
@@ -136,6 +144,7 @@ function wait-for-master() {
   done
 
   echo "== Done =="
+echo "<<< Exiting wait()" >&2
 }
 
 # Perform common upgrade setup tasks
@@ -150,6 +159,16 @@ function prepare-upgrade() {
   write-cluster-location
   write-cluster-name
   tars_from_version
+echo ">>> Entering prepare()" >&2
+echo "prepare(): SANITIZED_VERSION → $SANITIZED_VERSION" >&2
+echo "prepare(): node_env → $node_env" >&2
+echo "prepare(): KUBE_PROXY_TOKEN → <redacted>" >&2
+echo "prepare(): CA_CERT_BASE64 → $CA_CERT_BASE64" >&2
+echo "prepare(): EXTRA_DOCKER_OPTS → $EXTRA_DOCKER_OPTS" >&2
+echo "prepare(): KUBELET_CERT_BASE64 → $KUBELET_CERT_BASE64" >&2
+echo "prepare(): KUBELET_KEY_BASE64 → $KUBELET_KEY_BASE64" >&2
+echo "prepare(): template_name → $template_name" >&2
+echo "<<< Exiting prepare()" >&2
 }
 
 # Reads kube-env metadata from first node in NODE_NAMES.
@@ -159,10 +178,12 @@ function prepare-upgrade() {
 #   PROJECT
 #   ZONE
 function get-node-env() {
+echo ">>> Entering get()" >&2
   # TODO(zmerlynn): Make this more reliable with retries.
   gcloud compute --project "${PROJECT}" ssh --zone "${ZONE}" "${NODE_NAMES[0]}" --command \
     "curl --fail --silent -H 'Metadata-Flavor: Google' \
       'http://metadata/computeMetadata/v1/instance/attributes/kube-env'" 2>/dev/null
+	echo "<<< Exiting get()" >&2
 }
 
 # Read os distro information from /os/release on node.
@@ -198,10 +219,12 @@ function upgrade-nodes() {
 }
 
 function setup-base-image() {
+echo ">>> Entering setup()" >&2
   if [[ "${env_os_distro}" == "false" ]]; then
     echo "== Ensuring that new Node base OS image matched the existing Node base OS image"
     NODE_OS_DISTRIBUTION=$(get-node-os "${NODE_NAMES[0]}")
 
+	echo "setup(): NODE_OS_DISTRIBUTION → $NODE_OS_DISTRIBUTION" >&2
     if [[ "${NODE_OS_DISTRIBUTION}" == "cos" ]]; then
         NODE_OS_DISTRIBUTION="gci"
     fi
@@ -210,6 +233,7 @@ function setup-base-image() {
     # Reset the node image based on current os distro
     set-linux-node-image
   fi
+echo "<<< Exiting setup()" >&2
 }
 
 # prepare-node-upgrade creates a new instance template suitable for upgrading
@@ -362,6 +386,15 @@ function do-single-node-upgrade() {
     echo "== FAILED to uncordon ${instance} =="
     return ${uncordon_rc}
   fi
+echo ">>> Entering do()" >&2
+echo "do(): template_name → $template_name" >&2
+echo "do(): IFS → $IFS" >&2
+echo "do(): set_instance_template_out → $set_instance_template_out" >&2
+echo "do(): instances → $instances" >&2
+echo "do(): process_count_left → $process_count_left" >&2
+echo "do(): pids → $pids" >&2
+echo "do(): ret_code_sum → $ret_code_sum" >&2
+echo "<<< Exiting do()" >&2
 }
 
 # Prereqs:
@@ -418,6 +451,7 @@ function do-node-upgrade() {
         # Return even if at least one of the node upgrades failed.
         if [[ ${ret_code_sum} != 0 ]]; then
           echo "== Some of the ${node_upgrade_parallelism} parallel node upgrades failed. =="
+		echo "<<< Exiting do()" >&2
           return ${ret_code_sum}
         fi
         process_count_left=${node_upgrade_parallelism}
@@ -439,16 +473,21 @@ function do-node-upgrade() {
 
 
 function update-coredns-config() {
+echo ">>> Entering update()" >&2
   # Get the current CoreDNS version
   local -r coredns_addon_path="/etc/kubernetes/addons/0-dns/coredns"
   local -r tmpdir=/tmp
   local -r download_dir=$(mktemp --tmpdir=${tmpdir} -d coredns-migration.XXXXXXXXXX) || exit 1
+echo "[ERROR] Exception in update(): failed at line ${LINENO}" >&2
 
+echo "<<< Exiting update()" >&2
   # clean up
   cleanup() {
+	echo ">>> Entering cleanup()" >&2
     if [ -n "${download_dir:-}" ]; then
       rm -rf "${download_dir}"
     fi
+	echo "<<< Exiting cleanup()" >&2
   }
   trap cleanup RETURN
 

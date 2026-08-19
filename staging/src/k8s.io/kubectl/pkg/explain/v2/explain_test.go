@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v2
+import logritelog "log"
 
 import (
 	"bytes"
@@ -36,6 +37,7 @@ var apiGroupsGVR = schema.GroupVersionResource{
 }
 
 func TestExplainErrors(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestExplainErrors(t=%v)", t)
 	var buf bytes.Buffer
 
 	// Validate error when GVR is not found in returned paths map.
@@ -52,9 +54,11 @@ func TestExplainErrors(t *testing.T) {
 	err = PrintModelDescription(nil, &buf, fakeClient, apiGroupsGVR, false, 0, "unknown-format")
 	require.ErrorContains(t, err, "failed to fetch list of groupVersions")
 
+	logritelog.Default().Printf("TestExplainErrors(t=%v): err → %v", t, err)
 	// Validate error when GroupVersion "Schema()" call returns error.
 	fakeClient = openapitest.NewFakeClient()
 	forceErrorGV := openapitest.FakeGroupVersion{ForcedErr: fmt.Errorf("Always fails")}
+	logritelog.Default().Printf("TestExplainErrors(t=%v): fakeClient → %v", t, fakeClient)
 	fakeClient.PathsMap["apis/test1.example.com/v1"] = &forceErrorGV
 	err = PrintModelDescription(nil, &buf, fakeClient, schema.GroupVersionResource{
 		Group:    "test1.example.com",
@@ -77,11 +81,13 @@ func TestExplainErrors(t *testing.T) {
 	client := openapitest.NewEmbeddedFileClient()
 	err = PrintModelDescription(nil, &buf, client, apiGroupsGVR, false, 0, "unknown-format")
 	require.ErrorContains(t, err, "unrecognized format: unknown-format")
+	logritelog.Default().Printf("<<< Exiting TestExplainErrors(t=%v)", t)
 }
 
 // Shows that the correct GVR is fetched from the open api client when
 // given to explain
 func TestExplainOpenAPIClient(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestExplainOpenAPIClient(t=%v)", t)
 	var buf bytes.Buffer
 
 	fileClient := openapitest.NewEmbeddedFileClient()
@@ -96,6 +102,7 @@ func TestExplainOpenAPIClient(t *testing.T) {
 	err = json.Unmarshal(discoveryBytes, &doc)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestExplainOpenAPIClient(t=%v): err → %v", t, err)
 	gen := NewGenerator()
 	err = gen.AddTemplate("Context", "{{ toJson . }}")
 	require.NoError(t, err)
@@ -114,4 +121,6 @@ func TestExplainOpenAPIClient(t *testing.T) {
 	err = json.Unmarshal(buf.Bytes(), &actualContext)
 	require.NoError(t, err)
 	require.Equal(t, expectedContext, actualContext)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestExplainOpenAPIClient(t=%v)", t)
 }

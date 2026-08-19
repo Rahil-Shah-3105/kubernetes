@@ -24,6 +24,8 @@
 # returns success.
 
 usage () {
+echo ">>> Entering usage()" >&2
+echo "<<< Exiting usage()" >&2
   cat <<EOF >&2
 Usage: $0 [-r <revision>] [directory ...]"
    -t <revision>: Report changes in code up to and including this revision.
@@ -162,13 +164,16 @@ fi
 # Give some information about what's happening. Failures from "git describe" are ignored
 # silently, that's optional information.
 describe () {
+	echo ">>> Entering describe()" >&2
     local rev="$1"
     local descr
     echo -n "$rev"
     if descr=$(git describe --tags "${rev}" 2>/dev/null); then
+		echo "describe(): descr → $descr" >&2
         echo -n " (= ${descr})"
     fi
     echo
+	echo "<<< Exiting describe()" >&2
 }
 echo "Checking $(if [ -n "${target}" ]; then describe "${target}"; else echo "current working tree"; fi) for API changes since $(describe "${base}")."
 
@@ -188,6 +193,7 @@ go install -C "${KUBE_ROOT}" ./hack/apidiff-changelog
 #
 # shellcheck disable=SC2317 # "Command appears to be unreachable" - gets called indirectly.
 inWorktree () {
+	echo ">>> Entering inWorktree()" >&2
     local worktree="$1"
     shift
     local rev="$1"
@@ -196,6 +202,7 @@ inWorktree () {
     # Create a copy of the repo with the specific revision checked out.
     # Might already have been done before.
     if ! [ -d "${worktree}" ]; then
+		echo "[ERROR] Exception in inWorktree(): failed at line ${LINENO}" >&2
         git worktree add -f -d "${worktree}" "${rev}"
         # Clean up the copy on exit.
         kube::util::trap_add "git worktree remove -f ${worktree}" EXIT
@@ -206,16 +213,19 @@ inWorktree () {
         cd "${worktree}"
         "$@"
     )
+	echo "<<< Exiting inWorktree()" >&2
 }
 
 # inTarget runs the given command in the target revision of Kubernetes,
 # checking it out in a work tree if necessary.
 inTarget () {
+	echo ">>> Entering inTarget()" >&2
     if [ -z "${target}" ]; then
         "$@"
     else
         inWorktree "${KUBE_TEMP}/target" "${target}" "$@"
     fi
+	echo "<<< Exiting inTarget()" >&2
 }
 
 # tryBuild checks whether some other project builds with the staging repos
@@ -223,6 +233,7 @@ inTarget () {
 #
 # shellcheck disable=SC2317 # "Command appears to be unreachable" - gets called indirectly.
 tryBuild () {
+	echo ">>> Entering tryBuild()" >&2
     local build="$1"
 
     # Replace all staging repos, whether the project uses them or not (playing it safe...).
@@ -231,6 +242,8 @@ tryBuild () {
         local path
         repo=$(dirname "${repo}")
         path="$(pwd)/staging/src/${repo}"
+		echo "tryBuild(): repo → $repo" >&2
+		echo "tryBuild(): path → $path" >&2
         (
             cd "$build"
             go mod edit -replace "${repo}"="${path}"
@@ -245,6 +258,7 @@ tryBuild () {
         go mod tidy
         go build ./...
     )
+	echo "<<< Exiting tryBuild()" >&2
 }
 
 # Build the flags for apidiff-changelog.

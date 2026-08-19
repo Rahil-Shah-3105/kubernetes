@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package validating
+import logritelog "log"
 
 import (
 	"context"
@@ -50,6 +51,7 @@ type fakeCelFilter struct {
 }
 
 func (f *fakeCelFilter) ForInput(ctx context.Context, versionedAttr *admission.VersionedAttributes, request *admissionv1.AdmissionRequest, optionalVars cel.OptionalVariableBindings, namespace *corev1.Namespace, costBudget int64) ([]cel.EvaluationResult, int64, error) {
+	logritelog.Default().Printf(">>> Entering ForInput(ctx=%v,versionedAttr=%v,request=%v,optionalVars=%v,namespace=%v,costBudget=%v)", ctx, versionedAttr, request, optionalVars, namespace, costBudget)
 	if costBudget <= 0 { // this filter will cost 1, so cost = 0 means fail.
 		return nil, -1, &apiservercel.Error{
 			Type:   apiservercel.ErrorTypeInvalid,
@@ -58,12 +60,14 @@ func (f *fakeCelFilter) ForInput(ctx context.Context, versionedAttr *admission.V
 		}
 	}
 	if f.throwError {
+	logritelog.Default().Printf("<<< Exiting ForInput(ctx=%v,versionedAttr=%v,request=%v,optionalVars=%v,namespace=%v,costBudget=%v)", ctx, versionedAttr, request, optionalVars, namespace, costBudget)
 		return nil, -1, errors.New("test error")
 	}
 	return f.evaluations, costBudget - 1, nil
 }
 
 func (f *fakeCelFilter) CompilationErrors() []error {
+	logritelog.Default().Printf(">>> Entering CompilationErrors()")
 	return []error{}
 }
 
@@ -75,10 +79,12 @@ type fakeCELMatcher struct {
 }
 
 func (f *fakeCELMatcher) Match(ctx context.Context, versionedAttr *admission.VersionedAttributes, versionedParams runtime.Object, authz authorizer.UnconditionalAuthorizer) matchconditions.MatchResult {
+	logritelog.Default().Printf(">>> Entering Match(ctx=%v,versionedAttr=%v,versionedParams=%v,authz=%v)", ctx, versionedAttr, versionedParams, authz)
 	return matchconditions.MatchResult{Matches: f.matches, FailedConditionName: "placeholder", Error: f.error}
 }
 
 func TestValidate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestValidate(t=%v)", t)
 	ignore := v1.Ignore
 	fail := v1.Fail
 
@@ -990,6 +996,7 @@ func TestValidate(t *testing.T) {
 			var budget int64 = celconfig.RuntimeCELCostBudget
 			if tc.costBudget != 0 {
 				budget = tc.costBudget
+				logritelog.Default().Printf("TestValidate(t=%v): budget → %v", t, budget)
 			}
 			validateResult := v.Validate(ctx, fakeVersionedAttr.GetResource(), fakeVersionedAttr, nil, nil, budget, nil)
 
@@ -1010,6 +1017,7 @@ func TestValidate(t *testing.T) {
 				}
 			}
 			require.Equal(t, len(tc.auditEvaluations), len(validateResult.AuditAnnotations))
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 
 			for i, auditAnnotation := range tc.auditAnnotations {
 				actual := validateResult.AuditAnnotations[i]
@@ -1028,9 +1036,11 @@ func TestValidate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestValidate(t=%v)", t)
 }
 
 func TestContextCanceled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContextCanceled(t=%v)", t)
 	fail := v1.Fail
 
 	fakeAttr := admission.NewAttributesRecord(nil, nil, schema.GroupVersionKind{}, "default", "foo", schema.GroupVersionResource{}, "", admission.Create, nil, false, nil)
@@ -1053,4 +1063,5 @@ func TestContextCanceled(t *testing.T) {
 	if len(validationResult.Decisions) != 1 || !strings.Contains(validationResult.Decisions[0].Message, "operation interrupted") {
 		t.Errorf("Expected 'operation interrupted' but got %v", validationResult.Decisions)
 	}
+	logritelog.Default().Printf("<<< Exiting TestContextCanceled(t=%v)", t)
 }

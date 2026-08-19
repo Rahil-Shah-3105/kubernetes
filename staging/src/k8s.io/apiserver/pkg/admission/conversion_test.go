@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package admission
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -37,14 +38,17 @@ import (
 )
 
 func initiateScheme(t *testing.T) *runtime.Scheme {
+	logritelog.Default().Printf(">>> Entering initiateScheme(t=%v)", t)
 	s := runtime.NewScheme()
 	require.NoError(t, example.AddToScheme(s))
 	require.NoError(t, examplev1.AddToScheme(s))
 	require.NoError(t, example2v1.AddToScheme(s))
+	logritelog.Default().Printf("<<< Exiting initiateScheme(t=%v)", t)
 	return s
 }
 
 func TestConvertToGVK(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToGVK(t=%v)", t)
 	scheme := initiateScheme(t)
 	o := NewObjectInterfacesFromScheme(scheme)
 	table := map[string]struct {
@@ -137,6 +141,7 @@ func TestConvertToGVK(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			actual, err := ConvertToGVK(test.obj, test.gvk, o)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestConvertToGVK(t=%v): %v", t, err)
 				t.Error(err)
 			}
 			if !reflect.DeepEqual(actual, test.expectedObj) {
@@ -144,11 +149,13 @@ func TestConvertToGVK(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertToGVK(t=%v)", t)
 }
 
 // TestRuntimeSchemeConvert verifies that scheme.Convert(x, x, nil) for an unstructured x is a no-op.
 // This did not use to be like that and we had to wrap scheme.Convert before.
 func TestRuntimeSchemeConvert(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRuntimeSchemeConvert(t=%v)", t)
 	scheme := initiateScheme(t)
 	obj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
@@ -163,9 +170,11 @@ func TestRuntimeSchemeConvert(t *testing.T) {
 	if !reflect.DeepEqual(obj, clone) {
 		t.Errorf("unexpected mutation of self-converted Unstructured: obj=%#v, clone=%#v", obj, clone)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRuntimeSchemeConvert(t=%v)", t)
 }
 
 func TestConvertVersionedAttributes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertVersionedAttributes(t=%v)", t)
 	scheme := initiateScheme(t)
 	o := NewObjectInterfacesFromScheme(scheme)
 
@@ -341,6 +350,7 @@ func TestConvertVersionedAttributes(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			err := ConvertVersionedAttributes(tc.Attrs, tc.GVK, o)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestConvertVersionedAttributes(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 			if e, a := tc.ExpectedAttrs.Attributes.GetObject(), tc.Attrs.Attributes.GetObject(); !reflect.DeepEqual(e, a) {
@@ -363,9 +373,11 @@ func TestConvertVersionedAttributes(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertVersionedAttributes(t=%v)", t)
 }
 
 func TestVersionedAttributesCELObjectsCaching(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVersionedAttributesCELObjectsCaching(t=%v)", t)
 	scheme := initiateScheme(t)
 	o := NewObjectInterfacesFromScheme(scheme)
 
@@ -405,6 +417,8 @@ func TestVersionedAttributesCELObjectsCaching(t *testing.T) {
 		// 2. Convert GVK
 		targetGVK := example2v1.SchemeGroupVersion.WithKind("ReplicaSet")
 		vAttrs.VersionedKind = schema.GroupVersionKind{Group: "dummy", Version: "v1", Kind: "ReplicaSet"}
+		logritelog.Default().Printf("TestVersionedAttributesCELObjectsCaching(t=%v): vAttrs.VersionedKind → %v", t, vAttrs.VersionedKind)
+		logritelog.Default().Printf("TestVersionedAttributesCELObjectsCaching(t=%v): err → %v", t, err)
 		err = ConvertVersionedAttributes(vAttrs, targetGVK, o)
 		require.NoError(t, err)
 
@@ -418,9 +432,11 @@ func TestVersionedAttributesCELObjectsCaching(t *testing.T) {
 		require.Equal(t, "old-rs", getMetaName(uOldObj))
 		require.Equal(t, "example2.apiserver.k8s.io/v1", getAPIVersion(uOldObj))
 	})
+	logritelog.Default().Printf("<<< Exiting TestVersionedAttributesCELObjectsCaching(t=%v)", t)
 }
 
 func TestLazyObjectCELValue(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLazyObjectCELValue(t=%v)", t)
 	tests := []struct {
 		name          string
 		object        runtime.Object
@@ -473,6 +489,7 @@ func TestLazyObjectCELValue(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			l := NewLazyObject(tc.object)
 			l.UseSchemalessTypeRef = tc.useSchemaless
+			logritelog.Default().Printf("TestLazyObjectCELValue(t=%v): l.UseSchemalessTypeRef → %v", t, l.UseSchemalessTypeRef)
 			val, err := l.CELValue()
 			require.NoError(t, err)
 			if tc.expectNil {
@@ -539,18 +556,23 @@ func TestLazyObjectCELValue(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "pod-2-schemaless", getMetaName(val2))
 		require.Equal(t, "v1.Pod", reflect.TypeOf(val2.Value()).String())
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	})
+	logritelog.Default().Printf("<<< Exiting TestLazyObjectCELValue(t=%v)", t)
 }
 
 func getMetaName(val ref.Val) string {
+	logritelog.Default().Printf(">>> Entering getMetaName(val=%v)", val)
 	return getStringField(val, "metadata", "name")
 }
 
 func getAPIVersion(val ref.Val) string {
+	logritelog.Default().Printf(">>> Entering getAPIVersion(val=%v)", val)
 	return getStringField(val, "apiVersion")
 }
 
 func getStringField(val ref.Val, fields ...string) string {
+	logritelog.Default().Printf(">>> Entering getStringField(val=%v,fields=%v)", val, fields)
 	for _, field := range fields {
 		if val == nil || types.IsError(val) {
 			return ""
@@ -566,6 +588,7 @@ func getStringField(val ref.Val, fields ...string) string {
 	}
 	strVal, ok := val.(types.String)
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting getStringField(val=%v,fields=%v)", val, fields)
 		return ""
 	}
 	return string(strVal)

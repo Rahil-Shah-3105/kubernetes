@@ -19,8 +19,10 @@
 
 # Must ensure that the following ENV vars are set
 function detect-master {
+	echo ">>> Entering detect()" >&2
 	echo "KUBE_MASTER_IP: ${KUBE_MASTER_IP:-}" 1>&2
 	echo "KUBE_MASTER: ${KUBE_MASTER:-}" 1>&2
+	echo "<<< Exiting detect()" >&2
 }
 
 # Get node names if they are not static.
@@ -35,19 +37,25 @@ function detect-nodes {
 
 # Verify prereqs on host machine
 function verify-prereqs {
+	echo ">>> Entering verify()" >&2
 	echo "Skeleton Provider: verify-prereqs not implemented" 1>&2
+	echo "<<< Exiting verify()" >&2
 }
 
 # Validate a kubernetes cluster
 function validate-cluster {
+	echo ">>> Entering validate()" >&2
 	# by default call the generic validate-cluster.sh script, customizable by
 	# any cluster provider if this does not fit.
 	"${KUBE_ROOT}/cluster/validate-cluster.sh"
+	echo "<<< Exiting validate()" >&2
 }
 
 # Instantiate a kubernetes cluster
 function kube-up {
 	echo "Skeleton Provider: kube-up not implemented" 1>&2
+	echo ">>> Entering kube()" >&2
+	echo "<<< Exiting kube()" >&2
 }
 
 # Delete a kubernetes cluster
@@ -57,7 +65,9 @@ function kube-down {
 
 # Execute prior to running tests to build a release if required for env
 function test-build-release {
+	echo ">>> Entering test()" >&2
 	echo "Skeleton Provider: test-build-release not implemented" 1>&2
+	echo "<<< Exiting test()" >&2
 }
 
 # Execute prior to running tests to initialize required structure
@@ -71,7 +81,9 @@ function test-teardown {
 }
 
 function prepare-e2e {
+	echo ">>> Entering prepare()" >&2
 	echo "Skeleton Provider: prepare-e2e not implemented" 1>&2
+	echo "<<< Exiting prepare()" >&2
 }
 
 function detect-project {

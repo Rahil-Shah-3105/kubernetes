@@ -54,9 +54,11 @@ failures_json="${tmpdir}/failures.json"
 
 # rebuild dependencies if necessary
 function ensure_dependencies() {
+echo ">>> Entering ensure_dependencies()" >&2
   local -r ginkgo="${KUBE_ROOT}/_output/bin/ginkgo"
   local -r e2e_test="${KUBE_ROOT}/_output/bin/e2e.test"
   if ! { [ -f "${ginkgo}" ] && [[ "${REUSE_BUILD_OUTPUT}" =~ ^[yY]$ ]]; }; then
+	echo "[ERROR] Exception in ensure_dependencies(): failed at line ${LINENO}" >&2
     make ginkgo
   fi
   if ! { [ -f "${e2e_test}" ] && [[ "${REUSE_BUILD_OUTPUT}" =~ ^[yY]$ ]]; }; then
@@ -65,11 +67,13 @@ function ensure_dependencies() {
   if ! { [ -f "${spec_summaries}" ] && [[ "${REUSE_BUILD_OUTPUT}" =~ ^[yY]$ ]]; }; then
     "${ginkgo}" --dry-run=true "${e2e_test}" -- --spec-dump "${spec_summaries}" > /dev/null
   fi
+echo "<<< Exiting ensure_dependencies()" >&2
 }
 
 # evaluate ginkgo spec summaries against e2e test ownership polices
 # output to ${results_json}
 function generate_results_json() {
+echo ">>> Entering generate_results_json()" >&2
   readonly results_jq=${tmpdir}/results.jq
   cat >"${results_jq}" <<EOS
   [.[] |  select( .LeafNodeType == "It") | . as { ContainerHierarchyTexts: \$text, ContainerHierarchyLocations: \$code, LeafNodeText: \$leafText,  LeafNodeLocation: \$leafCode} | {
@@ -123,6 +127,7 @@ EOS
 # summarize e2e test policy results
 # output to ${summary_json}
 function generate_summary_json() {
+echo ">>> Entering generate_summary_json()" >&2
   summary_jq=${tmpdir}/summary.jq
   cat >"${summary_jq}" <<EOS
   . as \$results |
@@ -152,17 +157,20 @@ function generate_summary_json() {
   # sort by policies with the most failing tests first
   | to_entries | sort_by(.value.failing) | reverse | from_entries
 EOS
+echo "generate_summary_json(): summary_jq → $summary_jq" >&2
   if [[ ${VERBOSE_OUTPUT} =~ ^[yY]$ ]]; then
     echo "about to run ${results_jq}..."
     cat -n "${summary_jq}"
     echo
   fi
   <"${results_json}" jq --from-file "${summary_jq}" > "${summary_json}"
+echo "<<< Exiting generate_summary_json()" >&2
 }
 
 # filter e2e policy tests results to tests that failed, with the policies they failed
 # output to ${failures_json}
 function generate_failures_json() {
+echo ">>> Entering generate_failures_json()" >&2
   local -r failures_jq="${tmpdir}/failures.jq"
   cat >"${failures_jq}" <<EOS
   .
@@ -182,9 +190,11 @@ EOS
     echo
   fi
   <"${results_json}" jq --from-file "${failures_jq}" > "${failures_json}"
+echo "<<< Exiting generate_failures_json()" >&2
 }
 
 function output_results_and_exit_if_failed() {
+echo ">>> Entering output_results_and_exit_if_failed()" >&2
   local -r total_tests=$(<"${spec_summaries}" wc -l | awk '{print $1}')
 
   # output results to console
@@ -202,6 +212,7 @@ function output_results_and_exit_if_failed() {
     echo "FAIL"
     exit 1
   fi
+echo "<<< Exiting output_results_and_exit_if_failed()" >&2
 }
 
 ensure_dependencies

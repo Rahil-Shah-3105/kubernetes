@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package state
+import logritelog "log"
 
 import (
 	"errors"
@@ -46,6 +47,7 @@ type stateCheckpoint struct {
 
 // NewCheckpointState creates new State for keeping track of CPU/pod assignment with checkpoint backend
 func NewCheckpointState(logger klog.Logger, stateDir, checkpointName, policyName string, initialContainers containermap.ContainerMap) (State, error) {
+	logritelog.Default().Printf(">>> Entering NewCheckpointState(logger=%v,stateDir=%v,checkpointName=%v,policyName=%v,initialContainers=%v)", logger, stateDir, checkpointName, policyName, initialContainers)
 	// we store a logger instance because the checkpointmanager code gets no context yet, so it's pointless to add on our outer layer
 	// since we store a checkpoint, we can use the relatively expensive "WithName".
 	logger = klog.LoggerWithName(logger, "CPUManager state checkpoint")
@@ -64,6 +66,7 @@ func NewCheckpointState(logger klog.Logger, stateDir, checkpointName, policyName
 
 	if err := stateCheckpoint.restoreState(); err != nil {
 		//nolint:staticcheck // ST1005 user-facing error message
+	logritelog.Default().Printf("<<< Exiting NewCheckpointState(logger=%v,stateDir=%v,checkpointName=%v,policyName=%v,initialContainers=%v)", logger, stateDir, checkpointName, policyName, initialContainers)
 		return nil, fmt.Errorf("could not restore state from checkpoint: %v, please drain this node and delete the CPU manager checkpoint file %q before restarting Kubelet",
 			err, filepath.Join(stateDir, checkpointName))
 	}
@@ -73,12 +76,15 @@ func NewCheckpointState(logger klog.Logger, stateDir, checkpointName, policyName
 
 // migrateV2CheckpointToV3Checkpoint() converts checkpoints from the v2 format to the v3 format
 func (sc *stateCheckpoint) migrateV2CheckpointToV3Checkpoint(src *CPUManagerCheckpointV2, dst *CPUManagerCheckpointV3) {
+	logritelog.Default().Printf(">>> Entering migrateV2CheckpointToV3Checkpoint(src=%v,dst=%v)", src, dst)
 	if src.PolicyName != "" {
 		dst.PolicyName = src.PolicyName
 	}
+	logritelog.Default().Printf("migrateV2CheckpointToV3Checkpoint(src=%v,dst=%v): dst.PolicyName → %v", src, dst, dst.PolicyName)
 	if src.DefaultCPUSet != "" {
 		dst.DefaultCPUSet = src.DefaultCPUSet
 	}
+	logritelog.Default().Printf("migrateV2CheckpointToV3Checkpoint(src=%v,dst=%v): dst.DefaultCPUSet → %v", src, dst, dst.DefaultCPUSet)
 	if len(src.Entries) > 0 {
 		dst.Entries = make(map[string]map[string]string, len(src.Entries))
 		for podUID, containerEntries := range src.Entries {
@@ -86,10 +92,12 @@ func (sc *stateCheckpoint) migrateV2CheckpointToV3Checkpoint(src *CPUManagerChec
 			maps.Copy(dst.Entries[podUID], containerEntries)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting migrateV2CheckpointToV3Checkpoint(src=%v,dst=%v)", src, dst)
 }
 
 // migrateV3CheckpointToV4Checkpoint() converts checkpoints from the v3 format to the v4 format
 func (sc *stateCheckpoint) migrateV3CheckpointToV4Checkpoint(src *CPUManagerCheckpointV3, dst *CPUManagerCheckpointV4) {
+	logritelog.Default().Printf(">>> Entering migrateV3CheckpointToV4Checkpoint(src=%v,dst=%v)", src, dst)
 	if src.PolicyName != "" {
 		dst.CheckpointData.PolicyName = src.PolicyName
 	}
@@ -109,10 +117,12 @@ func (sc *stateCheckpoint) migrateV3CheckpointToV4Checkpoint(src *CPUManagerChec
 			dst.CheckpointData.PodEntries[podUID] = PodEntry{CPUSet: podEntries.CPUSet.Clone()}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting migrateV3CheckpointToV4Checkpoint(src=%v,dst=%v)", src, dst)
 }
 
 // restores state from a checkpoint and creates it if it doesn't exist
 func (sc *stateCheckpoint) restoreState() error {
+	logritelog.Default().Printf(">>> Entering restoreState()")
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 
@@ -121,6 +131,9 @@ func (sc *stateCheckpoint) restoreState() error {
 		if errors.Is(err, cperrors.ErrCheckpointNotFound) {
 			return sc.storeState()
 		}
+		logritelog.Default().Printf(">>> Entering loadAndMigrateCheckpointV4()")
+		logritelog.Default().Printf("loadAndMigrateCheckpointV4(): checkpointV4 → %v", checkpointV4)
+		logritelog.Default().Printf("<<< Exiting loadAndMigrateCheckpointV4()")
 		return err
 	}
 
@@ -183,6 +196,9 @@ func (sc *stateCheckpoint) restoreState() error {
 	sc.logger.V(2).Info("restored state from checkpoint")
 	sc.logger.V(2).Info("defaultCPUSet", "defaultCpuSet", tmpDefaultCPUSet.String())
 
+	logritelog.Default().Printf("<<< Exiting restoreState()")
+	logritelog.Default().Printf(">>> Entering storeState()")
+	logritelog.Default().Printf("<<< Exiting storeState()")
 	return nil
 }
 
@@ -211,6 +227,9 @@ func (sc *stateCheckpoint) loadAndMigrateCheckpointV4() (*CPUManagerCheckpointV4
 	// Try to load as V3.
 	checkpointV3, err := sc.loadAndMigrateCheckpointV3()
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering loadAndMigrateCheckpointV3()")
+		logritelog.Default().Printf("loadAndMigrateCheckpointV3(): checkpointV3 → %v", checkpointV3)
+		logritelog.Default().Printf("<<< Exiting loadAndMigrateCheckpointV3()")
 		return nil, err
 	}
 
@@ -242,6 +261,8 @@ func (sc *stateCheckpoint) loadAndMigrateCheckpointV3() (*CPUManagerCheckpointV3
 	// Try to load as V2.
 	checkpointV2, err := sc.loadCheckpointV2()
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering loadCheckpointV2()")
+		logritelog.Default().Printf("<<< Exiting loadCheckpointV2()")
 		return nil, err
 	}
 
@@ -306,46 +327,57 @@ func (sc *stateCheckpoint) storeState() error {
 
 // GetCPUSet returns current CPU set
 func (sc *stateCheckpoint) GetCPUSet(podUID string, containerName string) (cpuset.CPUSet, bool) {
+	logritelog.Default().Printf(">>> Entering GetCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
 	res, ok := sc.cache.GetCPUSet(podUID, containerName)
+	logritelog.Default().Printf("<<< Exiting GetCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	return res, ok
 }
 
 // GetDefaultCPUSet returns default CPU set
 func (sc *stateCheckpoint) GetDefaultCPUSet() cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetDefaultCPUSet()")
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetDefaultCPUSet()")
 	return sc.cache.GetDefaultCPUSet()
 }
 
 // GetCPUSetOrDefault returns current CPU set, or default one if it wasn't changed
 func (sc *stateCheckpoint) GetCPUSetOrDefault(podUID string, containerName string) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetCPUSetOrDefault(podUID=%v,containerName=%v)", podUID, containerName)
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetCPUSetOrDefault(podUID=%v,containerName=%v)", podUID, containerName)
 	return sc.cache.GetCPUSetOrDefault(podUID, containerName)
 }
 
 // GetCPUAssignments returns current CPU to pod assignments
 func (sc *stateCheckpoint) GetCPUAssignments() ContainerCPUAssignments {
+	logritelog.Default().Printf(">>> Entering GetCPUAssignments()")
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetCPUAssignments()")
 	return sc.cache.GetCPUAssignments()
 }
 
 // GetPodCPUAssignments returns pod-level CPU assignments
 func (sc *stateCheckpoint) GetPodCPUAssignments() PodCPUAssignments {
+	logritelog.Default().Printf(">>> Entering GetPodCPUAssignments()")
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetPodCPUAssignments()")
 	return sc.cache.GetPodCPUAssignments()
 }
 
 func (sc *stateCheckpoint) SetPodCPUAssignments(assignments PodCPUAssignments) {
+	logritelog.Default().Printf(">>> Entering SetPodCPUAssignments(assignments=%v)", assignments)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 
@@ -354,17 +386,21 @@ func (sc *stateCheckpoint) SetPodCPUAssignments(assignments PodCPUAssignments) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetPodCPUAssignments(assignments=%v)", assignments)
 }
 
 // GetPodCPUSet returns pod-level CPU set
 func (sc *stateCheckpoint) GetPodCPUSet(podUID string) (cpuset.CPUSet, bool) {
+	logritelog.Default().Printf(">>> Entering GetPodCPUSet(podUID=%v)", podUID)
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
+	logritelog.Default().Printf("<<< Exiting GetPodCPUSet(podUID=%v)", podUID)
 	return sc.cache.GetPodCPUSet(podUID)
 }
 
 // SetCPUSet sets CPU set
 func (sc *stateCheckpoint) SetCPUSet(podUID string, containerName string, cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering SetCPUSet(podUID=%v,containerName=%v,cset=%v)", podUID, containerName, cset)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.SetCPUSet(podUID, containerName, cset)
@@ -372,10 +408,12 @@ func (sc *stateCheckpoint) SetCPUSet(podUID string, containerName string, cset c
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID, "containerName", containerName)
 	}
+	logritelog.Default().Printf("<<< Exiting SetCPUSet(podUID=%v,containerName=%v,cset=%v)", podUID, containerName, cset)
 }
 
 // SetDefaultCPUSet sets default CPU set
 func (sc *stateCheckpoint) SetDefaultCPUSet(cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering SetDefaultCPUSet(cset=%v)", cset)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.SetDefaultCPUSet(cset)
@@ -383,10 +421,12 @@ func (sc *stateCheckpoint) SetDefaultCPUSet(cset cpuset.CPUSet) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetDefaultCPUSet(cset=%v)", cset)
 }
 
 // SetCPUAssignments sets CPU to pod assignments
 func (sc *stateCheckpoint) SetCPUAssignments(a ContainerCPUAssignments) {
+	logritelog.Default().Printf(">>> Entering SetCPUAssignments(a=%v)", a)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.SetCPUAssignments(a)
@@ -394,10 +434,12 @@ func (sc *stateCheckpoint) SetCPUAssignments(a ContainerCPUAssignments) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetCPUAssignments(a=%v)", a)
 }
 
 // SetPodCPUSet sets pod-level CPU set
 func (sc *stateCheckpoint) SetPodCPUSet(podUID string, cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering SetPodCPUSet(podUID=%v,cset=%v)", podUID, cset)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.SetPodCPUSet(podUID, cset)
@@ -405,10 +447,12 @@ func (sc *stateCheckpoint) SetPodCPUSet(podUID string, cset cpuset.CPUSet) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID)
 	}
+	logritelog.Default().Printf("<<< Exiting SetPodCPUSet(podUID=%v,cset=%v)", podUID, cset)
 }
 
 // Delete deletes assignment for specified pod
 func (sc *stateCheckpoint) Delete(podUID string, containerName string) {
+	logritelog.Default().Printf(">>> Entering Delete(podUID=%v,containerName=%v)", podUID, containerName)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.Delete(podUID, containerName)
@@ -416,11 +460,13 @@ func (sc *stateCheckpoint) Delete(podUID string, containerName string) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID, "containerName", containerName)
 	}
+	logritelog.Default().Printf("<<< Exiting Delete(podUID=%v,containerName=%v)", podUID, containerName)
 }
 
 // DeletePod deletes pod-level CPU assignments for specified pod. It does not
 // affect container-level assignments.
 func (sc *stateCheckpoint) DeletePod(podUID string) {
+	logritelog.Default().Printf(">>> Entering DeletePod(podUID=%v)", podUID)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.DeletePod(podUID)
@@ -428,10 +474,12 @@ func (sc *stateCheckpoint) DeletePod(podUID string) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID)
 	}
+	logritelog.Default().Printf("<<< Exiting DeletePod(podUID=%v)", podUID)
 }
 
 // ClearState clears the state and saves it in a checkpoint
 func (sc *stateCheckpoint) ClearState() {
+	logritelog.Default().Printf(">>> Entering ClearState()")
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.ClearState()
@@ -439,26 +487,32 @@ func (sc *stateCheckpoint) ClearState() {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting ClearState()")
 }
 
 // GetBaselineCPUSet returns container-level CPU assignment recorded at admission time, prior to any resize
 func (sc *stateCheckpoint) GetBaselineCPUSet(podUID string, containerName string) (cpuset.CPUSet, bool) {
+	logritelog.Default().Printf(">>> Entering GetBaselineCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetBaselineCPUSet(podUID=%v,containerName=%v)", podUID, containerName)
 	return sc.cache.GetBaselineCPUSet(podUID, containerName)
 }
 
 // GetCPUBaselines returns container-level CPU assignments recorded at admission time, prior to any resize, for all containers
 func (sc *stateCheckpoint) GetCPUBaselines() ContainerCPUBaselines {
+	logritelog.Default().Printf(">>> Entering GetCPUBaselines()")
 	sc.mux.RLock()
 	defer sc.mux.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetCPUBaselines()")
 	return sc.cache.GetCPUBaselines()
 }
 
 // SetCPUBaselines stores container-level CPU assignments recorded at admission time, prior to any resize, for all containers
 func (sc *stateCheckpoint) SetCPUBaselines(a ContainerCPUBaselines) {
+	logritelog.Default().Printf(">>> Entering SetCPUBaselines(a=%v)", a)
 	sc.mux.Lock()
 	defer sc.mux.Unlock()
 	sc.cache.SetCPUBaselines(a)
@@ -466,4 +520,5 @@ func (sc *stateCheckpoint) SetCPUBaselines(a ContainerCPUBaselines) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetCPUBaselines(a=%v)", a)
 }

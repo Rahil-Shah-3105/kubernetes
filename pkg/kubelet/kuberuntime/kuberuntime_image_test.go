@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -38,6 +39,7 @@ import (
 )
 
 func TestPullImage(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullImage(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -51,9 +53,11 @@ func TestPullImage(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, images, 1)
 	assert.Equal(t, []string{"busybox"}, images[0].RepoTags)
+	logritelog.Default().Printf("<<< Exiting TestPullImage(t=%v)", t)
 }
 
 func TestPullImageWithError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullImageWithError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -67,9 +71,11 @@ func TestPullImageWithError(t *testing.T) {
 	images, err := fakeManager.ListImages(tCtx)
 	assert.NoError(t, err)
 	assert.Empty(t, images)
+	logritelog.Default().Printf("<<< Exiting TestPullImageWithError(t=%v)", t)
 }
 
 func TestListImages(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListImages(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -86,9 +92,11 @@ func TestListImages(t *testing.T) {
 	}
 
 	assert.Equal(t, sets.List(expected), sets.List(actual))
+	logritelog.Default().Printf("<<< Exiting TestListImages(t=%v)", t)
 }
 
 func TestListImagesPinnedField(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListImagesPinnedField(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -103,6 +111,7 @@ func TestListImagesPinnedField(t *testing.T) {
 		fakeImageService.SetFakeImagePinned(image, pinned)
 		imageList = append(imageList, image)
 	}
+		logritelog.Default().Printf("TestListImagesPinnedField(t=%v): imageList → %v", t, imageList)
 	fakeImageService.SetFakeImages(imageList)
 
 	actualImages, err := fakeManager.ListImages(tCtx)
@@ -110,9 +119,11 @@ func TestListImagesPinnedField(t *testing.T) {
 	for _, image := range actualImages {
 		assert.Equal(t, imagesPinned[image.ID], image.Pinned)
 	}
+	logritelog.Default().Printf("<<< Exiting TestListImagesPinnedField(t=%v)", t)
 }
 
 func TestListImagesWithError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListImagesWithError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -122,9 +133,11 @@ func TestListImagesWithError(t *testing.T) {
 	actualImages, err := fakeManager.ListImages(tCtx)
 	assert.Error(t, err)
 	assert.Nil(t, actualImages)
+	logritelog.Default().Printf("<<< Exiting TestListImagesWithError(t=%v)", t)
 }
 
 func TestGetImageRef(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetImageRef(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -134,6 +147,7 @@ func TestGetImageRef(t *testing.T) {
 	imageRef, err := fakeManager.GetImageRef(tCtx, kubecontainer.ImageSpec{Image: image})
 	assert.NoError(t, err)
 	assert.Equal(t, image, imageRef)
+	logritelog.Default().Printf("<<< Exiting TestGetImageRef(t=%v)", t)
 }
 
 // TestGetImageRefReturnsImageIdNotRepoDigest verifies that GetImageRef returns
@@ -141,6 +155,7 @@ func TestGetImageRef(t *testing.T) {
 // This prevents the same image pulled from different registries from being
 // treated as different images in pull record lookups.
 func TestGetImageRefReturnsImageIdNotRepoDigest(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetImageRefReturnsImageIdNotRepoDigest(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -164,10 +179,13 @@ func TestGetImageRefReturnsImageIdNotRepoDigest(t *testing.T) {
 	// GetImageRef should return the content-based Image.Id, not the location-based RepoDigest
 	imageRef, err := fakeManager.GetImageRef(tCtx, kubecontainer.ImageSpec{Image: "myimage"})
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	assert.Equal(t, imageID, imageRef, "GetImageRef should return Image.Id for content-based deduplication")
+	logritelog.Default().Printf("<<< Exiting TestGetImageRefReturnsImageIdNotRepoDigest(t=%v)", t)
 }
 
 func TestImageSize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageSize(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -179,9 +197,11 @@ func TestImageSize(t *testing.T) {
 	actualSize, err := fakeManager.GetImageSize(tCtx, kubecontainer.ImageSpec{Image: image})
 	assert.NoError(t, err)
 	assert.Equal(t, imageSize, actualSize)
+	logritelog.Default().Printf("<<< Exiting TestImageSize(t=%v)", t)
 }
 
 func TestGetImageRefImageNotAvailableLocally(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetImageRefImageNotAvailableLocally(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -193,9 +213,11 @@ func TestGetImageRefImageNotAvailableLocally(t *testing.T) {
 
 	imageNotAvailableLocallyRef := ""
 	assert.Equal(t, imageNotAvailableLocallyRef, imageRef)
+	logritelog.Default().Printf("<<< Exiting TestGetImageRefImageNotAvailableLocally(t=%v)", t)
 }
 
 func TestGetImageRefWithError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetImageRefWithError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -207,9 +229,11 @@ func TestGetImageRefWithError(t *testing.T) {
 	imageRef, err := fakeManager.GetImageRef(tCtx, kubecontainer.ImageSpec{Image: image})
 	assert.Error(t, err)
 	assert.Equal(t, "", imageRef)
+	logritelog.Default().Printf("<<< Exiting TestGetImageRefWithError(t=%v)", t)
 }
 
 func TestRemoveImage(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveImage(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -221,18 +245,24 @@ func TestRemoveImage(t *testing.T) {
 	err = fakeManager.RemoveImage(tCtx, kubecontainer.ImageSpec{Image: "busybox"})
 	assert.NoError(t, err)
 	assert.Empty(t, fakeImageService.Images)
+	logritelog.Default().Printf("TestRemoveImage(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestRemoveImage(t=%v)", t)
 }
 
 func TestRemoveImageNoOpIfImageNotLocal(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveImageNoOpIfImageNotLocal(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
 
 	err = fakeManager.RemoveImage(tCtx, kubecontainer.ImageSpec{Image: "busybox"})
 	assert.NoError(t, err)
+	logritelog.Default().Printf("TestRemoveImageNoOpIfImageNotLocal(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestRemoveImageNoOpIfImageNotLocal(t=%v)", t)
 }
 
 func TestRemoveImageWithError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveImageWithError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -246,9 +276,12 @@ func TestRemoveImageWithError(t *testing.T) {
 	err = fakeManager.RemoveImage(tCtx, kubecontainer.ImageSpec{Image: "busybox"})
 	assert.Error(t, err)
 	assert.Len(t, fakeImageService.Images, 1)
+	logritelog.Default().Printf("TestRemoveImageWithError(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestRemoveImageWithError(t=%v)", t)
 }
 
 func TestImageStats(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageStats(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -262,9 +295,11 @@ func TestImageStats(t *testing.T) {
 	assert.NoError(t, err)
 	expectedStats := &kubecontainer.ImageStats{TotalStorageBytes: imageSize * uint64(len(images))}
 	assert.Equal(t, expectedStats, actualStats)
+	logritelog.Default().Printf("<<< Exiting TestImageStats(t=%v)", t)
 }
 
 func TestImageStatsWithError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageStatsWithError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, fakeImageService, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -274,15 +309,18 @@ func TestImageStatsWithError(t *testing.T) {
 	actualImageStats, err := fakeManager.ImageStats(tCtx)
 	assert.Error(t, err)
 	assert.Nil(t, actualImageStats)
+	logritelog.Default().Printf("<<< Exiting TestImageStatsWithError(t=%v)", t)
 }
 
 func TestPullWithSecrets(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullWithSecrets(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	logger := tCtx.Logger()
 	// auth value is equivalent to: "username":"passed-user","password":"passed-password"
 	dockerCfg := map[string]map[string]string{"index.docker.io/v1/": {"email": "passed-email", "auth": "cGFzc2VkLXVzZXI6cGFzc2VkLXBhc3N3b3Jk"}}
 	dockercfgContent, err := json.Marshal(dockerCfg)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestPullWithSecrets(t=%v): %v", t, err)
 		t.Errorf("unexpected error: %v", err)
 	}
 
@@ -388,9 +426,11 @@ func TestPullWithSecrets(t *testing.T) {
 		require.NoError(t, err)
 		fakeImageService.AssertImagePulledWithAuth(t, &runtimeapi.ImageSpec{Image: test.imageName, Annotations: make(map[string]string)}, test.expectedAuth, description)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPullWithSecrets(t=%v)", t)
 }
 
 func TestPullWithSecretsWithError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullWithSecretsWithError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	logger := tCtx.Logger()
 
@@ -405,6 +445,7 @@ func TestPullWithSecretsWithError(t *testing.T) {
 
 	dockerConfigJSON, err := json.Marshal(dockerCfg)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestPullWithSecretsWithError(t=%v): %v", t, err)
 		t.Fatal(err)
 	}
 
@@ -485,9 +526,11 @@ func TestPullWithSecretsWithError(t *testing.T) {
 			assert.Empty(t, images)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPullWithSecretsWithError(t=%v)", t)
 }
 
 func TestPullThenListWithAnnotations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullThenListWithAnnotations(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, fakeManager, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -506,4 +549,5 @@ func TestPullThenListWithAnnotations(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, images, 1)
 	assert.Equal(t, images[0].Spec, imageSpec)
+	logritelog.Default().Printf("<<< Exiting TestPullThenListWithAnnotations(t=%v)", t)
 }

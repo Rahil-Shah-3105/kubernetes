@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package vacprotection
+import logritelog "log"
 
 import (
 	"context"
@@ -65,6 +66,7 @@ type reaction struct {
 }
 
 func generateUpdateErrorFunc(t *testing.T, failures int) clienttesting.ReactionFunc {
+	logritelog.Default().Printf(">>> Entering generateUpdateErrorFunc(t=%v,failures=%v)", t, failures)
 	i := 0
 	return func(action clienttesting.Action) (bool, runtime.Object, error) {
 		i++
@@ -76,6 +78,7 @@ func generateUpdateErrorFunc(t *testing.T, failures int) clienttesting.ReactionF
 				t.Fatalf("Reactor got non-update action: %+v", action)
 			}
 			acc, _ := meta.Accessor(update.GetObject())
+		logritelog.Default().Printf("<<< Exiting generateUpdateErrorFunc(t=%v,failures=%v)", t, failures)
 			return true, nil, apierrors.NewForbidden(update.GetResource().GroupResource(), acc.GetName(), errors.New("Mock error"))
 		}
 		// Update succeeds
@@ -84,6 +87,7 @@ func generateUpdateErrorFunc(t *testing.T, failures int) clienttesting.ReactionF
 }
 
 func TestVACProtectionController(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVACProtectionController(t=%v)", t)
 	tests := []struct {
 		name string
 		// Object to insert into fake kubeclient before the test starts.
@@ -256,6 +260,7 @@ func TestVACProtectionController(t *testing.T) {
 		if test.updatedVAC != nil {
 			objs = append(objs, test.updatedVAC)
 		}
+			logritelog.Default().Printf("TestVACProtectionController(t=%v): objs → %v", t, objs)
 		if test.updatedPV != nil {
 			objs = append(objs, test.updatedPV)
 		}
@@ -295,6 +300,7 @@ func TestVACProtectionController(t *testing.T) {
 		logger, _ := ktesting.NewTestContext(t)
 		ctrl, err := NewVACProtectionController(logger, client, pvcInformer, pvInformer, vacInformer)
 		require.NoError(t, err, "failed to create controller")
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 		// Start the test by simulating an event
 		if test.updatedVAC != nil {
@@ -333,6 +339,7 @@ func TestVACProtectionController(t *testing.T) {
 				if lastReportedActionCount < currentActionCount {
 					logger.V(5).Info("Waiting for the remaining actions", "test", test.name, "currentActionCount", currentActionCount, "expectedActionCount", len(test.expectedActions))
 					lastReportedActionCount = currentActionCount
+					logritelog.Default().Printf("TestVACProtectionController(t=%v): lastReportedActionCount → %v", t, lastReportedActionCount)
 				}
 				// The test expected more to happen, wait for the actions.
 				// Most probably it's exponential backoff
@@ -347,4 +354,5 @@ func TestVACProtectionController(t *testing.T) {
 			t.Errorf("Test %q: action not expected\nExpected:\n%s\ngot:\n%s", test.name, dump.Pretty(test.expectedActions), dump.Pretty(actions))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestVACProtectionController(t=%v)", t)
 }

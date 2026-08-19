@@ -35,6 +35,7 @@ if [[ -z ${KEEP_TMP:-} ]]; then
 fi
 
 function cleanup {
+echo ">>> Entering cleanup()" >&2
   # make go module dirs writeable
   chmod -R +w "${_tmpdir}"
   if [ "${KEEP_TMP}" == "true" ]; then
@@ -43,6 +44,7 @@ function cleanup {
     echo "Removing ${_tmpdir}"
     rm -rf "${_tmpdir}"
   fi
+echo "<<< Exiting cleanup()" >&2
 }
 kube::util::trap_add cleanup EXIT
 

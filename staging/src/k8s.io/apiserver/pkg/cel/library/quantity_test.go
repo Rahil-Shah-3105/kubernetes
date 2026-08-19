@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package library_test
+import logritelog "log"
 
 import (
 	"regexp"
@@ -35,6 +36,7 @@ import (
 )
 
 func testQuantity(t *testing.T, expr string, expectResult ref.Val, expectRuntimeErrPattern string, expectCompileErrs []string) {
+	logritelog.Default().Printf(">>> Entering testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v)", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs)
 	env, err := cel.NewEnv(
 		cel.OptionalTypes(),
 		ext.Strings(),
@@ -45,6 +47,7 @@ func testQuantity(t *testing.T, expr string, expectResult ref.Val, expectRuntime
 		library.Format(),
 	)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v): %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, err)
 		t.Fatalf("%v", err)
 	}
 	compiled, issues := env.Compile(expr)
@@ -63,6 +66,7 @@ func testQuantity(t *testing.T, expr string, expectResult ref.Val, expectRuntime
 			for i, compileError := range issues.Errors() {
 				if compiledPattern.Match([]byte(compileError.Message)) {
 					didMatch = true
+					logritelog.Default().Printf("testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v): didMatch → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, didMatch)
 					matchedCompileErrs.Insert(i)
 				}
 			}
@@ -70,11 +74,13 @@ func testQuantity(t *testing.T, expr string, expectResult ref.Val, expectRuntime
 			if !didMatch {
 				missingCompileErrs = append(missingCompileErrs, expectedCompileErr)
 			} else if len(matchedCompileErrs) != len(issues.Errors()) {
+				logritelog.Default().Printf("testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v): missingCompileErrs → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, missingCompileErrs)
 				unmatchedErrs := []cel.Error{}
 				for i, issue := range issues.Errors() {
 					if !matchedCompileErrs.Has(i) {
 						unmatchedErrs = append(unmatchedErrs, *issue)
 					}
+						logritelog.Default().Printf("testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v): unmatchedErrs → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, unmatchedErrs)
 				}
 				require.Empty(t, unmatchedErrs, "unexpected compilation errors")
 			}
@@ -88,6 +94,7 @@ func testQuantity(t *testing.T, expr string, expectResult ref.Val, expectRuntime
 		for _, issue := range issues.Errors() {
 			errorStrings = append(errorStrings, issue.ToDisplayString(source))
 		}
+			logritelog.Default().Printf("testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v): errorStrings → %v", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs, errorStrings)
 		t.Fatalf("%v", errorStrings)
 	}
 
@@ -115,13 +122,16 @@ func testQuantity(t *testing.T, expr string, expectResult ref.Val, expectRuntime
 	} else if expectResult != nil {
 		converted := res.Equal(expectResult).Value().(bool)
 		require.True(t, converted, "expectation not equal to output: %v", cmp.Diff(expectResult.Value(), res.Value()))
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	} else {
 		t.Fatal("expected result must not be nil")
+	logritelog.Default().Printf("<<< Exiting testQuantity(t=%v,expr=%v,expectResult=%v,expectRuntimeErrPattern=%v,expectCompileErrs=%v)", t, expr, expectResult, expectRuntimeErrPattern, expectCompileErrs)
 	}
 
 }
 
 func TestQuantity(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestQuantity(t=%v)", t)
 	twelveMi := resource.MustParse("12Mi")
 	trueVal := types.Bool(true)
 	falseVal := types.Bool(false)
@@ -312,4 +322,5 @@ func TestQuantity(t *testing.T) {
 			testQuantity(t, c.expr, c.expectValue, c.expectedRuntimeErr, c.expectedCompileErr)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestQuantity(t=%v)", t)
 }

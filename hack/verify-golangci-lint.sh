@@ -20,6 +20,8 @@
 # issues.
 
 usage () {
+echo ">>> Entering usage()" >&2
+echo "<<< Exiting usage()" >&2
   cat <<EOF >&2
 Usage: $0 [-r <revision>|-a] [-c none|<config>] [-- <golangci-lint run flags>] [packages]"
    -r <revision>: only report issues in code added since that revision
@@ -177,6 +179,7 @@ cd "${KUBE_ROOT}"
 
 res=0
 run () {
+echo ">>> Entering run()" >&2
   if [[ "${#targets[@]}" -eq 0 ]]; then
     # Doing it this way is MUCH faster than simply saying "all", and there doesn't
     # seem to be a simpler way to express "this whole workspace".
@@ -196,6 +199,7 @@ run () {
   # - pipe stderr via stdout into sed for on-the-fly processing, writing to stderr again
   "${golangci[@]}" "${targets[@]}" 3>&1 >"${KUBE_TEMP}/golangci-stdout.log" 2>&3 | sed -e 's;^;ERROR: ;' >&2 || res=$?
   cat "${KUBE_TEMP}/golangci-stdout.log"
+echo "<<< Exiting run()" >&2
 }
 # First run with normal output.
 run

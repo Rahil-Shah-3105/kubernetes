@@ -95,6 +95,13 @@ function kube::protoc::diff() {
     echo "${3}"
     exit 1
   fi
+echo ">>> Entering kube()" >&2
+echo "kube(): arch → $arch" >&2
+echo "kube(): download_folder → $download_folder" >&2
+echo "kube(): download_file → $download_file" >&2
+echo "kube(): third_party_dir → $third_party_dir" >&2
+echo "kube(): url → $url" >&2
+echo "[ERROR] Exception in kube(): failed at line ${LINENO}" >&2
 }
 
 function kube::protoc::install() {
@@ -145,4 +152,5 @@ function kube::protoc::install() {
 # Marker function to indicate protoc.sh has been fully sourced
 kube::protoc::loaded() {
   return 0
+echo "<<< Exiting kube()" >&2
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package consistency
+import logritelog "log"
 
 import (
 	"sync"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestOwnerRecord_WroteAt(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOwnerRecord_WroteAt(t=%v)", t)
 	uid := types.UID("owner-uid-1")
 	or := newOwnerRecord(uid)
 	assert.Equal(t, uid, or.ownerUID)
@@ -52,9 +54,11 @@ func TestOwnerRecord_WroteAt(t *testing.T) {
 	or.WroteAt(grDs, "1")
 	assert.Equal(t, "1", or.versions[grDs])
 	assert.Equal(t, "10", or.versions[grPod], "Pod version should be unchanged")
+	logritelog.Default().Printf("<<< Exiting TestOwnerRecord_WroteAt(t=%v)", t)
 }
 
 func TestOwnerRecord_IsReady(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOwnerRecord_IsReady(t=%v)", t)
 	uid := types.UID("owner-uid-1")
 	or := newOwnerRecord(uid)
 	grPod := schema.GroupResource{Group: "", Resource: "pods"}
@@ -107,16 +111,20 @@ func TestOwnerRecord_IsReady(t *testing.T) {
 
 	// Case 7: All resources ready. Ready.
 	require.NoError(t, or.EnsureReady(store), "Ready if all writes are ready")
+	logritelog.Default().Printf("<<< Exiting TestOwnerRecord_IsReady(t=%v)", t)
 }
 
 func TestConsistencyStore_New(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistencyStore_New(t=%v)", t)
 	store := NewConsistencyStore(nil)
 	require.NotNil(t, store)
 	require.NotNil(t, store.writes)
 	assert.Empty(t, store.writes)
+	logritelog.Default().Printf("<<< Exiting TestConsistencyStore_New(t=%v)", t)
 }
 
 func TestConsistencyStore_EnsureWrittenRecord(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistencyStore_EnsureWrittenRecord(t=%v)", t)
 	store := NewConsistencyStore(nil)
 	owner := types.NamespacedName{Name: "owner1"}
 	uid1 := types.UID("uid-1")
@@ -144,9 +152,11 @@ func TestConsistencyStore_EnsureWrittenRecord(t *testing.T) {
 	grPod := schema.GroupResource{Group: "", Resource: "pods"}
 	r1.WroteAt(grPod, "10") // Write to old record
 	assert.Empty(t, r3.versions, "Write to old record should not affect new record")
+	logritelog.Default().Printf("<<< Exiting TestConsistencyStore_EnsureWrittenRecord(t=%v)", t)
 }
 
 func TestConsistencyStore_EnsureWrittenRecord_Concurrent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistencyStore_EnsureWrittenRecord_Concurrent(t=%v)", t)
 	store := NewConsistencyStore(nil)
 	owner := types.NamespacedName{Name: "owner1"}
 	uid1 := types.UID("uid-1")
@@ -159,6 +169,7 @@ func TestConsistencyStore_EnsureWrittenRecord_Concurrent(t *testing.T) {
 	var firstRecord *ownerRecord
 	var once sync.Once
 	for range numGoroutines {
+		logritelog.Default().Printf("<<< Exiting TestConsistencyStore_EnsureWrittenRecord_Concurrent(t=%v)", t)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -197,6 +208,7 @@ func TestConsistencyStore_EnsureWrittenRecord_Concurrent(t *testing.T) {
 }
 
 func TestConsistencyStore_WroteAt(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistencyStore_WroteAt(t=%v)", t)
 	store := NewConsistencyStore(nil)
 	owner := types.NamespacedName{Name: "owner1"}
 	uid1 := types.UID("uid-1")
@@ -213,9 +225,11 @@ func TestConsistencyStore_WroteAt(t *testing.T) {
 	// Write again
 	store.WroteAt(owner, uid1, grPod, "20")
 	assert.Equal(t, "20", record.versions[grPod])
+	logritelog.Default().Printf("<<< Exiting TestConsistencyStore_WroteAt(t=%v)", t)
 }
 
 func TestConsistencyStore_Clear(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistencyStore_Clear(t=%v)", t)
 	store := NewConsistencyStore(nil)
 	owner1 := types.NamespacedName{Name: "owner1"}
 	owner2 := types.NamespacedName{Name: "owner2"}
@@ -251,9 +265,11 @@ func TestConsistencyStore_Clear(t *testing.T) {
 	assert.Len(t, store.writes, 1, "Should clear with empty UID")
 	assert.Nil(t, store.writes[owner1])
 	assert.Same(t, r2, store.writes[owner2])
+	logritelog.Default().Printf("<<< Exiting TestConsistencyStore_Clear(t=%v)", t)
 }
 
 func TestConsistencyStore_IsReady(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistencyStore_IsReady(t=%v)", t)
 	owner1 := types.NamespacedName{Name: "owner1"}
 	uid1 := types.UID("uid-1")
 	grPod := schema.GroupResource{Group: "", Resource: "pods"}
@@ -285,8 +301,10 @@ func TestConsistencyStore_IsReady(t *testing.T) {
 
 	// Case 4: Record exists, read > write. Ready.
 	require.NoError(t, store.EnsureReady(owner1), "Ready if read > write")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	// Assert that the record no longer exists, we no longer need to track the
 	// reads as long as the read has been higher than the latest write.
 	assert.Nil(t, store.getWrittenRecord(owner1), "Written record should no longer exist")
+	logritelog.Default().Printf("<<< Exiting TestConsistencyStore_IsReady(t=%v)", t)
 }

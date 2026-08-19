@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kubeletplugin
+import logritelog "log"
 
 import (
 	"context"
@@ -81,6 +82,7 @@ const (
 //  2. <driver name>-<base64(SHA-256(pod UID)[:8])>-reg.sock
 //  3. dra-<base64(SHA-256(driver name, NUL, pod UID)[:16])>-reg.sock
 func RollingUpdateRegistrarSocketFile(registryDir, driverName string, podUID types.UID) string {
+	logritelog.Default().Printf(">>> Entering RollingUpdateRegistrarSocketFile(registryDir=%v,driverName=%v,podUID=%v)", registryDir, driverName, podUID)
 	uid := string(podUID)
 	uidHash := sha256Sum(uid)
 	driverUIDHash := sha256Sum(driverName + "\x00" + uid)
@@ -94,10 +96,12 @@ func RollingUpdateRegistrarSocketFile(registryDir, driverName string, podUID typ
 			return basename
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting RollingUpdateRegistrarSocketFile(registryDir=%v,driverName=%v,podUID=%v)", registryDir, driverName, podUID)
 	return candidates[len(candidates)-1]
 }
 
 func sha256Sum(data string) [32]byte {
+	logritelog.Default().Printf(">>> Entering sha256Sum(data=%v)", data)
 	return sha256.Sum256([]byte(data))
 }
 
@@ -327,8 +331,10 @@ type Option func(o *options) error
 // Must be set. Must be a DNS subdomain and should end with a DNS domain
 // owned by the vendor of the driver. It should use only lower case characters.
 func DriverName(driverName string) Option {
+	logritelog.Default().Printf(">>> Entering DriverName(driverName=%v)", driverName)
 	return func(o *options) error {
 		o.driverName = driverName
+		logritelog.Default().Printf("DriverName(driverName=%v): o.driverName → %v", driverName, o.driverName)
 		return nil
 	}
 }
@@ -337,8 +343,10 @@ func DriverName(driverName string) Option {
 // Default is 6, which includes gRPC calls and their responses.
 // A negative value disables logging.
 func GRPCVerbosity(level int) Option {
+	logritelog.Default().Printf(">>> Entering GRPCVerbosity(level=%v)", level)
 	return func(o *options) error {
 		o.grpcVerbosity = level
+		logritelog.Default().Printf("GRPCVerbosity(level=%v): o.grpcVerbosity → %v", level, o.grpcVerbosity)
 		return nil
 	}
 }
@@ -352,6 +360,7 @@ func GRPCVerbosity(level int) Option {
 // This path must be the same inside and outside of the driver's container.
 // The directory must exist.
 func RegistrarDirectoryPath(path string) Option {
+	logritelog.Default().Printf(">>> Entering RegistrarDirectoryPath(path=%v)", path)
 	return func(o *options) error {
 		o.pluginRegistrationEndpoint.dir = path
 		return nil
@@ -372,6 +381,7 @@ func RegistrarDirectoryPath(path string) Option {
 //
 // This option and [RollingUpdate] are mutually exclusive.
 func RegistrarSocketFilename(name string) Option {
+	logritelog.Default().Printf(">>> Entering RegistrarSocketFilename(name=%v)", name)
 	return func(o *options) error {
 		o.pluginRegistrationEndpoint.file = name
 		return nil
@@ -385,6 +395,7 @@ func RegistrarSocketFilename(name string) Option {
 // This is used in Kubernetes for end-to-end testing. The default should
 // be fine for DRA drivers.
 func RegistrarListener(listen func(ctx context.Context, path string) (net.Listener, error)) Option {
+	logritelog.Default().Printf(">>> Entering RegistrarListener(listen=%v)", listen)
 	return func(o *options) error {
 		o.pluginRegistrationEndpoint.listenFunc = listen
 		return nil
@@ -403,8 +414,10 @@ func RegistrarListener(listen func(ctx context.Context, path string) (net.Listen
 // This path must be the same inside and outside of the driver's container.
 // The directory must exist.
 func PluginDataDirectoryPath(path string) Option {
+	logritelog.Default().Printf(">>> Entering PluginDataDirectoryPath(path=%v)", path)
 	return func(o *options) error {
 		o.pluginDataDirectoryPath = path
+		logritelog.Default().Printf("PluginDataDirectoryPath(path=%v): o.pluginDataDirectoryPath → %v", path, o.pluginDataDirectoryPath)
 		return nil
 	}
 }
@@ -416,8 +429,10 @@ func PluginDataDirectoryPath(path string) Option {
 // This is meant for testing. Normal DRA drivers should not use this and
 // instead rely on the automatic handling of the name.
 func PluginSocket(name string) Option {
+	logritelog.Default().Printf(">>> Entering PluginSocket(name=%v)", name)
 	return func(o *options) error {
 		o.pluginSocket = name
+		logritelog.Default().Printf("PluginSocket(name=%v): o.pluginSocket → %v", name, o.pluginSocket)
 		return nil
 	}
 }
@@ -429,8 +444,10 @@ func PluginSocket(name string) Option {
 // This is used in Kubernetes for end-to-end testing. The default should
 // be fine for DRA drivers.
 func PluginListener(listen func(ctx context.Context, path string) (net.Listener, error)) Option {
+	logritelog.Default().Printf(">>> Entering PluginListener(listen=%v)", listen)
 	return func(o *options) error {
 		o.draEndpointListen = listen
+		logritelog.Default().Printf("PluginListener(listen=%v): o.draEndpointListen → %v", listen, o.draEndpointListen)
 		return nil
 	}
 }
@@ -466,9 +483,11 @@ func PluginListener(listen func(ctx context.Context, path string) (net.Listener,
 //
 // This option and [RegistrarSocketFilename] are mutually exclusive.
 func RollingUpdate(uid types.UID) Option {
+	logritelog.Default().Printf(">>> Entering RollingUpdate(uid=%v)", uid)
 	return func(o *options) error {
 		o.rollingUpdateUID = uid
 
+		logritelog.Default().Printf("RollingUpdate(uid=%v): o.rollingUpdateUID → %v", uid, o.rollingUpdateUID)
 		// TODO: ask the kubelet whether that pod is still running and
 		// clean up leftover sockets?
 		return nil
@@ -478,6 +497,7 @@ func RollingUpdate(uid types.UID) Option {
 // GRPCInterceptor is called for each incoming gRPC method call. This option
 // may be used more than once and each interceptor will get called.
 func GRPCInterceptor(interceptor grpc.UnaryServerInterceptor) Option {
+	logritelog.Default().Printf(">>> Entering GRPCInterceptor(interceptor=%v)", interceptor)
 	return func(o *options) error {
 		o.unaryInterceptors = append(o.unaryInterceptors, interceptor)
 		return nil
@@ -487,6 +507,7 @@ func GRPCInterceptor(interceptor grpc.UnaryServerInterceptor) Option {
 // GRPCStreamInterceptor is called for each gRPC streaming method call. This option
 // may be used more than once and each interceptor will get called.
 func GRPCStreamInterceptor(interceptor grpc.StreamServerInterceptor) Option {
+	logritelog.Default().Printf(">>> Entering GRPCStreamInterceptor(interceptor=%v)", interceptor)
 	return func(o *options) error {
 		o.streamInterceptors = append(o.streamInterceptors, interceptor)
 		return nil
@@ -499,8 +520,10 @@ func GRPCStreamInterceptor(interceptor grpc.StreamServerInterceptor) Option {
 // This is used in Kubernetes for end-to-end testing. The default should
 // be fine for DRA drivers.
 func NodeV1beta1(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering NodeV1beta1(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.nodeV1beta1 = enabled
+		logritelog.Default().Printf("NodeV1beta1(enabled=%v): o.nodeV1beta1 → %v", enabled, o.nodeV1beta1)
 		return nil
 	}
 }
@@ -511,8 +534,10 @@ func NodeV1beta1(enabled bool) Option {
 // This is used in Kubernetes for end-to-end testing. The default should
 // be fine for DRA drivers.
 func NodeV1(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering NodeV1(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.nodeV1 = enabled
+		logritelog.Default().Printf("NodeV1(enabled=%v): o.nodeV1 → %v", enabled, o.nodeV1)
 		return nil
 	}
 }
@@ -524,8 +549,10 @@ func NodeV1(enabled bool) Option {
 // Ideally, a validating admission policy should be used to limit write
 // access to ResourceSlices which belong to the node.
 func KubeClient(kubeClient kubernetes.Interface) Option {
+	logritelog.Default().Printf(">>> Entering KubeClient(kubeClient=%v)", kubeClient)
 	return func(o *options) error {
 		o.kubeClient = kubeClient
+		logritelog.Default().Printf("KubeClient(kubeClient=%v): o.kubeClient → %v", kubeClient, o.kubeClient)
 		return nil
 	}
 }
@@ -533,8 +560,10 @@ func KubeClient(kubeClient kubernetes.Interface) Option {
 // NodeName tells the plugin on which node it is running. This is needed for
 // syncing ResourceSlice objects.
 func NodeName(nodeName string) Option {
+	logritelog.Default().Printf(">>> Entering NodeName(nodeName=%v)", nodeName)
 	return func(o *options) error {
 		o.nodeName = nodeName
+		logritelog.Default().Printf("NodeName(nodeName=%v): o.nodeName → %v", nodeName, o.nodeName)
 		return nil
 	}
 }
@@ -543,8 +572,10 @@ func NodeName(nodeName string) Option {
 // when syncing ResourceSlice objects, but doesn't have to be used. If
 // not supplied, the controller will look up the object once.
 func NodeUID(nodeUID types.UID) Option {
+	logritelog.Default().Printf(">>> Entering NodeUID(nodeUID=%v)", nodeUID)
 	return func(o *options) error {
 		o.nodeUID = nodeUID
+		logritelog.Default().Printf("NodeUID(nodeUID=%v): o.nodeUID → %v", nodeUID, o.nodeUID)
 		return nil
 	}
 }
@@ -555,8 +586,10 @@ func NodeUID(nodeUID types.UID) Option {
 // A DRA driver can opt out of that to speed up parallel processing, but then
 // must handle concurrency itself.
 func Serialize(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering Serialize(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.serialize = enabled
+		logritelog.Default().Printf("Serialize(enabled=%v): o.serialize → %v", enabled, o.serialize)
 		return nil
 	}
 }
@@ -566,8 +599,10 @@ func Serialize(enabled bool) Option {
 // The directory must exist and be reserved for exclusive use by the
 // driver. The default is the plugin data directory.
 func FlockDirectoryPath(path string) Option {
+	logritelog.Default().Printf(">>> Entering FlockDirectoryPath(path=%v)", path)
 	return func(o *options) error {
 		o.flockDirectoryPath = path
+		logritelog.Default().Printf("FlockDirectoryPath(path=%v): o.flockDirectoryPath → %v", path, o.flockDirectoryPath)
 		return nil
 	}
 }
@@ -576,8 +611,10 @@ func FlockDirectoryPath(path string) Option {
 // is started. It's on by default. This is meant for testing, normal
 // DRA drivers should use the default.
 func RegistrationService(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering RegistrationService(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.registrationService = enabled
+		logritelog.Default().Printf("RegistrationService(enabled=%v): o.registrationService → %v", enabled, o.registrationService)
 		return nil
 	}
 }
@@ -586,8 +623,10 @@ func RegistrationService(enabled bool) Option {
 // is started. It's on by default. This is meant for testing, normal
 // DRA drivers should use the default.
 func DRAService(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering DRAService(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.draService = enabled
+		logritelog.Default().Printf("DRAService(enabled=%v): o.draService → %v", enabled, o.draService)
 		return nil
 	}
 }
@@ -600,8 +639,10 @@ func DRAService(enabled bool) Option {
 // flag. When disabled, the kubelet does not subscribe to health updates and
 // [DRAPlugin.WatchHealthStatus] is never called.
 func HealthService(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering HealthService(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.healthService = enabled
+		logritelog.Default().Printf("HealthService(enabled=%v): o.healthService → %v", enabled, o.healthService)
 		return nil
 	}
 }
@@ -613,8 +654,10 @@ func HealthService(enabled bool) Option {
 // This is used in Kubernetes for end-to-end testing. The default should
 // be fine for DRA drivers.
 func HealthV1(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering HealthV1(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.healthV1 = enabled
+		logritelog.Default().Printf("HealthV1(enabled=%v): o.healthV1 → %v", enabled, o.healthV1)
 		return nil
 	}
 }
@@ -631,8 +674,10 @@ func HealthV1(enabled bool) Option {
 // TODO(harche): remove this option and the v1alpha1 serving support in the
 // 1.40 era, when kubelet 1.36 is no longer within the supported version skew.
 func HealthV1alpha1(enabled bool) Option {
+	logritelog.Default().Printf(">>> Entering HealthV1alpha1(enabled=%v)", enabled)
 	return func(o *options) error {
 		o.healthV1alpha1 = enabled
+		logritelog.Default().Printf("HealthV1alpha1(enabled=%v): o.healthV1alpha1 → %v", enabled, o.healthV1alpha1)
 		return nil
 	}
 }
@@ -652,8 +697,10 @@ func HealthV1alpha1(enabled bool) Option {
 //
 // Empty means the default behavior.
 func ReconcilePoolWithName(name string) Option {
+	logritelog.Default().Printf(">>> Entering ReconcilePoolWithName(name=%v)", name)
 	return func(o *options) error {
 		o.reconcilePoolWithName = name
+		logritelog.Default().Printf("ReconcilePoolWithName(name=%v): o.reconcilePoolWithName → %v", name, o.reconcilePoolWithName)
 		return nil
 	}
 }
@@ -689,9 +736,12 @@ func ReconcilePoolWithName(name string) Option {
 // DRA driver updates the package. This would only show up when explicitly
 // testing with an older consumer.
 func EnableDeviceMetadata(enabled bool, versions []schema.GroupVersion) Option {
+	logritelog.Default().Printf(">>> Entering EnableDeviceMetadata(enabled=%v,versions=%v)", enabled, versions)
 	return func(o *options) error {
 		o.enableDeviceMetadata = enabled
 		o.metadataVersions = versions
+		logritelog.Default().Printf("EnableDeviceMetadata(enabled=%v,versions=%v): o.enableDeviceMetadata → %v", enabled, versions, o.enableDeviceMetadata)
+		logritelog.Default().Printf("EnableDeviceMetadata(enabled=%v,versions=%v): o.metadataVersions → %v", enabled, versions, o.metadataVersions)
 		return nil
 	}
 }
@@ -706,8 +756,10 @@ func EnableDeviceMetadata(enabled bool, versions []schema.GroupVersion) Option {
 // The default is /var/run/cdi. This option has no effect unless
 // [EnableDeviceMetadata] is also set to true.
 func CDIDirectory(path string) Option {
+	logritelog.Default().Printf(">>> Entering CDIDirectory(path=%v)", path)
 	return func(o *options) error {
 		o.cdiDir = path
+		logritelog.Default().Printf("CDIDirectory(path=%v): o.cdiDir → %v", path, o.cdiDir)
 		return nil
 	}
 }
@@ -727,31 +779,41 @@ type MetadataFileOperations struct {
 }
 
 func defaultMetadataFileOperations(ops MetadataFileOperations) MetadataFileOperations {
+	logritelog.Default().Printf(">>> Entering defaultMetadataFileOperations(ops=%v)", ops)
 	if ops.WriteFile == nil {
 		ops.WriteFile = writeFileAtomically
+		logritelog.Default().Printf("defaultMetadataFileOperations(ops=%v): ops.WriteFile → %v", ops, ops.WriteFile)
 	}
 	if ops.ReadFile == nil {
 		ops.ReadFile = os.ReadFile
+		logritelog.Default().Printf("defaultMetadataFileOperations(ops=%v): ops.ReadFile → %v", ops, ops.ReadFile)
 	}
 	if ops.MkdirAll == nil {
 		ops.MkdirAll = os.MkdirAll
+		logritelog.Default().Printf("defaultMetadataFileOperations(ops=%v): ops.MkdirAll → %v", ops, ops.MkdirAll)
 	}
 	if ops.RemoveAll == nil {
 		ops.RemoveAll = os.RemoveAll
+		logritelog.Default().Printf("defaultMetadataFileOperations(ops=%v): ops.RemoveAll → %v", ops, ops.RemoveAll)
 	}
 	if ops.Remove == nil {
 		ops.Remove = os.Remove
+		logritelog.Default().Printf("defaultMetadataFileOperations(ops=%v): ops.Remove → %v", ops, ops.Remove)
 	}
 	if ops.Glob == nil {
 		ops.Glob = filepath.Glob
+		logritelog.Default().Printf("defaultMetadataFileOperations(ops=%v): ops.Glob → %v", ops, ops.Glob)
 	}
+	logritelog.Default().Printf("<<< Exiting defaultMetadataFileOperations(ops=%v)", ops)
 	return ops
 }
 
 func writeFileAtomically(name string, data []byte, perm os.FileMode) error {
+	logritelog.Default().Printf(">>> Entering writeFileAtomically(name=%v,data=%v,perm=%v)", name, data, perm)
 	dir := filepath.Dir(name)
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(name)+".*.tmp")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in writeFileAtomically(name=%v,data=%v,perm=%v): %v", name, data, perm, err)
 		return err
 	}
 
@@ -785,15 +847,19 @@ func writeFileAtomically(name string, data []byte, perm os.FileMode) error {
 		return err
 	}
 	cleanup = false
+	logritelog.Default().Printf("<<< Exiting writeFileAtomically(name=%v,data=%v,perm=%v)", name, data, perm)
 	return nil
 }
 
 func syncDir(dir string) error {
+	logritelog.Default().Printf(">>> Entering syncDir(dir=%v)", dir)
 	f, err := os.Open(dir)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in syncDir(dir=%v): %v", dir, err)
 		return err
 	}
 	if err := f.Sync(); err != nil {
+	logritelog.Default().Printf("<<< Exiting syncDir(dir=%v)", dir)
 		return errors.Join(err, f.Close())
 	}
 	return f.Close()
@@ -806,8 +872,10 @@ func syncDir(dir string) error {
 //
 // This option has no effect unless [EnableDeviceMetadata] is also set to true.
 func MetadataFileOps(ops MetadataFileOperations) Option {
+	logritelog.Default().Printf(">>> Entering MetadataFileOps(ops=%v)", ops)
 	return func(o *options) error {
 		o.metadataFileOps = ops
+		logritelog.Default().Printf("MetadataFileOps(ops=%v): o.metadataFileOps → %v", ops, o.metadataFileOps)
 		return nil
 	}
 }
@@ -883,6 +951,7 @@ type Helper struct {
 // If the plugin will be used to publish resources, [NodeName]
 // is also mandatory.
 func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helper, finalErr error) {
+	logritelog.Default().Printf(">>> Entering Start(ctx=%v,plugin=%v,opts=%v)", ctx, plugin, opts)
 	logger := klog.FromContext(ctx)
 	o := options{
 		logger:        klog.Background(),
@@ -918,6 +987,7 @@ func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helpe
 	if o.rollingUpdateUID != "" {
 		uidPart = "-" + string(o.rollingUpdateUID)
 	}
+	logritelog.Default().Printf("Start(ctx=%v,plugin=%v,opts=%v): uidPart → %v", ctx, plugin, opts, uidPart)
 	if o.pluginRegistrationEndpoint.file == "" {
 		if o.rollingUpdateUID != "" {
 			o.pluginRegistrationEndpoint.file = RollingUpdateRegistrarSocketFile(o.pluginRegistrationEndpoint.dir, o.driverName, o.rollingUpdateUID)
@@ -931,6 +1001,7 @@ func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helpe
 	if o.pluginSocket == "" {
 		o.pluginSocket = "dra" + uidPart + ".sock" // "dra" is hard-coded. The directory is unique, so we get a unique full path also without the UID.
 	}
+	logritelog.Default().Printf("Start(ctx=%v,plugin=%v,opts=%v): o.pluginSocket → %v", ctx, plugin, opts, o.pluginSocket)
 
 	d := &Helper{
 		driverName:            o.driverName,
@@ -950,6 +1021,7 @@ func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helpe
 		// Enable file locking, required for concurrently running pods.
 		d.grpcLockFilePath = path.Join(dir, "serialize.lock")
 	}
+	logritelog.Default().Printf("Start(ctx=%v,plugin=%v,opts=%v): dir → %v", ctx, plugin, opts, dir)
 	if o.enableDeviceMetadata {
 		cdiDir := o.cdiDir
 		if cdiDir == "" {
@@ -964,6 +1036,7 @@ func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helpe
 			switch version {
 			case metadatav1beta1.SchemeGroupVersion:
 				haveLatest = true
+				logritelog.Default().Printf("Start(ctx=%v,plugin=%v,opts=%v): haveLatest → %v", ctx, plugin, opts, haveLatest)
 			case metadatav1alpha1.SchemeGroupVersion:
 			// TODO: when removing this version, enable this error:
 			// return nil, fmt.Errorf(`metadata version "metadata.resource.k8s.io/v1alpha1" is no longer supported`)
@@ -976,9 +1049,11 @@ func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helpe
 		}
 		mw, err := newMetadataWriter(o.driverName, o.pluginDataDirectoryPath, cdiDir, versions, defaultMetadataFileOperations(o.metadataFileOps))
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in Start(ctx=%v,plugin=%v,opts=%v): %v", ctx, plugin, opts, err)
 			return nil, fmt.Errorf("initialize device metadata: %w", err)
 		}
 		d.metadataWriter = mw
+		logritelog.Default().Printf("Start(ctx=%v,plugin=%v,opts=%v): d.metadataWriter → %v", ctx, plugin, opts, d.metadataWriter)
 	}
 
 	// Stop calls cancel and therefore both cancellation
@@ -1133,17 +1208,20 @@ func Start(ctx context.Context, plugin DRAPlugin, opts ...Option) (result *Helpe
 		d.mutex.Unlock()
 	}()
 
+	logritelog.Default().Printf("<<< Exiting Start(ctx=%v,plugin=%v,opts=%v)", ctx, plugin, opts)
 	return d, nil
 }
 
 // Stop ensures that all spawned goroutines are stopped and frees resources.
 func (d *Helper) Stop() {
+	logritelog.Default().Printf(">>> Entering Stop()")
 	if d == nil {
 		return
 	}
 	d.cancel(errors.New("DRA plugin was stopped"))
 	// Wait for goroutines in Start to clean up and exit.
 	d.wg.Wait()
+	logritelog.Default().Printf("<<< Exiting Stop()")
 }
 
 // PublishResources may be called one or more times to publish
@@ -1181,6 +1259,7 @@ func (d *Helper) Stop() {
 //
 // The caller may modify the resources after this call returns.
 func (d *Helper) PublishResources(_ context.Context, resources resourceslice.DriverResources) error {
+	logritelog.Default().Printf(">>> Entering PublishResources(resources=%v)", resources)
 	if d.nodeName == "" {
 		return errors.New("no NodeName was set to publish resources")
 	}
@@ -1208,6 +1287,8 @@ func (d *Helper) PublishResources(_ context.Context, resources resourceslice.Dri
 		controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
 		controllerCtx = klog.NewContext(controllerCtx, controllerLogger)
 		var err error
+		logritelog.Default().Printf("PublishResources(resources=%v): controllerLogger → %v", resources, controllerLogger)
+		logritelog.Default().Printf("PublishResources(resources=%v): controllerCtx → %v", resources, controllerCtx)
 		if d.resourceSliceController, err = resourceslice.StartController(controllerCtx,
 			resourceslice.Options{
 				DriverName: d.driverName,
@@ -1230,12 +1311,15 @@ func (d *Helper) PublishResources(_ context.Context, resources resourceslice.Dri
 		d.resourceSliceController.Update(driverResources)
 	}
 
+	logritelog.Default().Printf("<<< Exiting PublishResources(resources=%v)", resources)
 	return nil
 }
 
 // RegistrationStatus returns the result of registration, nil if none received yet.
 func (d *Helper) RegistrationStatus() *registerapi.RegistrationStatus {
+	logritelog.Default().Printf(">>> Entering RegistrationStatus()")
 	if d.registrar == nil {
+	logritelog.Default().Printf("<<< Exiting RegistrationStatus()")
 		return nil
 	}
 	// TODO: protect against concurrency issues.
@@ -1246,6 +1330,9 @@ func (d *Helper) RegistrationStatus() *registerapi.RegistrationStatus {
 // GetInfo calls return the specified error.
 // To restore normal behavior, call SetGetInfoError(nil).
 func (d *Helper) SetGetInfoError(err error) {
+	logritelog.Default().Printf(">>> Entering SetGetInfoError(err=%v)", err)
+	logritelog.Default().Printf("SetGetInfoError(err=%v): registrar → %v", err, registrar)
+logritelog.Default().Printf("<<< Exiting SetGetInfoError(err=%v)", err)
 	d.registrar.setGetInfoError(err)
 }
 
@@ -1253,6 +1340,9 @@ func (d *Helper) SetGetInfoError(err error) {
 // to make NotifyRegistrationStatus calls return the specified error.
 // To restore normal behavior, call SetNotifyRegistrationStatusError(nil).
 func (d *Helper) SetNotifyRegistrationStatusError(err error) {
+	logritelog.Default().Printf(">>> Entering SetNotifyRegistrationStatusError(err=%v)", err)
+	logritelog.Default().Printf("SetNotifyRegistrationStatusError(err=%v): registrar → %v", err, registrar)
+logritelog.Default().Printf("<<< Exiting SetNotifyRegistrationStatusError(err=%v)", err)
 	d.registrar.setNotifyRegistrationStatusError(err)
 }
 
@@ -1260,6 +1350,7 @@ func (d *Helper) SetNotifyRegistrationStatusError(err error) {
 // Either way it returns a method that the caller must invoke
 // via defer.
 func (d *Helper) serializeGRPCIfEnabled() (func(), error) {
+	logritelog.Default().Printf(">>> Entering serializeGRPCIfEnabled()")
 	if !d.serialize {
 		return func() {}, nil
 	}
@@ -1269,6 +1360,7 @@ func (d *Helper) serializeGRPCIfEnabled() (func(), error) {
 	if d.grpcLockFilePath != "" {
 		file, err := fileutil.LockFile(d.grpcLockFilePath, os.O_RDWR|os.O_CREATE, 0666)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in serializeGRPCIfEnabled(): %v", err)
 			return nil, fmt.Errorf("lock file: %w", err)
 		}
 		return func() {
@@ -1277,6 +1369,7 @@ func (d *Helper) serializeGRPCIfEnabled() (func(), error) {
 	}
 
 	d.grpcMutex.Lock()
+	logritelog.Default().Printf("<<< Exiting serializeGRPCIfEnabled()")
 	return d.grpcMutex.Unlock, nil
 }
 
@@ -1289,9 +1382,14 @@ type nodePluginImplementation struct {
 
 // NodePrepareResources implements [drapbv1.NodePrepareResources].
 func (d *nodePluginImplementation) NodePrepareResources(ctx context.Context, req *drapbv1.NodePrepareResourcesRequest) (*drapbv1.NodePrepareResourcesResponse, error) {
+	logritelog.Default().Printf(">>> Entering NodePrepareResources(ctx=%v,req=%v)", ctx, req)
 	// Do slow API calls before serializing.
 	claims, err := d.getResourceClaims(ctx, req.Claims)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in NodePrepareResources(ctx=%v,req=%v): %v", ctx, req, err)
+		logritelog.Default().Printf(">>> Entering getResourceClaims(ctx=%v,claims=%v)", ctx, claims)
+		logritelog.Default().Printf("getResourceClaims(ctx=%v,claims=%v): resourceClaims → %v", ctx, claims, resourceClaims)
+		logritelog.Default().Printf("<<< Exiting getResourceClaims(ctx=%v,claims=%v)", ctx, claims)
 		return nil, fmt.Errorf("get resource claims: %w", err)
 	}
 
@@ -1313,6 +1411,7 @@ func (d *nodePluginImplementation) NodePrepareResources(ctx context.Context, req
 		metadataCDIIDs = make(map[types.UID]map[string]string)
 		claimsByUID := make(map[types.UID]*resourceapi.ResourceClaim, len(claims))
 		for _, c := range claims {
+		logritelog.Default().Printf("NodePrepareResources(ctx=%v,req=%v): metadataCDIIDs → %v", ctx, req, metadataCDIIDs)
 			claimsByUID[c.UID] = c
 		}
 		for uid, claimResult := range result {
@@ -1357,26 +1456,32 @@ func (d *nodePluginImplementation) NodePrepareResources(ctx context.Context, req
 			}
 			devices = append(devices, device)
 		}
+			logritelog.Default().Printf("NodePrepareResources(ctx=%v,req=%v): devices → %v", ctx, req, devices)
 		resp.Claims[string(uid)] = &drapbv1.NodePrepareResourceResponse{
 			Error:   errorString(claimResult.Err),
 			Devices: devices,
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting NodePrepareResources(ctx=%v,req=%v)", ctx, req)
 	return resp, nil
 }
 
 func errorString(err error) string {
+	logritelog.Default().Printf(">>> Entering errorString(err=%v)", err)
 	if err == nil {
+	logritelog.Default().Printf("<<< Exiting errorString(err=%v)", err)
 		return ""
 	}
 	return err.Error()
 }
 
 func stripSubrequestNames(names []string) []string {
+	logritelog.Default().Printf(">>> Entering stripSubrequestNames(names=%v)", names)
 	stripped := make([]string, len(names))
 	for i, name := range names {
 		stripped[i] = resourceclaim.BaseRequestRef(name)
 	}
+	logritelog.Default().Printf("<<< Exiting stripSubrequestNames(names=%v)", names)
 	return stripped
 }
 
@@ -1400,8 +1505,10 @@ func (d *nodePluginImplementation) getResourceClaims(ctx context.Context, claims
 
 // NodeUnprepareResources implements [draapi.NodeUnprepareResources].
 func (d *nodePluginImplementation) NodeUnprepareResources(ctx context.Context, req *drapbv1.NodeUnprepareResourcesRequest) (*drapbv1.NodeUnprepareResourcesResponse, error) {
+	logritelog.Default().Printf(">>> Entering NodeUnprepareResources(ctx=%v,req=%v)", ctx, req)
 	unlock, err := d.serializeGRPCIfEnabled()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in NodeUnprepareResources(ctx=%v,req=%v): %v", ctx, req, err)
 		return nil, fmt.Errorf("serialize gRPC: %w", err)
 	}
 	defer unlock()
@@ -1410,6 +1517,7 @@ func (d *nodePluginImplementation) NodeUnprepareResources(ctx context.Context, r
 	for _, claim := range req.Claims {
 		claims = append(claims, NamespacedObject{UID: types.UID(claim.Uid), NamespacedName: types.NamespacedName{Name: claim.Name, Namespace: claim.Namespace}})
 	}
+		logritelog.Default().Printf("NodeUnprepareResources(ctx=%v,req=%v): claims → %v", ctx, req, claims)
 	result, err := d.plugin.UnprepareResourceClaims(ctx, claims)
 	if err != nil {
 		return nil, fmt.Errorf("unprepare resource claims: %w", err)
@@ -1438,5 +1546,6 @@ func (d *nodePluginImplementation) NodeUnprepareResources(ctx context.Context, r
 			Error: errorString(err),
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting NodeUnprepareResources(ctx=%v,req=%v)", ctx, req)
 	return resp, nil
 }

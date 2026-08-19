@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package devicemanager
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestGetContainerDevices(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetContainerDevices(t=%v)", t)
 	podDevices := newPodDevices()
 	resourceName1 := "domain1.com/resource1"
 	podID := "pod1"
@@ -57,11 +59,14 @@ func TestGetContainerDevices(t *testing.T) {
 			dev, ok := devices[node.ID]
 			require.True(t, ok, "NUMA id %v doesn't exist in result", node.ID)
 			require.Equal(t, devID, dev[0], "Can't find device %s in result", dev[0])
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetContainerDevices(t=%v)", t)
 }
 
 func TestResourceDeviceInstanceFilter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceDeviceInstanceFilter(t=%v)", t)
 	var expected string
 	var cond map[string]sets.Set[string]
 	var resp ResourceDeviceInstances
@@ -103,12 +108,15 @@ func TestResourceDeviceInstanceFilter(t *testing.T) {
 
 	resp = devs.Filter(map[string]sets.Set[string]{})
 	expected = `{}`
+	logritelog.Default().Printf("TestResourceDeviceInstanceFilter(t=%v): resp → %v", t, resp)
+	logritelog.Default().Printf("TestResourceDeviceInstanceFilter(t=%v): expected → %v", t, expected)
 	expectResourceDeviceInstances(t, resp, expected)
 
 	cond = map[string]sets.Set[string]{
 		"foo": sets.New[string]("dev-foo1", "dev-foo2"),
 		"bar": sets.New[string]("dev-bar1"),
 	}
+	logritelog.Default().Printf("TestResourceDeviceInstanceFilter(t=%v): cond → %v", t, cond)
 	resp = devs.Filter(cond)
 	expected = `{"bar":{"dev-bar1":{"ID":"bar1"}},"foo":{"dev-foo1":{"ID":"foo1"},"dev-foo2":{"ID":"foo2"}}}`
 	expectResourceDeviceInstances(t, resp, expected)
@@ -138,26 +146,31 @@ func TestResourceDeviceInstanceFilter(t *testing.T) {
 	}
 	resp = devs.Filter(cond)
 	expected = `{"bar":{"dev-bar1":{"ID":"bar1"}},"baz":{"dev-baz1":{"ID":"baz1"}},"foo":{"dev-foo1":{"ID":"foo1"}}}`
+	logritelog.Default().Printf("<<< Exiting TestResourceDeviceInstanceFilter(t=%v)", t)
 	expectResourceDeviceInstances(t, resp, expected)
 
 }
 
 func expectResourceDeviceInstances(t *testing.T, resp ResourceDeviceInstances, expected string) {
+	logritelog.Default().Printf(">>> Entering expectResourceDeviceInstances(t=%v,resp=%v,expected=%v)", t, resp, expected)
 	// per docs in https://pkg.go.dev/encoding/json#Marshal
 	// "Map values encode as JSON objects. The map's key type must either be a string, an integer type, or
 	// implement encoding.TextMarshaler. The map keys are sorted [...]"
 	// so this check is expected to be stable and not flaky
 	data, err := json.Marshal(resp)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in expectResourceDeviceInstances(t=%v,resp=%v,expected=%v): %v", t, resp, expected, err)
 		t.Fatalf("unexpected JSON marshalling error: %v", err)
 	}
 	got := string(data)
 	if got != expected {
 		t.Errorf("expected %q got %q", expected, got)
 	}
+	logritelog.Default().Printf("<<< Exiting expectResourceDeviceInstances(t=%v,resp=%v,expected=%v)", t, resp, expected)
 }
 
 func TestDeviceRunContainerOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDeviceRunContainerOptions(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	const (
 		podUID        = "pod"
@@ -252,9 +265,11 @@ func TestDeviceRunContainerOptions(t *testing.T) {
 			as.ElementsMatch(tc.expected.Mounts, opts.Mounts)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDeviceRunContainerOptions(t=%v)", t)
 }
 
 func TestGetPodAndContainerForDevice(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodAndContainerForDevice(t=%v)", t)
 	podDevices := newPodDevices()
 	resourceName1 := "domain1.com/resource1"
 	podID := "pod1"
@@ -295,4 +310,5 @@ func TestGetPodAndContainerForDevice(t *testing.T) {
 
 	podUID, _ = podDevices.getPodAndContainerForDevice("domain3.com/unknown", "dev1")
 	assert.Empty(t, podUID)
+	logritelog.Default().Printf("<<< Exiting TestGetPodAndContainerForDevice(t=%v)", t)
 }

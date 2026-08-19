@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package types
+import logritelog "log"
 
 import (
 	"testing"
@@ -33,6 +34,7 @@ var (
 
 // getTestPod generates a new instance of an empty test Pod
 func getTestPod(annotations map[string]string, podPriority *int32, priorityClassName string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering getTestPod(annotations=%v,podPriority=%v,priorityClassName=<redacted>)", annotations, podPriority)
 	pod := v1.Pod{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       "Pod",
@@ -53,19 +55,24 @@ func getTestPod(annotations map[string]string, podPriority *int32, priorityClass
 	// Set annotations if exists
 	if annotations != nil {
 		pod.Annotations = annotations
+		logritelog.Default().Printf("getTestPod(annotations=%v,podPriority=%v,priorityClassName=<redacted>): pod.Annotations → %v", annotations, podPriority, pod.Annotations)
 	}
+	logritelog.Default().Printf("<<< Exiting getTestPod(annotations=%v,podPriority=%v,priorityClassName=<redacted>)", annotations, podPriority)
 	return &pod
 }
 
 func configSourceAnnotation(source string) map[string]string {
+	logritelog.Default().Printf(">>> Entering configSourceAnnotation(source=%v)", source)
 	return map[string]string{ConfigSourceAnnotationKey: source}
 }
 
 func configMirrorAnnotation() map[string]string {
+	logritelog.Default().Printf(">>> Entering configMirrorAnnotation()")
 	return map[string]string{ConfigMirrorAnnotationKey: "true"}
 }
 
 func TestGetValidatedSources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetValidatedSources(t=%v)", t)
 	tests := []struct {
 		name        string
 		sources     []string
@@ -109,9 +116,11 @@ func TestGetValidatedSources(t *testing.T) {
 			assert.Len(t, sources, test.sourcesLen)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetValidatedSources(t=%v)", t)
 }
 
 func TestGetPodSource(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodSource(t=%v)", t)
 	tests := []struct {
 		name        string
 		pod         *v1.Pod
@@ -143,9 +152,11 @@ func TestGetPodSource(t *testing.T) {
 			assert.Equal(t, test.expected, source)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPodSource(t=%v)", t)
 }
 
 func TestString(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestString(t=%v)", t)
 	tests := []struct {
 		sp       SyncPodType
 		expected string
@@ -177,9 +188,11 @@ func TestString(t *testing.T) {
 			assert.Equal(t, test.expected, syncPodString)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestString(t=%v)", t)
 }
 
 func TestIsMirrorPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsMirrorPod(t=%v)", t)
 	tests := []struct {
 		name     string
 		pod      *v1.Pod
@@ -202,9 +215,11 @@ func TestIsMirrorPod(t *testing.T) {
 			assert.Equal(t, test.expected, isMirrorPod)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsMirrorPod(t=%v)", t)
 }
 
 func TestIsStaticPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsStaticPod(t=%v)", t)
 	tests := []struct {
 		name     string
 		pod      *v1.Pod
@@ -233,9 +248,11 @@ func TestIsStaticPod(t *testing.T) {
 			assert.Equal(t, test.expected, isStaticPod)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsStaticPod(t=%v)", t)
 }
 
 func TestIsCriticalPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsCriticalPod(t=%v)", t)
 	tests := []struct {
 		name     string
 		pod      *v1.Pod
@@ -278,9 +295,11 @@ func TestIsCriticalPod(t *testing.T) {
 			assert.Equal(t, test.expected, isCriticalPod)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsCriticalPod(t=%v)", t)
 }
 
 func TestPreemptable(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPreemptable(t=%v)", t)
 	tests := []struct {
 		name      string
 		preemptor *v1.Pod
@@ -330,9 +349,11 @@ func TestPreemptable(t *testing.T) {
 			assert.Equal(t, test.expected, isPreemtable)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPreemptable(t=%v)", t)
 }
 
 func TestIsCriticalPodBasedOnPriority(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsCriticalPodBasedOnPriority(t=%v)", t)
 	tests := []struct {
 		priority int32
 		name     string
@@ -357,9 +378,11 @@ func TestIsCriticalPodBasedOnPriority(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsCriticalPodBasedOnPriority(t=%v)", t)
 }
 
 func TestIsNodeCriticalPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsNodeCriticalPod(t=%v)", t)
 	tests := []struct {
 		name     string
 		pod      *v1.Pod
@@ -407,9 +430,11 @@ func TestIsNodeCriticalPod(t *testing.T) {
 			require.Equal(t, test.expected, isNodeCriticalPod)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsNodeCriticalPod(t=%v)", t)
 }
 
 func TestHasRestartableInitContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHasRestartableInitContainer(t=%v)", t)
 	containerRestartPolicyAlways := v1.ContainerRestartPolicyAlways
 	tests := []struct {
 		name     string
@@ -506,6 +531,8 @@ func TestHasRestartableInitContainer(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			hasRestartableInitContainer := HasRestartableInitContainer(test.pod)
 			require.Equal(t, test.expected, hasRestartableInitContainer)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHasRestartableInitContainer(t=%v)", t)
 }

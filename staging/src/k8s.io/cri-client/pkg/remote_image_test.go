@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cri
+import logritelog "log"
 
 import (
 	"context"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestImageServiceSpansWithTP(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageServiceSpansWithTP(t=%v)", t)
 	fakeRuntime, endpoint := createAndStartFakeRemoteRuntime(t)
 	defer func() {
 		fakeRuntime.Stop()
@@ -62,6 +64,7 @@ func TestImageServiceSpansWithTP(t *testing.T) {
 }
 
 func TestImageServiceSpansWithoutTP(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageServiceSpansWithoutTP(t=%v)", t)
 	fakeRuntime, endpoint := createAndStartFakeRemoteRuntime(t)
 	defer func() {
 		fakeRuntime.Stop()
@@ -92,6 +95,7 @@ func TestImageServiceSpansWithoutTP(t *testing.T) {
 }
 
 func TestImageServiceBuildValidatesRequiredOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImageServiceBuildValidatesRequiredOptions(t=%v)", t)
 	ctx := context.Background()
 	_, err := NewRemoteImageServiceBuilder().
 		WithConnectionTimeout(defaultConnectionTimeout).
@@ -102,13 +106,16 @@ func TestImageServiceBuildValidatesRequiredOptions(t *testing.T) {
 		WithEndpoint("unix:///tmp/cri-client-test.sock").
 		Build(ctx)
 	require.ErrorContains(t, err, "connectionTimeout must be positive")
+	logritelog.Default().Printf("<<< Exiting TestImageServiceBuildValidatesRequiredOptions(t=%v)", t)
 }
 
 func TestNewRemoteImageServiceUnixSocketEndpoint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewRemoteImageServiceUnixSocketEndpoint(t=%v)", t)
 	if runtime.GOOS == "windows" {
 		t.Skip("unix socket regression test is not applicable on windows")
 	}
 
+	logritelog.Default().Printf("<<< Exiting TestNewRemoteImageServiceUnixSocketEndpoint(t=%v)", t)
 	fakeRuntime, endpoint := createAndStartFakeRemoteRuntime(t)
 	defer func() {
 		fakeRuntime.Stop()
@@ -130,5 +137,6 @@ func TestNewRemoteImageServiceUnixSocketEndpoint(t *testing.T) {
 	require.NoError(t, err)
 	info, err := imgSvc.ImageFsInfo(ctx)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	assert.NotNil(t, info)
 }

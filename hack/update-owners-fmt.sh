@@ -26,10 +26,12 @@ kube::golang::setup_env
 cd "${KUBE_ROOT}"
 
 find_owners_files() {
+	echo ">>> Entering find_owners_files()" >&2
     git ls-files     \
         'OWNERS*'    \
         '**/OWNERS*' \
         ':!:vendor/*/OWNERS*'
+		echo "<<< Exiting find_owners_files()" >&2
 }
 
 go -C "${KUBE_ROOT}/hack/tools" install sigs.k8s.io/yaml/yamlfmt

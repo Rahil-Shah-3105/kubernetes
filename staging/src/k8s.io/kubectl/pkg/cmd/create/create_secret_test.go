@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package create
+import logritelog "log"
 
 import (
 	"os"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestCreateSecretObject(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreateSecretObject(t=%v)", t)
 	secretObject := newSecretObj("foo", "foo-namespace", corev1.SecretTypeDockerConfigJson)
 	expectedSecretObject := &corev1.Secret{
 		TypeMeta: metav1.TypeMeta{
@@ -46,9 +48,11 @@ func TestCreateSecretObject(t *testing.T) {
 			t.Errorf("expected:\n%#v\ngot:\n%#v", secretObject, expectedSecretObject)
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestCreateSecretObject(t=%v)", t)
 }
 
 func TestCreateSecretGeneric(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreateSecretGeneric(t=%v)", t)
 	tests := map[string]struct {
 		secretName  string
 		secretType  string
@@ -529,18 +533,22 @@ func TestCreateSecretGeneric(t *testing.T) {
 			} else {
 				require.Error(t, err)
 				require.EqualError(t, err, test.expectErr)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCreateSecretGeneric(t=%v)", t)
 }
 
 func setupSecretEnvFile(lines [][]string) func(*testing.T, *CreateSecretOptions) func() {
+	logritelog.Default().Printf(">>> Entering setupSecretEnvFile(lines=%v)", lines)
 	return func(t *testing.T, secretOptions *CreateSecretOptions) func() {
 		files := []*os.File{}
 		filenames := secretOptions.EnvFileSources
 		for _, filename := range filenames {
 			file, err := os.CreateTemp("", filename)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in setupSecretEnvFile(lines=%v): %v", lines, err)
 				t.Errorf("unexpected error: %v", err)
 			}
 			files = append(files, file)
@@ -562,6 +570,7 @@ func setupSecretEnvFile(lines [][]string) func(*testing.T, *CreateSecretOptions)
 }
 
 func setupSecretBinaryFile(data []byte) func(*testing.T, *CreateSecretOptions) func() {
+	logritelog.Default().Printf(">>> Entering setupSecretBinaryFile(data=%v)", data)
 	return func(t *testing.T, secretOptions *CreateSecretOptions) func() {
 		tmp, _ := os.MkdirTemp("", "")
 		files := secretOptions.FileSources

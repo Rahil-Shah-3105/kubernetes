@@ -66,17 +66,24 @@ export KUBE_CI_VERSION_DASHED_REGEX="^v(0|[1-9][0-9]*)-(0|[1-9][0-9]*)-(0|[1-9][
 #   KUBE_KEY
 #   CA_CERT
 function create-kubeconfig() {
+echo ">>> Entering create()" >&2
   KUBECONFIG=${KUBECONFIG:-$DEFAULT_KUBECONFIG}
   local kubectl="${KUBE_ROOT}/cluster/kubectl.sh"
+echo "create(): KUBECONFIG → $KUBECONFIG" >&2
+echo "create(): SECONDARY_KUBECONFIG → $SECONDARY_KUBECONFIG" >&2
+echo "create(): OVERRIDE_CONTEXT → $OVERRIDE_CONTEXT" >&2
   SECONDARY_KUBECONFIG=${SECONDARY_KUBECONFIG:-}
   OVERRIDE_CONTEXT=${OVERRIDE_CONTEXT:-}
 
   if [[ "$OVERRIDE_CONTEXT" != "" ]];then
       CONTEXT=$OVERRIDE_CONTEXT
+	echo "create(): CONTEXT → $CONTEXT" >&2
   fi
 
   # KUBECONFIG determines the file we write to, but it may not exist yet
   OLD_IFS=$IFS
+echo "create(): OLD_IFS → $OLD_IFS" >&2
+echo "create(): IFS → $IFS" >&2
   IFS=':'
   for cfg in ${KUBECONFIG} ; do
     if [[ ! -e "${cfg}" ]]; then
@@ -135,6 +142,7 @@ function create-kubeconfig() {
   fi
 
    echo "Wrote config for ${CONTEXT} to ${KUBECONFIG}"
+echo "<<< Exiting create()" >&2
 }
 
 # Clear kubeconfig data for a context
@@ -144,11 +152,14 @@ function create-kubeconfig() {
 #
 # To explicitly name the context being removed, use OVERRIDE_CONTEXT
 function clear-kubeconfig() {
+echo ">>> Entering clear()" >&2
   export KUBECONFIG=${KUBECONFIG:-$DEFAULT_KUBECONFIG}
   OVERRIDE_CONTEXT=${OVERRIDE_CONTEXT:-}
+echo "clear(): OVERRIDE_CONTEXT → $OVERRIDE_CONTEXT" >&2
 
   if [[ "$OVERRIDE_CONTEXT" != "" ]];then
       CONTEXT=$OVERRIDE_CONTEXT
+	echo "clear(): CONTEXT → $CONTEXT" >&2
   fi
 
   local kubectl="${KUBE_ROOT}/cluster/kubectl.sh"
@@ -164,6 +175,7 @@ function clear-kubeconfig() {
   "${kubectl}" config unset "contexts.${CONTEXT}"
 
   echo "Cleared config for ${CONTEXT} from ${KUBECONFIG}"
+echo "<<< Exiting clear()" >&2
 }
 
 # Gets username, password for the current-context in kubeconfig, if they exist.
@@ -178,6 +190,7 @@ function clear-kubeconfig() {
 # KUBE_USER,KUBE_PASSWORD will be empty if no current-context is set, or
 # the current-context user does not exist or contain basicauth entries.
 function get-kubeconfig-basicauth() {
+echo ">>> Entering get()" >&2
   export KUBECONFIG=${KUBECONFIG:-$DEFAULT_KUBECONFIG}
 
   local cc
@@ -197,6 +210,7 @@ function get-kubeconfig-basicauth() {
     # consolidate its usage into a function across scripts in cluster/
     get-kubeconfig-user-basicauth "${user}-basic-auth"
   fi
+echo "<<< Exiting get()" >&2
 }
 
 # Sets KUBE_USER and KUBE_PASSWORD to the username and password specified in
@@ -220,8 +234,11 @@ function get-kubeconfig-user-basicauth() {
 #   KUBE_USER
 #   KUBE_PASSWORD
 function gen-kube-basicauth() {
+	echo ">>> Entering gen()" >&2
     KUBE_USER='admin'
     KUBE_PASSWORD=$(python3 -c 'import string,random; print("".join(random.SystemRandom().choice(string.ascii_letters + string.digits) for _ in range(16)))')
+	echo "gen(): KUBE_USER → $KUBE_USER" >&2
+	echo "<<< Exiting gen()" >&2
 }
 
 # Get the bearer token for the current-context in kubeconfig if one exists.
@@ -256,6 +273,7 @@ function gen-kube-bearertoken() {
 }
 
 function load-or-gen-kube-basicauth() {
+echo ">>> Entering load()" >&2
   if [[ -n "${KUBE_CONTEXT:-}" ]]; then
     get-kubeconfig-basicauth
   fi
@@ -266,6 +284,7 @@ function load-or-gen-kube-basicauth() {
 
   # Make sure they don't contain any funny characters.
   if ! [[ "${KUBE_USER}" =~ ^[-._@a-zA-Z0-9]+$ ]]; then
+	echo "[ERROR] Exception in load(): failed at line ${LINENO}" >&2
     echo "Bad KUBE_USER string."
     exit 1
   fi
@@ -273,6 +292,7 @@ function load-or-gen-kube-basicauth() {
     echo "Bad KUBE_PASSWORD string."
     exit 1
   fi
+echo "<<< Exiting load()" >&2
 }
 
 # Sets KUBE_VERSION variable to the proper version number (e.g. "v1.0.6",
@@ -287,12 +307,17 @@ function load-or-gen-kube-basicauth() {
 # Vars set and exported for external reference:
 #   KUBE_VERSION
 function set_binary_version() {
+echo ">>> Entering set_binary_version()" >&2
+__logStart=$SECONDS
+echo "set_binary_version(): KUBE_VERSION → $KUBE_VERSION" >&2
   if [[ "${1}" =~ "/" ]]; then
     KUBE_VERSION=$(curl -sL "https://dl.k8s.io/${1}.txt")
   else
     KUBE_VERSION=${1}
   fi
   export KUBE_VERSION
+echo "set_binary_version(): external service call took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting set_binary_version()" >&2
 }
 
 # Search for the specified tarball in the various known output locations,
@@ -319,6 +344,15 @@ function find-tar() {
     exit 1
   fi
   echo "${location}"
+echo ">>> Entering find()" >&2
+echo "find(): KUBE_BUILD_PLATFORMS → $KUBE_BUILD_PLATFORMS" >&2
+echo "find(): SERVER_PLATFORM → $SERVER_PLATFORM" >&2
+echo "find(): ARCH → $ARCH" >&2
+echo "find(): SERVER_BINARY_TAR → $SERVER_BINARY_TAR" >&2
+echo "find(): NODE_BINARY_TAR → $NODE_BINARY_TAR" >&2
+echo "find(): find_result → $find_result" >&2
+echo "find(): KUBE_MANIFESTS_TAR → $KUBE_MANIFESTS_TAR" >&2
+echo "<<< Exiting find()" >&2
 }
 
 # Verify and find the various tar files that we are going to use on the server.
@@ -367,6 +401,7 @@ function find-release-tars() {
   if [[ $find_result == 0 ]]; then
     return 0
   else
+	echo "<<< Exiting find()" >&2
     return 1
   fi
 }
@@ -387,6 +422,7 @@ function find-release-tars() {
 #   $3 (the type of etcd certificates, must be one of client, server, peer)
 #   $4 (the prefix of the certificate filename, default is $3)
 function generate-etcd-cert() {
+echo ">>> Entering generate()" >&2
   local cert_dir=${1}
   local member_ip=${2}
   local type_cert=${3}
@@ -401,6 +437,7 @@ function generate-etcd-cert() {
   kube::util::ensure-cfssl .
 
   if [ ! -r "ca-config.json" ]; then
+	echo "<<< Exiting generate()" >&2
     cat >ca-config.json <<EOF
 {
     "signing": {
@@ -507,10 +544,13 @@ EOF
 # If KUBERNETES_SKIP_CONFIRM is set to y, we'll automatically download binaries
 # without prompting.
 function verify-kube-binaries() {
+echo ">>> Entering verify()" >&2
   if ! "${KUBE_ROOT}/cluster/kubectl.sh" version --client >&/dev/null; then
     echo "!!! kubectl appears to be broken or missing"
+	echo "[ERROR] Exception in verify(): failed at line ${LINENO}" >&2
     download-release-binaries
   fi
+echo "<<< Exiting verify()" >&2
 }
 
 # Check whether required release artifacts exist, prompting to download
@@ -525,8 +565,10 @@ function verify-release-tars() {
 
 # Download release artifacts.
 function download-release-binaries() {
+echo ">>> Entering download()" >&2
   get_binaries_script="${KUBE_ROOT}/cluster/get-kube-binaries.sh"
   local resp="y"
+echo "download(): get_binaries_script → $get_binaries_script" >&2
   if [[ ! "${KUBERNETES_SKIP_CONFIRM:-n}" =~ ^[yY]$ ]]; then
     echo "Required release artifacts appear to be missing. Do you wish to download them? [Y/n]"
     read -r resp
@@ -538,16 +580,21 @@ function download-release-binaries() {
     exit 1
   fi
   "${get_binaries_script}"
+echo "<<< Exiting download()" >&2
 }
 
 # Run pushd without stack output
 function pushd() {
+echo ">>> Entering pushd()" >&2
   command pushd "$@" > /dev/null
+echo "<<< Exiting pushd()" >&2
 }
 
 # Run popd without stack output
 # the popd will access `directory stack`, no `real` parameters is actually needed
 # shellcheck disable=SC2120
 function popd() {
+echo ">>> Entering popd()" >&2
   command popd "$@" > /dev/null
+echo "<<< Exiting popd()" >&2
 }

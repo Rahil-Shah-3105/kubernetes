@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package app
+import logritelog "log"
 
 import (
 	"context"
@@ -57,35 +58,42 @@ type ControllerDescriptor struct {
 }
 
 func (r *ControllerDescriptor) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return r.name
 }
 
 func (r *ControllerDescriptor) GetControllerConstructor() ControllerConstructor {
+	logritelog.Default().Printf(">>> Entering GetControllerConstructor()")
 	return r.constructor
 }
 
 func (r *ControllerDescriptor) GetRequiredFeatureGates() []featuregate.Feature {
+	logritelog.Default().Printf(">>> Entering GetRequiredFeatureGates()")
 	return append([]featuregate.Feature(nil), r.requiredFeatureGates...)
 }
 
 // GetAliases returns aliases to ensure backwards compatibility and should never be removed!
 // Only addition of new aliases is allowed, and only when a canonical name is changed (please see CHANGE POLICY of controller names)
 func (r *ControllerDescriptor) GetAliases() []string {
+	logritelog.Default().Printf(">>> Entering GetAliases()")
 	return append([]string(nil), r.aliases...)
 }
 
 func (r *ControllerDescriptor) IsDisabledByDefault() bool {
+	logritelog.Default().Printf(">>> Entering IsDisabledByDefault()")
 	return r.isDisabledByDefault
 }
 
 // RequiresSpecialHandling should return true only in a special non-generic controllers like ServiceAccountTokenController
 func (r *ControllerDescriptor) RequiresSpecialHandling() bool {
+	logritelog.Default().Printf(">>> Entering RequiresSpecialHandling()")
 	return r.requiresSpecialHandling
 }
 
 // BuildController creates a controller based on the given descriptor.
 // The associated controller's constructor is called at the end, so the same contract applies for the return values here.
 func (r *ControllerDescriptor) BuildController(ctx context.Context, controllerCtx ControllerContext) (Controller, error) {
+	logritelog.Default().Printf(">>> Entering BuildController(ctx=%v,controllerCtx=%v)", ctx, controllerCtx)
 	logger := klog.FromContext(ctx)
 	controllerName := r.Name()
 
@@ -99,36 +107,45 @@ func (r *ControllerDescriptor) BuildController(ctx context.Context, controllerCt
 	}
 
 	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting BuildController(ctx=%v,controllerCtx=%v)", ctx, controllerCtx)
 	return r.GetControllerConstructor()(ctx, controllerCtx, controllerName)
 }
 
 // KnownControllers returns all known controllers' name
 func KnownControllers() []string {
+	logritelog.Default().Printf(">>> Entering KnownControllers()")
 	return sets.StringKeySet(NewControllerDescriptors()).List()
 }
 
 // ControllerAliases returns a mapping of aliases to canonical controller names
 func ControllerAliases() map[string]string {
+	logritelog.Default().Printf(">>> Entering ControllerAliases()")
 	aliases := map[string]string{}
 	for name, c := range NewControllerDescriptors() {
 		for _, alias := range c.GetAliases() {
 			aliases[alias] = name
 		}
+		logritelog.Default().Printf("<<< Exiting NewControllerDescriptors()")
 	}
+	logritelog.Default().Printf("<<< Exiting ControllerAliases()")
 	return aliases
 }
 
 func ControllersDisabledByDefault() []string {
+	logritelog.Default().Printf(">>> Entering ControllersDisabledByDefault()")
 	var controllersDisabledByDefault []string
 
 	for name, c := range NewControllerDescriptors() {
 		if c.IsDisabledByDefault() {
 			controllersDisabledByDefault = append(controllersDisabledByDefault, name)
 		}
+			logritelog.Default().Printf("ControllersDisabledByDefault(): controllersDisabledByDefault → %v", controllersDisabledByDefault)
+		logritelog.Default().Printf(">>> Entering NewControllerDescriptors()")
 	}
 
 	sort.Strings(controllersDisabledByDefault)
 
+	logritelog.Default().Printf("<<< Exiting ControllersDisabledByDefault()")
 	return controllersDisabledByDefault
 }
 
@@ -136,6 +153,7 @@ func ControllersDisabledByDefault() []string {
 // paired to their ControllerDescriptor wrapper object that includes the associated controller constructor.
 // This allows for structured downstream composition and subdivision.
 func NewControllerDescriptors() map[string]*ControllerDescriptor {
+	logritelog.Default().Printf(">>> Entering NewControllerDescriptors()")
 	controllers := map[string]*ControllerDescriptor{}
 	aliases := sets.NewString()
 
@@ -230,5 +248,6 @@ func NewControllerDescriptors() map[string]*ControllerDescriptor {
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting NewControllerDescriptors()")
 	return controllers
 }

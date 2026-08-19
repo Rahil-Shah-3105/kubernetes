@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"context"
@@ -73,8 +74,10 @@ type restClientTestCase struct {
 }
 
 func (tc *restClientTestCase) prepareTestClient(t *testing.T) (*metricsfake.Clientset, *cmfake.FakeCustomMetricsClient, *emfake.FakeExternalMetricsClient) {
+	logritelog.Default().Printf(">>> Entering prepareTestClient(t=%v)", t)
 	namespace := "test-namespace"
 	tc.namespace = namespace
+	logritelog.Default().Printf("prepareTestClient(t=%v): tc.namespace → %v", t, tc.namespace)
 	podNamePrefix := "test-pod"
 	podLabels := map[string]string{"name": podNamePrefix}
 	tc.selector = labels.SelectorFromSet(podLabels)
@@ -174,6 +177,7 @@ func (tc *restClientTestCase) prepareTestClient(t *testing.T) (*metricsfake.Clie
 				gk := schema.FromAPIVersionAndKind(tc.singleObject.APIVersion, tc.singleObject.Kind).GroupKind()
 				mapping, err := mapper.RESTMapping(gk)
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in prepareTestClient(t=%v): %v", t, err)
 					return true, nil, fmt.Errorf("unable to get mapping for %s: %v", gk.String(), err)
 				}
 				groupResource := mapping.Resource.GroupResource()
@@ -205,16 +209,19 @@ func (tc *restClientTestCase) prepareTestClient(t *testing.T) (*metricsfake.Clie
 		})
 	}
 
+	logritelog.Default().Printf("<<< Exiting prepareTestClient(t=%v)", t)
 	return fakeMetricsClient, fakeCMClient, fakeEMClient
 }
 
 func (tc *restClientTestCase) verifyResults(t *testing.T, metrics PodMetricsInfo, timestamp time.Time, err error) {
+	logritelog.Default().Printf(">>> Entering verifyResults(t=%v,metrics=%v,timestamp=%v,err=%v)", t, metrics, timestamp, err)
 	if tc.desiredError != nil {
 		require.Error(t, err, "there should be an error retrieving the metrics")
 		assert.Contains(t, fmt.Sprintf("%v", err), fmt.Sprintf("%v", tc.desiredError), "the error message should be as expected")
 		return
 	}
 	require.NoError(t, err, "there should be no error retrieving the metrics")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	assert.NotNil(t, metrics, "there should be metrics returned")
 
 	if len(metrics) != len(tc.desiredMetricValues) {
@@ -232,9 +239,11 @@ func (tc *restClientTestCase) verifyResults(t *testing.T, metrics PodMetricsInfo
 
 	targetTimestamp := offsetTimestampBy(tc.targetTimestamp)
 	assert.True(t, targetTimestamp.Equal(timestamp), "the timestamp should be as expected (%s) but was %s", targetTimestamp, timestamp)
+	logritelog.Default().Printf("<<< Exiting verifyResults(t=%v,metrics=%v,timestamp=%v,err=%v)", t, metrics, timestamp, err)
 }
 
 func (tc *restClientTestCase) runTest(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering runTest(t=%v)", t)
 	var err error
 	testMetricsClient, testCMClient, testEMClient := tc.prepareTestClient(t)
 	metricsClient := NewRESTMetricsClient(testMetricsClient.MetricsV1beta1(), testCMClient, testEMClient)
@@ -262,9 +271,11 @@ func (tc *restClientTestCase) runTest(t *testing.T) {
 		info := PodMetricsInfo{tc.singleObject.Name: {Value: val}}
 		tc.verifyResults(t, info, timestamp, err)
 	}
+	logritelog.Default().Printf("<<< Exiting runTest(t=%v)", t)
 }
 
 func TestRESTClientPodCPU(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientPodCPU(t=%v)", t)
 	targetTimestamp := 1
 	window := 30 * time.Second
 	tc := restClientTestCase{
@@ -279,9 +290,11 @@ func TestRESTClientPodCPU(t *testing.T) {
 		reportedPodMetrics: []map[string]int64{{"test": 5000}, {"test": 5000}, {"test": 5000}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientPodCPU(t=%v)", t)
 }
 
 func TestRESTClientContainerCPU(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientContainerCPU(t=%v)", t)
 	targetTimestamp := 1
 	window := 30 * time.Second
 	tc := restClientTestCase{
@@ -297,9 +310,11 @@ func TestRESTClientContainerCPU(t *testing.T) {
 		reportedPodMetrics: []map[string]int64{{"test-1": 5000, "test-2": 500}, {"test-1": 5000, "test-2": 500}, {"test-1": 5000, "test-2": 500}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientContainerCPU(t=%v)", t)
 }
 
 func TestRESTClientExternal(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientExternal(t=%v)", t)
 	tc := restClientTestCase{
 		desiredMetricValues: PodMetricsInfo{
 			"external-val-0": {Value: 10000}, "external-val-1": {Value: 20000}, "external-val-2": {Value: 10000},
@@ -310,9 +325,11 @@ func TestRESTClientExternal(t *testing.T) {
 		reportedMetricPoints: []metricPoint{{10000, 1}, {20000, 1}, {10000, 1}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientExternal(t=%v)", t)
 }
 
 func TestRESTClientQPS(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientQPS(t=%v)", t)
 	targetTimestamp := 1
 	tc := restClientTestCase{
 		desiredMetricValues: PodMetricsInfo{
@@ -325,9 +342,11 @@ func TestRESTClientQPS(t *testing.T) {
 		reportedMetricPoints: []metricPoint{{10000, 1}, {20000, 1}, {10000, 1}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientQPS(t=%v)", t)
 }
 
 func TestRESTClientSingleObject(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientSingleObject(t=%v)", t)
 	tc := restClientTestCase{
 		desiredMetricValues:  PodMetricsInfo{"some-dep": {Value: 10}},
 		metricName:           "queue-length",
@@ -340,9 +359,11 @@ func TestRESTClientSingleObject(t *testing.T) {
 		},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientSingleObject(t=%v)", t)
 }
 
 func TestRESTClientQpsSumEqualZero(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientQpsSumEqualZero(t=%v)", t)
 	targetTimestamp := 0
 	tc := restClientTestCase{
 		desiredMetricValues: PodMetricsInfo{
@@ -355,9 +376,11 @@ func TestRESTClientQpsSumEqualZero(t *testing.T) {
 		reportedMetricPoints: []metricPoint{{0, 0}, {0, 0}, {0, 0}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientQpsSumEqualZero(t=%v)", t)
 }
 
 func TestRESTClientExternalSumEqualZero(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientExternalSumEqualZero(t=%v)", t)
 	tc := restClientTestCase{
 		desiredMetricValues: PodMetricsInfo{
 			"external-val-0": {Value: 0}, "external-val-1": {Value: 0}, "external-val-2": {Value: 0},
@@ -368,9 +391,11 @@ func TestRESTClientExternalSumEqualZero(t *testing.T) {
 		reportedMetricPoints: []metricPoint{{0, 0}, {0, 0}, {0, 0}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientExternalSumEqualZero(t=%v)", t)
 }
 
 func TestRESTClientQpsEmptyMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientQpsEmptyMetrics(t=%v)", t)
 	tc := restClientTestCase{
 		metricName:           "qps",
 		desiredError:         fmt.Errorf("no metrics returned from custom metrics API"),
@@ -378,9 +403,11 @@ func TestRESTClientQpsEmptyMetrics(t *testing.T) {
 	}
 
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientQpsEmptyMetrics(t=%v)", t)
 }
 
 func TestRESTClientExternalEmptyMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientExternalEmptyMetrics(t=%v)", t)
 	tc := restClientTestCase{
 		metricName:           "external",
 		metricSelector:       &metav1.LabelSelector{MatchLabels: map[string]string{"label": "value"}},
@@ -389,9 +416,11 @@ func TestRESTClientExternalEmptyMetrics(t *testing.T) {
 	}
 
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientExternalEmptyMetrics(t=%v)", t)
 }
 
 func TestRESTClientPodCPUEmptyMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientPodCPUEmptyMetrics(t=%v)", t)
 	tc := restClientTestCase{
 		resourceName:         v1.ResourceCPU,
 		desiredError:         fmt.Errorf("no metrics returned from resource metrics API"),
@@ -399,9 +428,11 @@ func TestRESTClientPodCPUEmptyMetrics(t *testing.T) {
 		reportedPodMetrics:   []map[string]int64{},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientPodCPUEmptyMetrics(t=%v)", t)
 }
 
 func TestRESTClientPodCPUEmptyMetricsForOnePod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientPodCPUEmptyMetricsForOnePod(t=%v)", t)
 	targetTimestamp := 1
 	window := 30 * time.Second
 	tc := restClientTestCase{
@@ -415,9 +446,11 @@ func TestRESTClientPodCPUEmptyMetricsForOnePod(t *testing.T) {
 		reportedPodMetrics: []map[string]int64{{"test-1": 100}, {"test-1": 300, "test-2": 400}, {}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientPodCPUEmptyMetricsForOnePod(t=%v)", t)
 }
 
 func TestRESTClientContainerCPUEmptyMetricsForOnePod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientContainerCPUEmptyMetricsForOnePod(t=%v)", t)
 	targetTimestamp := 1
 	window := 30 * time.Second
 	tc := restClientTestCase{
@@ -432,9 +465,11 @@ func TestRESTClientContainerCPUEmptyMetricsForOnePod(t *testing.T) {
 		reportedPodMetrics: []map[string]int64{{"test-1": 100}, {"test-1": 300, "test-2": 400}, {}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientContainerCPUEmptyMetricsForOnePod(t=%v)", t)
 }
 
 func TestRESTClientContainerCPUEmptyMetricsForOnePodReturnsOnlyFoundContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientContainerCPUEmptyMetricsForOnePodReturnsOnlyFoundContainer(t=%v)", t)
 	targetTimestamp := 1
 	window := 30 * time.Second
 	tc := restClientTestCase{
@@ -448,8 +483,10 @@ func TestRESTClientContainerCPUEmptyMetricsForOnePodReturnsOnlyFoundContainer(t 
 		reportedPodMetrics: []map[string]int64{{"test-1": 100}, {"test-1": 300, "test-2": 400}, {}},
 	}
 	tc.runTest(t)
+	logritelog.Default().Printf("<<< Exiting TestRESTClientContainerCPUEmptyMetricsForOnePodReturnsOnlyFoundContainer(t=%v)", t)
 }
 
 func offsetTimestampBy(t int) time.Time {
+	logritelog.Default().Printf(">>> Entering offsetTimestampBy(t=%v)", t)
 	return fixedTimestamp.Add(time.Duration(t) * time.Minute)
 }

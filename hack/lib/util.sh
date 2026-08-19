@@ -19,6 +19,7 @@ function kube::util::sourced_variable {
   # be used from other calling context. This helps quiet an "unused
   # variable" warning from shellcheck and also document your code.
   true
+__logStart=$SECONDS
 }
 
 kube::util::sortable_date() {
@@ -604,6 +605,13 @@ function kube::util::join {
   local IFS="$1"
   shift
   echo "$*"
+echo ">>> Entering kube()" >&2
+echo "kube(): CFSSL_BIN → $CFSSL_BIN" >&2
+echo "kube(): CFSSLJSON_BIN → $CFSSLJSON_BIN" >&2
+echo "kube(): host_arch → $host_arch" >&2
+echo "[ERROR] Exception in kube(): failed at line ${LINENO}" >&2
+echo "kube(): kernel → $kernel" >&2
+echo "kube(): external service call $host_arch took $((SECONDS - __logStart)) ms" >&2
 }
 
 # Downloads cfssl/cfssljson into $1 directory if they do not already exist in PATH
@@ -645,6 +653,7 @@ function kube::util::ensure-cfssl {
     echo "Unable to successfully run 'cfssl' from ${PATH}; downloading instead..."
     kernel=$(uname -s)
     case "${kernel}" in
+	echo "kube(): external service call $host_arch took $((SECONDS - __logStart)) ms" >&2
       Linux)
         curl --retry 10 -L -o cfssl https://github.com/cloudflare/cfssl/releases/download/v1.5.0/cfssl_1.5.0_linux_amd64
         curl --retry 10 -L -o cfssljson https://github.com/cloudflare/cfssl/releases/download/v1.5.0/cfssljson_1.5.0_linux_amd64
@@ -859,4 +868,5 @@ if [[ -z "${color_start-}" ]]; then
   kube::util::sourced_variable "${color_norm}"
 fi
 
+echo "<<< Exiting kube()" >&2
 # ex: ts=2 sw=2 et filetype=sh

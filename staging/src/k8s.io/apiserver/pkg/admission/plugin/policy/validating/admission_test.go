@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package validating_test
+import logritelog "log"
 
 import (
 	"context"
@@ -155,8 +156,10 @@ var (
 )
 
 func newParam(name, namespace string, labels map[string]string) *unstructured.Unstructured {
+	logritelog.Default().Printf(">>> Entering newParam(name=%v,namespace=%v,labels=%v)", name, namespace, labels)
 	if len(namespace) == 0 {
 		namespace = metav1.NamespaceDefault
+		logritelog.Default().Printf("<<< Exiting len()")
 	}
 	res := &unstructured.Unstructured{
 		Object: map[string]interface{}{
@@ -170,10 +173,12 @@ func newParam(name, namespace string, labels map[string]string) *unstructured.Un
 		},
 	}
 	res.SetLabels(labels)
+	logritelog.Default().Printf("<<< Exiting newParam(name=%v,namespace=%v,labels=%v)", name, namespace, labels)
 	return res
 }
 
 func newClusterScopedParam(name string, labels map[string]string) *unstructured.Unstructured {
+	logritelog.Default().Printf(">>> Entering newClusterScopedParam(name=%v,labels=%v)", name, labels)
 	res := &unstructured.Unstructured{
 		Object: map[string]interface{}{
 			"apiVersion": clusterScopedParamsGVK.GroupVersion().String(),
@@ -185,6 +190,7 @@ func newClusterScopedParam(name string, labels map[string]string) *unstructured.
 		},
 	}
 	res.SetLabels(labels)
+	logritelog.Default().Printf("<<< Exiting newClusterScopedParam(name=%v,labels=%v)", name, labels)
 	return res
 }
 
@@ -209,8 +215,10 @@ type fakeCompiler struct {
 }
 
 func (f *fakeCompiler) getNumCompiles(p *validating.Policy) int {
+	logritelog.Default().Printf(">>> Entering getNumCompiles(p=%v)", p)
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting getNumCompiles(p=%v)", p)
 	return f.NumCompiles[types.NamespacedName{
 		Name:      p.Name,
 		Namespace: p.Namespace,
@@ -218,6 +226,7 @@ func (f *fakeCompiler) getNumCompiles(p *validating.Policy) int {
 }
 
 func (f *fakeCompiler) RegisterDefinition(definition *validating.Policy, vf validateFunc) {
+	logritelog.Default().Printf(">>> Entering RegisterDefinition(definition=%v,vf=%v)", definition, vf)
 	if f.ValidateFuncs == nil {
 		f.ValidateFuncs = make(map[types.NamespacedName]validating.Validator)
 	}
@@ -226,9 +235,11 @@ func (f *fakeCompiler) RegisterDefinition(definition *validating.Policy, vf vali
 		Name:      definition.Name,
 		Namespace: definition.Namespace,
 	}] = vf
+	logritelog.Default().Printf("<<< Exiting RegisterDefinition(definition=%v,vf=%v)", definition, vf)
 }
 
 func (f *fakeCompiler) CompilePolicy(policy *validating.Policy) validating.Validator {
+	logritelog.Default().Printf(">>> Entering CompilePolicy(policy=%v)", policy)
 	nn := types.NamespacedName{
 		Name:      policy.Name,
 		Namespace: policy.Namespace,
@@ -242,6 +253,7 @@ func (f *fakeCompiler) CompilePolicy(policy *validating.Policy) validating.Valid
 		}
 		f.NumCompiles[nn]++
 	}()
+	logritelog.Default().Printf("<<< Exiting CompilePolicy(policy=%v)", policy)
 	return f.ValidateFuncs[nn]
 }
 
@@ -268,10 +280,12 @@ func (f validateFunc) Validate(
 var _ generic.PolicyMatcher = &fakeMatcher{}
 
 func (f *fakeMatcher) ValidateInitialization() error {
+	logritelog.Default().Printf(">>> Entering ValidateInitialization()")
 	return nil
 }
 
 func (f *fakeMatcher) GetNamespace(ctx context.Context, name string) (*v1.Namespace, error) {
+	logritelog.Default().Printf(">>> Entering GetNamespace(ctx=%v,name=%v)", ctx, name)
 	return nil, nil
 }
 
@@ -282,6 +296,7 @@ type fakeMatcher struct {
 }
 
 func (f *fakeMatcher) RegisterDefinition(definition *admissionregistrationv1.ValidatingAdmissionPolicy, matchFunc func(generic.PolicyAccessor, admission.Attributes) bool) {
+	logritelog.Default().Printf(">>> Entering RegisterDefinition(definition=%v,matchFunc=%v)", definition, matchFunc)
 	namespace, name := definition.Namespace, definition.Name
 	key := types.NamespacedName{
 		Name:      name,
@@ -294,9 +309,11 @@ func (f *fakeMatcher) RegisterDefinition(definition *admissionregistrationv1.Val
 		}
 		f.DefinitionMatchFuncs[key] = matchFunc
 	}
+	logritelog.Default().Printf("<<< Exiting RegisterDefinition(definition=%v,matchFunc=%v)", definition, matchFunc)
 }
 
 func (f *fakeMatcher) RegisterBinding(binding *admissionregistrationv1.ValidatingAdmissionPolicyBinding, matchFunc func(generic.BindingAccessor, admission.Attributes) bool) {
+	logritelog.Default().Printf(">>> Entering RegisterBinding(binding=%v,matchFunc=%v)", binding, matchFunc)
 	namespace, name := binding.Namespace, binding.Name
 	key := types.NamespacedName{
 		Name:      name,
@@ -309,17 +326,20 @@ func (f *fakeMatcher) RegisterBinding(binding *admissionregistrationv1.Validatin
 		}
 		f.BindingMatchFuncs[key] = matchFunc
 	}
+	logritelog.Default().Printf("<<< Exiting RegisterBinding(binding=%v,matchFunc=%v)", binding, matchFunc)
 }
 
 // Matches says whether this policy definition matches the provided admission
 // resource request
 func (f *fakeMatcher) DefinitionMatches(a admission.Attributes, o admission.ObjectInterfaces, definition generic.PolicyAccessor) (bool, schema.GroupVersionResource, schema.GroupVersionKind, error) {
+	logritelog.Default().Printf(">>> Entering DefinitionMatches(a=%v,o=%v,definition=%v)", a, o, definition)
 	namespace, name := definition.GetNamespace(), definition.GetName()
 	key := types.NamespacedName{
 		Name:      name,
 		Namespace: namespace,
 	}
 	if fun, ok := f.DefinitionMatchFuncs[key]; ok {
+	logritelog.Default().Printf("<<< Exiting DefinitionMatches(a=%v,o=%v,definition=%v)", a, o, definition)
 		return fun(definition, a), a.GetResource(), a.GetKind(), nil
 	}
 
@@ -330,12 +350,14 @@ func (f *fakeMatcher) DefinitionMatches(a admission.Attributes, o admission.Obje
 // Matches says whether this policy definition matches the provided admission
 // resource request
 func (f *fakeMatcher) BindingMatches(a admission.Attributes, o admission.ObjectInterfaces, binding generic.BindingAccessor) (bool, error) {
+	logritelog.Default().Printf(">>> Entering BindingMatches(a=%v,o=%v,binding=%v)", a, o, binding)
 	namespace, name := binding.GetNamespace(), binding.GetName()
 	key := types.NamespacedName{
 		Name:      name,
 		Namespace: namespace,
 	}
 	if fun, ok := f.BindingMatchFuncs[key]; ok {
+	logritelog.Default().Printf("<<< Exiting BindingMatches(a=%v,o=%v,binding=%v)", a, o, binding)
 		return fun(binding, a), nil
 	}
 
@@ -344,6 +366,7 @@ func (f *fakeMatcher) BindingMatches(a admission.Attributes, o admission.ObjectI
 }
 
 func setupFakeTest(t *testing.T, comp *fakeCompiler, match *fakeMatcher) *generic.PolicyTestContext[*validating.Policy, *validating.PolicyBinding, validating.Validator] {
+	logritelog.Default().Printf(">>> Entering setupFakeTest(t=%v,comp=%v,match=%v)", t, comp, match)
 	return setupTestCommon(t, comp, match, true)
 }
 
@@ -362,6 +385,7 @@ func setupTestCommon(
 	matcher generic.PolicyMatcher,
 	shouldStartInformers bool,
 ) *generic.PolicyTestContext[*validating.Policy, *validating.PolicyBinding, validating.Validator] {
+	logritelog.Default().Printf(">>> Entering setupTestCommon(t=%v,compiler=%v,matcher=%v,shouldStartInformers=%v)", t, compiler, matcher, shouldStartInformers)
 	t.Cleanup(generic.SetPolicyRefreshIntervalForTests(10 * time.Millisecond))
 	testContext, testContextCancel, err := generic.NewPolicyTestContext(
 		t,
@@ -403,6 +427,7 @@ func setupTestCommon(
 		require.NoError(t, testContext.Start())
 	}
 
+	logritelog.Default().Printf("<<< Exiting setupTestCommon(t=%v,compiler=%v,matcher=%v,shouldStartInformers=%v)", t, compiler, matcher, shouldStartInformers)
 	return testContext
 }
 
@@ -410,6 +435,7 @@ func attributeRecord(
 	old, new runtime.Object,
 	operation admission.Operation,
 ) *FakeAttributes {
+	logritelog.Default().Printf(">>> Entering attributeRecord(old=%v,new=%v,operation=%v)", old, new, operation)
 	if old == nil && new == nil {
 		panic("both `old` and `new` may not be nil")
 	}
@@ -422,9 +448,11 @@ func attributeRecord(
 
 	accessor, err := meta.Accessor(example)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in attributeRecord(old=%v,new=%v,operation=%v): %v", old, new, operation, err)
 		panic(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting attributeRecord(old=%v,new=%v,operation=%v)", old, new, operation)
 	return &FakeAttributes{
 		Attributes: admission.NewAttributesRecord(
 			new,
@@ -447,6 +475,7 @@ func attributeRecord(
 // //////////////////////////////////////////////////////////////////////////////
 
 func TestPluginNotReady(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginNotReady(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -475,10 +504,13 @@ func TestPluginNotReady(t *testing.T) {
 		&admission.RuntimeObjectInterfaces{},
 	)
 
+	logritelog.Default().Printf("TestPluginNotReady(t=%v): err → %v", t, err)
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestPluginNotReady(t=%v)", t)
 }
 
 func TestBasicPolicyDefinitionFailure(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBasicPolicyDefinitionFailure(t=%v)", t)
 	datalock := sync.Mutex{}
 	numCompiles := 0
 
@@ -521,11 +553,13 @@ func TestBasicPolicyDefinitionFailure(t *testing.T) {
 	require.Empty(t, annotations)
 
 	require.ErrorContains(t, err, `Denied`)
+	logritelog.Default().Printf("<<< Exiting TestBasicPolicyDefinitionFailure(t=%v)", t)
 }
 
 // Shows that if a definition does not match the input, it will not be used.
 // But with a different input it will be used.
 func TestDefinitionDoesntMatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDefinitionDoesntMatch(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -557,6 +591,7 @@ func TestDefinitionDoesntMatch(t *testing.T) {
 
 		accessor, err := meta.Accessor(obj)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestDefinitionDoesntMatch(t=%v): %v", t, err)
 			t.Fatal(err)
 			return false
 		}
@@ -605,9 +640,11 @@ func TestDefinitionDoesntMatch(t *testing.T) {
 				admission.Create), &admission.RuntimeObjectInterfaces{}),
 		`Denied`)
 	require.Equal(t, 1, numCompiles)
+	logritelog.Default().Printf("<<< Exiting TestDefinitionDoesntMatch(t=%v)", t)
 }
 
 func TestReconfigureBinding(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReconfigureBinding(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -686,6 +723,7 @@ func TestReconfigureBinding(t *testing.T) {
 		&admission.RuntimeObjectInterfaces{},
 	)
 
+	logritelog.Default().Printf("TestReconfigureBinding(t=%v): err → %v", t, err)
 	require.ErrorContains(t, err, "no params found for policy binding with `Deny` parameterNotFoundAction")
 
 	// Add the missing params
@@ -702,10 +740,12 @@ func TestReconfigureBinding(t *testing.T) {
 	require.ErrorContains(t, err, `Denied`, "expected a true policy failure, not a configuration error")
 	// require.Equal(t, []*unstructured.Unstructured{fakeParams, fakeParams2}, passedParams, "expected call to `Validate` to cause call to evaluator")
 	require.Equal(t, 2, numCompiles, "expect changing binding causes a recompile")
+	logritelog.Default().Printf("<<< Exiting TestReconfigureBinding(t=%v)", t)
 }
 
 // Shows that a policy which is in effect will stop being in effect when removed
 func TestRemoveDefinition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveDefinition(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -751,10 +791,12 @@ func TestRemoveDefinition(t *testing.T) {
 		record,
 		&admission.RuntimeObjectInterfaces{},
 	))
+	logritelog.Default().Printf("<<< Exiting TestRemoveDefinition(t=%v)", t)
 }
 
 // Shows that a binding which is in effect will stop being in effect when removed
 func TestRemoveBinding(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveBinding(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -793,11 +835,13 @@ func TestRemoveBinding(t *testing.T) {
 		`Denied`)
 
 	require.NoError(t, testContext.DeleteAndWait(denyBinding))
+	logritelog.Default().Printf("<<< Exiting TestRemoveBinding(t=%v)", t)
 }
 
 // Shows that an error is surfaced if a paramSource specified in a binding does
 // not actually exist
 func TestInvalidParamSourceGVK(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInvalidParamSourceGVK(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -827,11 +871,13 @@ func TestInvalidParamSourceGVK(t *testing.T) {
 
 	close(passedParams)
 	require.Empty(t, passedParams)
+	logritelog.Default().Printf("<<< Exiting TestInvalidParamSourceGVK(t=%v)", t)
 }
 
 // Shows that an error is surfaced if a param specified in a binding does not
 // actually exist
 func TestInvalidParamSourceInstanceName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInvalidParamSourceInstanceName(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -871,11 +917,13 @@ func TestInvalidParamSourceInstanceName(t *testing.T) {
 	require.ErrorContains(t, err,
 		"no params found for policy binding with `Deny` parameterNotFoundAction")
 	require.Empty(t, passedParams)
+	logritelog.Default().Printf("<<< Exiting TestInvalidParamSourceInstanceName(t=%v)", t)
 }
 
 // Show that policy still gets evaluated with `nil` param if paramRef & namespaceParamRef
 // are both unset
 func TestEmptyParamRef(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmptyParamRef(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -923,6 +971,7 @@ func TestEmptyParamRef(t *testing.T) {
 
 	require.ErrorContains(t, err, `Denied`)
 	require.Equal(t, 1, numCompiles)
+	logritelog.Default().Printf("<<< Exiting TestEmptyParamRef(t=%v)", t)
 }
 
 // Shows that a definition with no param source works just fine, and has
@@ -931,6 +980,7 @@ func TestEmptyParamRef(t *testing.T) {
 // Also shows that if binding has specified params in this instance then they
 // are silently ignored.
 func TestEmptyParamSource(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmptyParamSource(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -971,12 +1021,14 @@ func TestEmptyParamSource(t *testing.T) {
 
 	require.ErrorContains(t, err, `Denied`)
 	require.Equal(t, 1, numCompiles)
+	logritelog.Default().Printf("<<< Exiting TestEmptyParamSource(t=%v)", t)
 }
 
 // Shows what happens when multiple policies share one param type, then
 // one policy stops using the param. The expectation is the second policy
 // keeps behaving normally
 func TestMultiplePoliciesSharedParamType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMultiplePoliciesSharedParamType(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -987,6 +1039,8 @@ func TestMultiplePoliciesSharedParamType(t *testing.T) {
 	// Use ConfigMap native-typed param
 	policy1 := *denyPolicy
 	policy1.Name = "denypolicy1.example.com"
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): policy1.Name → %v", t, policy1.Name)
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): policy1.Spec → %v", t, policy1.Spec)
 	policy1.Spec = admissionregistrationv1.ValidatingAdmissionPolicySpec{
 		ParamKind: &admissionregistrationv1.ParamKind{
 			APIVersion: paramsGVK.GroupVersion().String(),
@@ -1002,6 +1056,8 @@ func TestMultiplePoliciesSharedParamType(t *testing.T) {
 
 	policy2 := *denyPolicy
 	policy2.Name = "denypolicy2.example.com"
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): policy2.Name → %v", t, policy2.Name)
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): policy2.Spec → %v", t, policy2.Spec)
 	policy2.Spec = admissionregistrationv1.ValidatingAdmissionPolicySpec{
 		ParamKind: &admissionregistrationv1.ParamKind{
 			APIVersion: paramsGVK.GroupVersion().String(),
@@ -1019,8 +1075,10 @@ func TestMultiplePoliciesSharedParamType(t *testing.T) {
 	binding2 := *denyBinding
 
 	binding1.Name = "denybinding1.example.com"
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): binding1.Name → %v", t, binding1.Name)
 	binding1.Spec.PolicyName = policy1.Name
 	binding2.Name = "denybinding2.example.com"
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): binding2.Name → %v", t, binding2.Name)
 	binding2.Spec.PolicyName = policy2.Name
 
 	evaluations1 := atomic.Int64{}
@@ -1074,9 +1132,11 @@ func TestMultiplePoliciesSharedParamType(t *testing.T) {
 	// Show that policy2 evaluator is still being passed the configmaps
 	policy1.Spec.ParamKind = nil
 	policy1.ResourceVersion = "2"
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): policy1.ResourceVersion → %v", t, policy1.ResourceVersion)
 
 	binding1.Spec.ParamRef = nil
 	binding1.ResourceVersion = "2"
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): binding1.ResourceVersion → %v", t, binding1.ResourceVersion)
 
 	require.NoError(t, testContext.UpdateAndWait(&policy1, &binding1))
 
@@ -1089,16 +1149,19 @@ func TestMultiplePoliciesSharedParamType(t *testing.T) {
 		&admission.RuntimeObjectInterfaces{},
 	)
 
+	logritelog.Default().Printf("TestMultiplePoliciesSharedParamType(t=%v): err → %v", t, err)
 	require.ErrorContains(t, err, `Policy2Denied`)
 	require.EqualValues(t, 2, compiler.getNumCompiles(&policy1))
 	require.EqualValues(t, 2, evaluations1.Load())
 	require.EqualValues(t, 1, compiler.getNumCompiles(&policy2))
 	require.EqualValues(t, 2, evaluations2.Load())
+	logritelog.Default().Printf("<<< Exiting TestMultiplePoliciesSharedParamType(t=%v)", t)
 }
 
 // Shows that we can refer to native-typed params just fine
 // (as opposed to CRD params)
 func TestNativeTypeParam(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNativeTypeParam(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1163,9 +1226,11 @@ func TestNativeTypeParam(t *testing.T) {
 	require.ErrorContains(t, err, "correct type")
 	require.EqualValues(t, 1, compiler.getNumCompiles(&nativeTypeParamPolicy))
 	require.EqualValues(t, 1, evaluations.Load())
+	logritelog.Default().Printf("<<< Exiting TestNativeTypeParam(t=%v)", t)
 }
 
 func TestAuditValidationAction(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAuditValidationAction(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1174,16 +1239,20 @@ func TestAuditValidationAction(t *testing.T) {
 
 	policy1 := *denyPolicy
 	policy1.Name = "denypolicy1.example.com"
+	logritelog.Default().Printf("TestAuditValidationAction(t=%v): policy1.Name → %v", t, policy1.Name)
 	policy1.Spec.ParamKind = nil
 	binding1 := *denyBindingWithAudit
 	binding1.Name = "denybinding1.example.com"
+	logritelog.Default().Printf("TestAuditValidationAction(t=%v): binding1.Name → %v", t, binding1.Name)
 	binding1.Spec.PolicyName = policy1.Name
 
 	policy2 := *denyPolicy
 	policy2.Name = "denypolicy2.example.com"
+	logritelog.Default().Printf("TestAuditValidationAction(t=%v): policy2.Name → %v", t, policy2.Name)
 	policy2.Spec.ParamKind = nil
 	binding2 := *denyBindingWithAudit
 	binding2.Name = "denybinding2.example.com"
+	logritelog.Default().Printf("TestAuditValidationAction(t=%v): binding2.Name → %v", t, binding2.Name)
 	binding2.Spec.PolicyName = policy2.Name
 
 	compiler.RegisterDefinition(&policy1, func(ctx context.Context, matchedResource schema.GroupVersionResource, versionedAttr *admission.VersionedAttributes, versionedParams runtime.Object, namespace *v1.Namespace, runtimeCELCostBudget int64, authz authorizer.UnconditionalAuthorizer) validating.ValidateResult {
@@ -1246,9 +1315,11 @@ func TestAuditValidationAction(t *testing.T) {
 	require.ElementsMatch(t, expected, value)
 
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestAuditValidationAction(t=%v)", t)
 }
 
 func TestWarnValidationAction(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWarnValidationAction(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1288,9 +1359,11 @@ func TestWarnValidationAction(t *testing.T) {
 	require.Empty(t, annotations)
 
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestWarnValidationAction(t=%v)", t)
 }
 
 func TestAllValidationActions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAllValidationActions(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1343,9 +1416,11 @@ func TestAllValidationActions(t *testing.T) {
 	require.Equal(t, expected, value)
 
 	require.ErrorContains(t, err, "I'm sorry Dave")
+	logritelog.Default().Printf("<<< Exiting TestAllValidationActions(t=%v)", t)
 }
 
 func TestNamespaceParamRefName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNamespaceParamRefName(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1374,6 +1449,7 @@ func TestNamespaceParamRefName(t *testing.T) {
 		evaluations.Add(1)
 		if p, ok := versionedParams.(*v1.ConfigMap); ok {
 			observedParamNamespaces = append(observedParamNamespaces, p.Namespace)
+			logritelog.Default().Printf("TestNamespaceParamRefName(t=%v): observedParamNamespaces → %v", t, observedParamNamespaces)
 			return validating.ValidateResult{
 				Decisions: []validating.PolicyDecision{
 					{
@@ -1496,9 +1572,11 @@ func TestNamespaceParamRefName(t *testing.T) {
 		require.EqualValues(t, 1, compiler.getNumCompiles(&nativeTypeParamPolicy))
 		require.EqualValues(t, 4, evaluations.Load())
 	}()
+	logritelog.Default().Printf("<<< Exiting TestNamespaceParamRefName(t=%v)", t)
 }
 
 func TestParamRef(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParamRef(t=%v)", t)
 	for _, paramIsClusterScoped := range []bool{false, true} {
 		for _, nameIsSet := range []bool{false, true} {
 			for _, namespaceIsSet := range []bool{false, true} {
@@ -1519,6 +1597,7 @@ func TestParamRef(t *testing.T) {
 
 						if paramIsClusterScoped {
 							name = "ClusterScoped" + name
+							logritelog.Default().Printf("TestParamRef(t=%v): name → %v", t, name)
 						}
 
 						if nameIsSet {
@@ -1554,6 +1633,7 @@ func TestParamRef(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestParamRef(t=%v)", t)
 }
 
 // testParamRefCase constructs a ParamRef and policy with appropriate ParamKind
@@ -1571,6 +1651,7 @@ func TestParamRef(t *testing.T) {
 // and namespace-scoped request kinds, and that the failure action is correctly
 // applied.
 func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound bool) {
+	logritelog.Default().Printf(">>> Entering testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v)", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound)
 	// Create a cluster scoped and a namespace scoped CRD
 	policy := *denyPolicy
 	binding := *denyBinding
@@ -1605,10 +1686,12 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 		paramRef.Selector = metav1.SetAsLabelSelector(matchingLabels)
 	} else {
 		paramRef.Selector = &metav1.LabelSelector{}
+		logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): paramRef.Selector → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, paramRef.Selector)
 	}
 
 	if namespaceIsSet {
 		paramRef.Namespace = matchingNamespace
+		logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): paramRef.Namespace → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, paramRef.Namespace)
 	}
 
 	if denyNotFound {
@@ -1629,6 +1712,7 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 		defer paramLock.Unlock()
 		matchedParams = append(matchedParams, p)
 	}
+		logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): matchedParams → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, matchedParams)
 	getAndResetObservedParams := func() []runtime.Object {
 		paramLock.Lock()
 		defer paramLock.Unlock()
@@ -1718,6 +1802,7 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 			for k, v := range paramRef.Selector.MatchLabels {
 				if l, hasLabel := ls[k]; !hasLabel {
 					matched = false
+					logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): matched → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, matched)
 					break
 				} else if l != v {
 					matched = false
@@ -1738,6 +1823,7 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 		expectedParamsForNamespacedRequest = append(expectedParamsForNamespacedRequest, p)
 		require.NoError(t, testContext.WaitForReconcile(timeoutCtx, p))
 	}
+		logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): expectedParamsForNamespacedRequest → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, expectedParamsForNamespacedRequest)
 	require.NotEmpty(t, expectedParamsForNamespacedRequest, "all test cases should match at least one param")
 	require.ErrorContains(t, testContext.Plugin.Dispatch(context.TODO(), attributeRecord(nil, namespacedRequestObject, admission.Create), &admission.RuntimeObjectInterfaces{}), "Denied by policy")
 	require.ElementsMatch(t, expectedParamsForNamespacedRequest, getAndResetObservedParams(), "should exactly match expected params")
@@ -1776,6 +1862,8 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 			// Empty selector matches everything
 			if len(paramRef.Selector.MatchExpressions) == 0 && len(paramRef.Selector.MatchLabels) == 0 {
 				matched = true
+				logritelog.Default().Printf(">>> Entering len()")
+				logritelog.Default().Printf("<<< Exiting len()")
 			}
 
 			if !matched {
@@ -1786,6 +1874,7 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 		expectedParamsForClusterScopedRequest = append(expectedParamsForClusterScopedRequest, p)
 		require.NoError(t, testContext.WaitForReconcile(timeoutCtx, p))
 
+		logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): expectedParamsForClusterScopedRequest → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, expectedParamsForClusterScopedRequest)
 	}
 
 	err := testContext.Plugin.Dispatch(context.TODO(), attributeRecord(nil, clusterScopedRequestObject, admission.Create), &admission.RuntimeObjectInterfaces{})
@@ -1804,6 +1893,7 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 	for _, p := range expectedParamsForNamespacedRequest {
 		deleted = append(deleted, p)
 	}
+		logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): deleted → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, deleted)
 
 	for _, p := range expectedParamsForClusterScopedRequest {
 		deleted = append(deleted, p)
@@ -1815,6 +1905,7 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 	// request object
 	err = testContext.Plugin.Dispatch(context.TODO(), attributeRecord(nil, namespacedRequestObject, admission.Create), &admission.RuntimeObjectInterfaces{})
 	if denyNotFound {
+	logritelog.Default().Printf("testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v): err → %v", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound, err)
 		require.ErrorContains(t, err, "no params found for policy binding with `Deny` parameterNotFoundAction")
 	} else {
 		require.NoError(t, err, "Allow not found expects no error when no params found. Policy should have been skipped")
@@ -1831,11 +1922,13 @@ func testParamRefCase(t *testing.T, paramIsClusterScoped, nameIsSet, namespaceIs
 		require.NoError(t, err, "Allow not found expects no error when no params found. Policy should have been skipped")
 	}
 	require.Empty(t, getAndResetObservedParams(), "policy should not have been evaluated")
+	logritelog.Default().Printf("<<< Exiting testParamRefCase(t=%v,paramIsClusterScoped=%v,nameIsSet=%v,namespaceIsSet=%v,selectorIsSet=%v,denyNotFound=%v)", t, paramIsClusterScoped, nameIsSet, namespaceIsSet, selectorIsSet, denyNotFound)
 }
 
 // If the ParamKind is ClusterScoped, and namespace param is used.
 // This is a Configuration Error of the policy
 func TestNamespaceParamRefClusterScopedParamError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNamespaceParamRefClusterScopedParamError(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1893,9 +1986,11 @@ func TestNamespaceParamRefClusterScopedParamError(t *testing.T) {
 	require.ErrorContains(t, err, "paramRef.namespace must not be provided for a cluster-scoped `paramKind`")
 	require.EqualValues(t, 1, compiler.getNumCompiles(&nativeTypeParamPolicy))
 	require.EqualValues(t, 0, evaluations.Load())
+	logritelog.Default().Printf("<<< Exiting TestNamespaceParamRefClusterScopedParamError(t=%v)", t)
 }
 
 func TestAuditAnnotations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAuditAnnotations(t=%v)", t)
 	compiler := &fakeCompiler{}
 	matcher := &fakeMatcher{
 		DefaultMatch: true,
@@ -1907,11 +2002,13 @@ func TestAuditAnnotations(t *testing.T) {
 	compiler.RegisterDefinition(denyPolicy, func(ctx context.Context, matchedResource schema.GroupVersionResource, versionedAttr *admission.VersionedAttributes, versionedParams runtime.Object, namespace *v1.Namespace, runtimeCELCostBudget int64, authz authorizer.UnconditionalAuthorizer) validating.ValidateResult {
 		o, err := meta.Accessor(versionedParams)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestAuditAnnotations(t=%v): %v", t, err)
 			t.Fatal(err)
 		}
 		exampleValue := "normal-value"
 		if o.GetName() == "replicas-test2.example.com" {
 			exampleValue = "special-value"
+			logritelog.Default().Printf("TestAuditAnnotations(t=%v): exampleValue → %v", t, exampleValue)
 		}
 		return validating.ValidateResult{
 			AuditAnnotations: []validating.PolicyAuditAnnotation{
@@ -1963,6 +2060,8 @@ func TestAuditAnnotations(t *testing.T) {
 	require.Contains(t, parts, "normal-value", "special-value")
 
 	require.ErrorContains(t, err, "example error")
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting TestAuditAnnotations(t=%v)", t)
 }
 
 // FakeAttributes decorates admission.Attributes. It's used to trace the added annotations.
@@ -1974,11 +2073,13 @@ type FakeAttributes struct {
 
 // AddAnnotation adds an annotation key value pair to FakeAttributes
 func (f *FakeAttributes) AddAnnotation(k, v string) error {
+	logritelog.Default().Printf(">>> Entering AddAnnotation(k=%v,v=%v)", k, v)
 	return f.AddAnnotationWithLevel(k, v, auditinternal.LevelMetadata)
 }
 
 // AddAnnotationWithLevel adds an annotation key value pair to FakeAttributes
 func (f *FakeAttributes) AddAnnotationWithLevel(k, v string, _ auditinternal.Level) error {
+	logritelog.Default().Printf(">>> Entering AddAnnotationWithLevel(k=%v,v=%v)", k, v)
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	if err := f.Attributes.AddAnnotation(k, v); err != nil {
@@ -1988,17 +2089,20 @@ func (f *FakeAttributes) AddAnnotationWithLevel(k, v string, _ auditinternal.Lev
 		f.annotations = make(map[string]string)
 	}
 	f.annotations[k] = v
+	logritelog.Default().Printf("<<< Exiting AddAnnotationWithLevel(k=%v,v=%v)", k, v)
 	return nil
 }
 
 // GetAnnotations reads annotations from FakeAttributes
 func (f *FakeAttributes) GetAnnotations(_ auditinternal.Level) map[string]string {
+	logritelog.Default().Printf(">>> Entering GetAnnotations()")
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	annotations := make(map[string]string, len(f.annotations))
 	for k, v := range f.annotations {
 		annotations[k] = v
 	}
+	logritelog.Default().Printf("<<< Exiting GetAnnotations()")
 	return annotations
 }
 
@@ -2008,23 +2112,30 @@ type warningRecorder struct {
 }
 
 func newWarningRecorder() *warningRecorder {
+	logritelog.Default().Printf(">>> Entering newWarningRecorder()")
 	return &warningRecorder{warnings: sets.New[string]()}
 }
 
 func (r *warningRecorder) AddWarning(_, text string) {
+	logritelog.Default().Printf(">>> Entering AddWarning(text=%v)", text)
 	r.Lock()
 	defer r.Unlock()
 	r.warnings.Insert(text)
+	logritelog.Default().Printf("<<< Exiting AddWarning(text=%v)", text)
 }
 
 func (r *warningRecorder) hasWarning(text string) bool {
+	logritelog.Default().Printf(">>> Entering hasWarning(text=%v)", text)
 	r.Lock()
 	defer r.Unlock()
+	logritelog.Default().Printf("<<< Exiting hasWarning(text=%v)", text)
 	return r.warnings.Has(text)
 }
 
 func (r *warningRecorder) len() int {
+	logritelog.Default().Printf(">>> Entering len()")
 	r.Lock()
 	defer r.Unlock()
+	logritelog.Default().Printf("<<< Exiting len()")
 	return len(r.warnings)
 }

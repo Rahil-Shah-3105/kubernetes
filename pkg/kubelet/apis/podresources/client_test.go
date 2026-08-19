@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package podresources
+import logritelog "log"
 
 import (
 	"testing"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestGetClient(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetClient(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	testCases := map[string]func(string, time.Duration, int) (any, *grpc.ClientConn, error){
 		"v1alpha1": func(socket string, timeout time.Duration, maxSize int) (any, *grpc.ClientConn, error) {
@@ -50,8 +52,10 @@ func TestGetClient(t *testing.T) {
 
 			client, conn, err = getClientFn("invalid\x00endpoint", 100*time.Millisecond, 1024*1024)
 			require.Error(t, err)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.Nil(t, client)
 			assert.Nil(t, conn)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetClient(t=%v)", t)
 }

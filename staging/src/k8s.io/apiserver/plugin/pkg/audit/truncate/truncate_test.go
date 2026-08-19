@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package truncate
+import logritelog "log"
 
 import (
 	"strings"
@@ -38,6 +39,7 @@ var (
 )
 
 func TestTruncatingEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTruncatingEvents(t=%v)", t)
 	testCases := []struct {
 		desc          string
 		event         *auditinternal.Event
@@ -79,6 +81,7 @@ func TestTruncatingEvents(t *testing.T) {
 				OnRequest: func(events []*auditinternal.Event) {
 					require.Len(t, events, 1, "Expected single event in batch")
 					event = events[0]
+					logritelog.Default().Printf("TestTruncatingEvents(t=%v): event → %v", t, event)
 				},
 			}
 			b := NewBackend(fb, defaultConfig, auditv1.SchemeGroupVersion)
@@ -92,9 +95,11 @@ func TestTruncatingEvents(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestTruncatingEvents(t=%v)", t)
 }
 
 func TestSplittingBatches(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSplittingBatches(t=%v)", t)
 	testCases := []struct {
 		desc           string
 		config         Config
@@ -134,6 +139,8 @@ func TestSplittingBatches(t *testing.T) {
 			b.ProcessEvents(tc.events...)
 
 			require.Equal(t, tc.wantBatchCount, gotBatchCount)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSplittingBatches(t=%v)", t)
 }

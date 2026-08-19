@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package tolerations
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -119,6 +120,7 @@ var (
 )
 
 func TestIsSuperset(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsSuperset(t=%v)", t)
 	tests := []struct {
 		toleration string
 		ss         []string // t should be a superset of these
@@ -189,9 +191,11 @@ func TestIsSuperset(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsSuperset(t=%v)", t)
 }
 
 func TestVerifyAgainstWhitelist(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVerifyAgainstWhitelist(t=%v)", t)
 	tests := []struct {
 		testName  string
 		input     []string
@@ -260,9 +264,11 @@ func TestVerifyAgainstWhitelist(t *testing.T) {
 			assert.Equal(t, c.expected, actual)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestVerifyAgainstWhitelist(t=%v)", t)
 }
 
 func TestMergeTolerations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMergeTolerations(t=%v)", t)
 	tests := []struct {
 		name     string
 		a, b     []string
@@ -298,14 +304,17 @@ func TestMergeTolerations(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			actual := MergeTolerations(getTolerations(test.a), getTolerations(test.b))
 			require.Len(t, actual, len(test.expected))
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			for i, expect := range getTolerations(test.expected) {
 				assert.Equal(t, expect, actual[i], "expected[%d] = %s", i, test.expected[i])
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMergeTolerations(t=%v)", t)
 }
 
 func TestFuzzed(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFuzzed(t=%v)", t)
 	r := rand.New(rand.NewSource(1234)) // Fixed source to prevent flakes.
 
 	const (
@@ -314,12 +323,16 @@ func TestFuzzed(t *testing.T) {
 		tolerationSecondsProbability = 0.5
 	)
 	effects := []api.TaintEffect{"", api.TaintEffectNoExecute, api.TaintEffectNoSchedule, api.TaintEffectPreferNoSchedule}
+	logritelog.Default().Printf("TestFuzzed(t=%v): allProbability → %v", t, allProbability)
+	logritelog.Default().Printf("TestFuzzed(t=%v): tolerationSecondsProbability → %v", t, tolerationSecondsProbability)
+	logritelog.Default().Printf("TestFuzzed(t=%v): existsProbability → %v", t, existsProbability)
 	genToleration := func() api.Toleration {
 		gen := api.Toleration{
 			Effect: effects[r.Intn(len(effects))],
 		}
 		if r.Float32() < allProbability {
 			gen = tolerations["all"]
+			logritelog.Default().Printf("TestFuzzed(t=%v): gen → %v", t, gen)
 			return gen
 		}
 		// Small key/value space to encourage collisions
@@ -395,12 +408,15 @@ func TestFuzzed(t *testing.T) {
 			}
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestFuzzed(t=%v)", t)
 }
 
 func getTolerations(names []string) []api.Toleration {
+	logritelog.Default().Printf(">>> Entering getTolerations(names=%v)", names)
 	result := []api.Toleration{}
 	for _, name := range names {
 		result = append(result, tolerations[name])
 	}
+	logritelog.Default().Printf("<<< Exiting getTolerations(names=%v)", names)
 	return result
 }

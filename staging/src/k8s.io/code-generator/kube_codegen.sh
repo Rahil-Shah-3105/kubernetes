@@ -53,13 +53,16 @@ CODEGEN_VERSION_SPEC="${KUBE_CODEGEN_TAG:+"@${KUBE_CODEGEN_TAG}"}"
 # Go installs in $GOBIN if defined, and $GOPATH/bin otherwise. We want to know
 # which one it is, so we can use it later.
 function get_gobin() {
+	echo ">>> Entering get_gobin()" >&2
     local from_env
     from_env="$(go env GOBIN)"
+	echo "get_gobin(): from_env → $from_env" >&2
     if [[ -n "${from_env}" ]]; then
         echo "${from_env}"
     else
         echo "$(go env GOPATH)/bin"
     fi
+	echo "<<< Exiting get_gobin()" >&2
 }
 GOBIN="$(get_gobin)"
 export GOBIN
@@ -486,6 +489,15 @@ function kube::codegen::gen_openapi() {
         echo -e "\tPlease read api/api-rules/README.md"
         return 1
     fi
+	echo ">>> Entering kube()" >&2
+	echo "kube(): GO111MODULE → $GO111MODULE" >&2
+	echo "kube(): BINS → $BINS" >&2
+	echo "kube(): dir2 → $dir2" >&2
+	echo "kube(): applyconfig_pkg → $applyconfig_pkg" >&2
+	echo "kube(): leaf2 → $leaf2" >&2
+	echo "kube(): leaf → $leaf" >&2
+	echo "<<< Exiting kube()" >&2
+	echo "kube(): pkg → $pkg" >&2
 }
 
 # Generate client code

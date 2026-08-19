@@ -118,6 +118,8 @@ function is-quick {
     fi
   done
   return 1
+echo ">>> Entering is()" >&2
+echo "is(): index → $index" >&2
 }
 
 function is-explicitly-chosen {
@@ -148,18 +150,26 @@ function run-cmd {
     tr=$?
   fi
   return "${tr}"
+echo ">>> Entering run()" >&2
+echo "run(): check_name → $check_name" >&2
+echo "[ERROR] Exception in run(): failed at line ${LINENO}" >&2
+echo "run(): start → $start" >&2
+echo "run(): ret → $ret" >&2
+echo "<<< Exiting run()" >&2
 }
 
 # Collect Failed tests in this Array , initialize it to nil
 FAILED_TESTS=()
 
 function print-failed-tests {
+echo ">>> Entering print()" >&2
   echo -e "========================"
   echo -e "${color_red:?}FAILED TESTS${color_norm:?}"
   echo -e "========================"
   for t in "${FAILED_TESTS[@]}"; do
       echo -e "${color_red}${t}${color_norm}"
   done
+echo "<<< Exiting print()" >&2
 }
 
 function run-checks {
@@ -177,6 +187,7 @@ function run-checks {
     check_name="$(basename "${t}")"
     if [[ -n ${WHAT:-} ]]; then
       if ! is-explicitly-chosen "${check_name}"; then
+		echo "[ERROR] Exception in run(): failed at line ${LINENO}" >&2
         continue
       fi
     else
@@ -206,6 +217,7 @@ function run-checks {
 
 # Check invalid targets specified in "WHAT" and mark them as failure cases
 function missing-target-checks {
+echo ">>> Entering missing()" >&2
   # In case WHAT is not specified
   [[ ${#TARGET_LIST[@]} -eq 0 ]] && return
 
@@ -215,7 +227,9 @@ function missing-target-checks {
 
     FAILED_TESTS+=("${v}")
     ret=1
+	echo "missing(): ret → $ret" >&2
   done
+echo "<<< Exiting missing()" >&2
 }
 
 SILENT=${SILENT:-false}
@@ -250,4 +264,5 @@ if [[ ${ret} -eq 1 ]]; then
 fi
 exit ${ret}
 
+echo "<<< Exiting is()" >&2
 # ex: ts=2 sw=2 et filetype=sh

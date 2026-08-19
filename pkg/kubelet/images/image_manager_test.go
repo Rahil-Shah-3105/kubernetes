@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package images
+import logritelog "log"
 
 import (
 	"context"
@@ -85,6 +86,7 @@ type mockImagePullManagerConfig struct {
 }
 
 func pullerTestCases() []pullerTestCase {
+	logritelog.Default().Printf(">>> Entering pullerTestCases()")
 	return append(
 		noFGPullerTestCases(),
 		ensureSecretImagesTestCases()...,
@@ -94,6 +96,7 @@ func pullerTestCases() []pullerTestCase {
 // noFGPullerTestCases returns all test cases that test the default behavior without any
 // feature gate required
 func noFGPullerTestCases() []pullerTestCase {
+	logritelog.Default().Printf(">>> Entering noFGPullerTestCases()")
 	return []pullerTestCase{
 		{ // pull missing image
 			testName:       "image missing, pull",
@@ -393,6 +396,7 @@ func noFGPullerTestCases() []pullerTestCase {
 // featuregate plus a copy of all non-featuregated tests, but it requests the featuregate
 // to be enabled there, too
 func ensureSecretImagesTestCases() []pullerTestCase {
+	logritelog.Default().Printf(">>> Entering ensureSecretImagesTestCases()")
 	testCases := []pullerTestCase{
 		{
 			testName:       "[KubeletEnsureSecretPulledImages] image present, unknown to image pull manager, pull",
@@ -690,10 +694,13 @@ func ensureSecretImagesTestCases() []pullerTestCase {
 
 	for _, tc := range noFGPullerTestCases() {
 		tc.testName = "[KubeletEnsureSecretPulledImages] " + tc.testName
+		logritelog.Default().Printf("ensureSecretImagesTestCases(): tc.testName → %v", tc.testName)
 		tc.enableFeatures = append(tc.enableFeatures, features.KubeletEnsureSecretPulledImages)
 		testCases = append(testCases, tc)
+		logritelog.Default().Printf("ensureSecretImagesTestCases(): testCases → %v", testCases)
 	}
 
+	logritelog.Default().Printf("<<< Exiting ensureSecretImagesTestCases()")
 	return testCases
 }
 
@@ -704,28 +711,34 @@ type mockPodPullingTimeRecorder struct {
 }
 
 func (m *mockPodPullingTimeRecorder) RecordImageStartedPulling(podUID types.UID) {
+	logritelog.Default().Printf(">>> Entering RecordImageStartedPulling(podUID=%v)", podUID)
 	m.Lock()
 	defer m.Unlock()
 
 	if !m.startedPullingRecorded[podUID] {
 		m.startedPullingRecorded[podUID] = true
 	}
+	logritelog.Default().Printf("<<< Exiting RecordImageStartedPulling(podUID=%v)", podUID)
 }
 
 func (m *mockPodPullingTimeRecorder) RecordImageFinishedPulling(podUID types.UID) {
+	logritelog.Default().Printf(">>> Entering RecordImageFinishedPulling(podUID=%v)", podUID)
 	m.Lock()
 	defer m.Unlock()
 
 	if m.startedPullingRecorded[podUID] {
 		m.finishedPullingRecorded[podUID] = true
 	}
+	logritelog.Default().Printf("<<< Exiting RecordImageFinishedPulling(podUID=%v)", podUID)
 }
 
 func (m *mockPodPullingTimeRecorder) reset() {
+	logritelog.Default().Printf(">>> Entering reset()")
 	m.Lock()
 	defer m.Unlock()
 	clear(m.startedPullingRecorded)
 	clear(m.finishedPullingRecorded)
+	logritelog.Default().Printf("<<< Exiting reset()")
 }
 
 type mockImagePullManager struct {
@@ -735,12 +748,14 @@ type mockImagePullManager struct {
 }
 
 func (m *mockImagePullManager) MustAttemptImagePull(ctx context.Context, image, _ string, getPodCredentials pullmanager.GetPodCredentials) (bool, error) {
+	logritelog.Default().Printf(">>> Entering MustAttemptImagePull(ctx=%v,image=%v,getPodCredentials=<redacted>)", ctx, image)
 	if m.config == nil || m.config.allowAll {
 		return false, nil
 	}
 
 	podSecrets, podServiceAccount, err := getPodCredentials()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in MustAttemptImagePull(ctx=%v,image=%v,getPodCredentials=<redacted>): %v", ctx, image, err)
 		return true, err
 	}
 
@@ -764,6 +779,8 @@ func (m *mockImagePullManager) MustAttemptImagePull(ctx context.Context, image, 
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting MustAttemptImagePull(ctx=%v,image=%v,getPodCredentials=<redacted>)", ctx, image)
+	logritelog.Default().Printf("<<< Exiting MustAttemptImagePull(ctx=%v,image=%v,imageRef=%v,getPodCredentials=<redacted>)", ctx, image, imageRef)
 	return true, nil
 }
 
@@ -803,6 +820,9 @@ func (m *mockImagePullManagerWithTracking) MustAttemptImagePull(ctx context.Cont
 }
 
 func (m *mockImagePullManagerWithTracking) RecordImagePulled(ctx context.Context, image, imageRef string, credentials *kubeletconfiginternal.ImagePullCredentials) {
+	logritelog.Default().Printf(">>> Entering RecordImagePulled(ctx=%v,image=%v,imageRef=%v,credentials=<redacted>)", ctx, image, imageRef)
+	logritelog.Default().Printf("RecordImagePulled(ctx=%v,image=%v,imageRef=%v,credentials=<redacted>): m.recordedCredentials → %v", ctx, image, imageRef, m.recordedCredentials)
+logritelog.Default().Printf("<<< Exiting RecordImagePulled(ctx=%v,image=%v,imageRef=%v,credentials=<redacted>)", ctx, image, imageRef)
 	m.recordedCredentials = credentials
 }
 
@@ -813,7 +833,9 @@ type mockDockerKeyringWithTrackedCreds struct {
 }
 
 func (m *mockDockerKeyringWithTrackedCreds) Lookup(image string) ([]credentialprovider.TrackedAuthConfig, bool) {
+	logritelog.Default().Printf(">>> Entering Lookup(image=%v)", image)
 	if creds, ok := m.trackedCreds[image]; ok {
+	logritelog.Default().Printf("<<< Exiting Lookup(image=%v)", image)
 		return creds, true
 	}
 	// Fall back to basic keyring lookup - it already returns TrackedAuthConfig
@@ -883,6 +905,7 @@ func pullerTestEnv(
 }
 
 func TestParallelPuller(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParallelPuller(t=%v)", t)
 	cases := pullerTestCases()
 
 	useSerializedEnv := false
@@ -914,6 +937,7 @@ func TestParallelPuller(t *testing.T) {
 
 			for _, expected := range c.expected {
 				fakeRuntime.CalledFunctions = nil
+				logritelog.Default().Printf("TestParallelPuller(t=%v): fakeRuntime.CalledFunctions → %v", t, fakeRuntime.CalledFunctions)
 				fakeClock.Step(time.Second)
 
 				_, msg, err := puller.EnsureImageExists(ctx, nil, pod, container.Image, c.pullSecrets, podSandboxConfig, "", container.ImagePullPolicy)
@@ -926,9 +950,11 @@ func TestParallelPuller(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParallelPuller(t=%v)", t)
 }
 
 func TestSerializedPuller(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSerializedPuller(t=%v)", t)
 	cases := pullerTestCases()
 
 	useSerializedEnv := true
@@ -960,6 +986,7 @@ func TestSerializedPuller(t *testing.T) {
 
 			for _, expected := range c.expected {
 				fakeRuntime.CalledFunctions = nil
+				logritelog.Default().Printf("TestSerializedPuller(t=%v): fakeRuntime.CalledFunctions → %v", t, fakeRuntime.CalledFunctions)
 				fakeClock.Step(time.Second)
 
 				_, msg, err := puller.EnsureImageExists(ctx, nil, pod, container.Image, c.pullSecrets, podSandboxConfig, "", container.ImagePullPolicy)
@@ -972,9 +999,11 @@ func TestSerializedPuller(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSerializedPuller(t=%v)", t)
 }
 
 func TestApplyDefaultImageTag(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyDefaultImageTag(t=%v)", t)
 	for _, testCase := range []struct {
 		testName string
 		Input    string
@@ -989,15 +1018,18 @@ func TestApplyDefaultImageTag(t *testing.T) {
 		t.Run(testCase.testName, func(t *testing.T) {
 			image, err := applyDefaultImageTag(testCase.Input)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestApplyDefaultImageTag(t=%v): %v", t, err)
 				t.Errorf("applyDefaultImageTag(%s) failed: %v", testCase.Input, err)
 			} else if image != testCase.Output {
 				t.Errorf("Expected image reference: %q, got %q", testCase.Output, image)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyDefaultImageTag(t=%v)", t)
 }
 
 func TestPullAndListImageWithPodAnnotations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullAndListImageWithPodAnnotations(t=%v)", t)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            "test_pod",
@@ -1032,6 +1064,8 @@ func TestPullAndListImageWithPodAnnotations(t *testing.T) {
 		ctx := ktesting.Init(t)
 		puller, fakeClock, fakeRuntime, container, fakePodPullingTimeRecorder, _ := pullerTestEnv(t, c, useSerializedEnv, nil)
 		fakeRuntime.CalledFunctions = nil
+		logritelog.Default().Printf("TestPullAndListImageWithPodAnnotations(t=%v): fakeRuntime.CalledFunctions → %v", t, fakeRuntime.CalledFunctions)
+		logritelog.Default().Printf("TestPullAndListImageWithPodAnnotations(t=%v): fakeRuntime.ImageList → %v", t, fakeRuntime.ImageList)
 		fakeRuntime.ImageList = []Image{}
 		fakeClock.Step(time.Second)
 
@@ -1055,9 +1089,11 @@ func TestPullAndListImageWithPodAnnotations(t *testing.T) {
 			}}
 		assert.Equal(t, expectedAnnotations, image.Spec.Annotations, "image spec annotations")
 	})
+	logritelog.Default().Printf("<<< Exiting TestPullAndListImageWithPodAnnotations(t=%v)", t)
 }
 
 func TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t=%v)", t)
 	runtimeHandler := "handler_name"
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -1096,6 +1132,8 @@ func TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t *testing.T
 		ctx := ktesting.Init(t)
 		puller, fakeClock, fakeRuntime, container, fakePodPullingTimeRecorder, _ := pullerTestEnv(t, c, useSerializedEnv, nil)
 		fakeRuntime.CalledFunctions = nil
+		logritelog.Default().Printf("TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t=%v): fakeRuntime.CalledFunctions → %v", t, fakeRuntime.CalledFunctions)
+		logritelog.Default().Printf("TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t=%v): fakeRuntime.ImageList → %v", t, fakeRuntime.ImageList)
 		fakeRuntime.ImageList = []Image{}
 		fakeClock.Step(time.Second)
 
@@ -1122,15 +1160,19 @@ func TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t *testing.T
 			}}
 		assert.Equal(t, expectedAnnotations, image.Spec.Annotations, "image spec annotations")
 	})
+	logritelog.Default().Printf("<<< Exiting TestPullAndListImageWithRuntimeHandlerInImageCriAPIFeatureGate(t=%v)", t)
 }
 
 func TestMaxParallelImagePullsLimit(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMaxParallelImagePullsLimit(t=%v)", t)
 	ktesting.Init(t).SyncTest("", func(tCtx ktesting.TContext) {
 		testMaxParallelImagePullsLimit(tCtx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestMaxParallelImagePullsLimit(t=%v)", t)
 }
 
 func testMaxParallelImagePullsLimit(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testMaxParallelImagePullsLimit(tCtx=%v)", tCtx)
 	t := tCtx.TB()
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -1163,12 +1205,16 @@ func testMaxParallelImagePullsLimit(tCtx ktesting.TContext) {
 
 	puller, fakeClock, fakeRuntime, container, _, _ := pullerTestEnv(t, *testCase, useSerializedEnv, ptr.To(int32(maxParallelImagePulls)))
 	fakeRuntime.BlockImagePulls = true
+	logritelog.Default().Printf("testMaxParallelImagePullsLimit(tCtx=%v): fakeRuntime.BlockImagePulls → %v", tCtx, fakeRuntime.BlockImagePulls)
+	logritelog.Default().Printf("testMaxParallelImagePullsLimit(tCtx=%v): fakeRuntime.CalledFunctions → %v", tCtx, fakeRuntime.CalledFunctions)
+	logritelog.Default().Printf("testMaxParallelImagePullsLimit(tCtx=%v): fakeRuntime.T → %v", tCtx, fakeRuntime.T)
 	fakeRuntime.CalledFunctions = nil
 	fakeRuntime.T = t
 	fakeClock.Step(time.Second)
 
 	// First 5 EnsureImageExists should result in runtime calls
 	for i := 0; i < maxParallelImagePulls; i++ {
+		logritelog.Default().Printf("<<< Exiting testMaxParallelImagePullsLimit(tCtx=%v)", tCtx)
 		wg.Add(1)
 		go func() {
 			_, _, err := puller.EnsureImageExists(tCtx, nil, pod, container.Image, testCase.pullSecrets, podSandboxConfig, "", container.ImagePullPolicy)
@@ -1204,12 +1250,15 @@ func testMaxParallelImagePullsLimit(tCtx ktesting.TContext) {
 }
 
 func TestParallelPodPullingTimeRecorderWithErr(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParallelPodPullingTimeRecorderWithErr(t=%v)", t)
 	ktesting.Init(t).SyncTest("", func(tCtx ktesting.TContext) {
 		testParallelPodPullingTimeRecorderWithErr(tCtx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestParallelPodPullingTimeRecorderWithErr(t=%v)", t)
 }
 
 func testParallelPodPullingTimeRecorderWithErr(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testParallelPodPullingTimeRecorderWithErr(tCtx=%v)", tCtx)
 	t := tCtx.TB()
 	pod1 := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -1260,12 +1309,16 @@ func testParallelPodPullingTimeRecorderWithErr(tCtx ktesting.TContext) {
 
 	puller, fakeClock, fakeRuntime, container, fakePodPullingTimeRecorder, _ := pullerTestEnv(t, *testCase, useSerializedEnv, ptr.To(int32(maxParallelImagePulls)))
 	fakeRuntime.BlockImagePulls = true
+	logritelog.Default().Printf("testParallelPodPullingTimeRecorderWithErr(tCtx=%v): fakeRuntime.BlockImagePulls → %v", tCtx, fakeRuntime.BlockImagePulls)
+	logritelog.Default().Printf("testParallelPodPullingTimeRecorderWithErr(tCtx=%v): fakeRuntime.CalledFunctions → %v", tCtx, fakeRuntime.CalledFunctions)
+	logritelog.Default().Printf("testParallelPodPullingTimeRecorderWithErr(tCtx=%v): fakeRuntime.T → %v", tCtx, fakeRuntime.T)
 	fakeRuntime.CalledFunctions = nil
 	fakeRuntime.T = t
 	fakeClock.Step(time.Second)
 
 	// First, each pod's puller calls EnsureImageExists
 	for i := 0; i < 2; i++ {
+		logritelog.Default().Printf("<<< Exiting testParallelPodPullingTimeRecorderWithErr(tCtx=%v)", tCtx)
 		wg.Add(1)
 		go func(i int) {
 			_, _, _ = puller.EnsureImageExists(tCtx, nil, pods[i], container.Image, testCase.pullSecrets, podSandboxes[i], "", container.ImagePullPolicy)
@@ -1312,6 +1365,7 @@ func testParallelPodPullingTimeRecorderWithErr(tCtx ktesting.TContext) {
 }
 
 func TestEvalCRIPullErr(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEvalCRIPullErr(t=%v)", t)
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
@@ -1368,9 +1422,11 @@ func TestEvalCRIPullErr(t *testing.T) {
 			testAssert(msg, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEvalCRIPullErr(t=%v)", t)
 }
 
 func TestImagePullPrecheck(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestImagePullPrecheck(t=%v)", t)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            "test_pod",
@@ -1396,6 +1452,8 @@ func TestImagePullPrecheck(t *testing.T) {
 
 			for _, expected := range c.expected {
 				fakeRuntime.CalledFunctions = nil
+				logritelog.Default().Printf("TestImagePullPrecheck(t=%v): fakeRuntime.CalledFunctions → %v", t, fakeRuntime.CalledFunctions)
+				logritelog.Default().Printf("TestImagePullPrecheck(t=%v): fakeRecorder.Events → %v", t, fakeRecorder.Events)
 				fakeRecorder.Events = []*v1.Event{}
 				fakeClock.Step(time.Second)
 
@@ -1405,6 +1463,7 @@ func TestImagePullPrecheck(t *testing.T) {
 				for _, event := range fakeRecorder.Events {
 					recorderEvents = append(recorderEvents, v1.Event{Reason: event.Reason})
 				}
+					logritelog.Default().Printf("TestImagePullPrecheck(t=%v): recorderEvents → %v", t, recorderEvents)
 				if diff := cmp.Diff(recorderEvents, expected.events); diff != "" {
 					t.Errorf("unexpected events diff (-want +got):\n%s", diff)
 				}
@@ -1414,9 +1473,11 @@ func TestImagePullPrecheck(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestImagePullPrecheck(t=%v)", t)
 }
 
 func makeDockercfgSecretForRepo(sMeta metav1.ObjectMeta, repo string) v1.Secret {
+	logritelog.Default().Printf(">>> Entering makeDockercfgSecretForRepo(sMeta=%v,repo=%v)", sMeta, repo)
 	return v1.Secret{
 		ObjectMeta: sMeta,
 		Type:       v1.SecretTypeDockerConfigJson,
@@ -1427,6 +1488,7 @@ func makeDockercfgSecretForRepo(sMeta metav1.ObjectMeta, repo string) v1.Secret 
 }
 
 func TestEnsureImageExistsWithServiceAccountCoordinates(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnsureImageExistsWithServiceAccountCoordinates(t=%v)", t)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            "test_pod",
@@ -1512,6 +1574,7 @@ func TestEnsureImageExistsWithServiceAccountCoordinates(t *testing.T) {
 			}
 
 			fakeRuntime.ImageList = []Image{{ID: "present_image:latest"}}
+			logritelog.Default().Printf("TestEnsureImageExistsWithServiceAccountCoordinates(t=%v): fakeRuntime.ImageList → %v", t, fakeRuntime.ImageList)
 
 			mockPullManager := &mockImagePullManagerWithTracking{
 				allowAll:          !tc.enableEnsureSecretImages,
@@ -1545,6 +1608,7 @@ func TestEnsureImageExistsWithServiceAccountCoordinates(t *testing.T) {
 
 			backOff := flowcontrol.NewBackOff(time.Second, time.Minute)
 			backOff.Clock = fakeClock
+			logritelog.Default().Printf("TestEnsureImageExistsWithServiceAccountCoordinates(t=%v): backOff.Clock → %v", t, backOff.Clock)
 
 			puller := NewImageManager(fakeRecorder, keyring, fakeRuntime, mockPullManager, backOff, true, nil, 0.0, 0, fakePodPullingTimeRecorder)
 
@@ -1571,9 +1635,11 @@ func TestEnsureImageExistsWithServiceAccountCoordinates(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEnsureImageExistsWithServiceAccountCoordinates(t=%v)", t)
 }
 
 func TestEnsureImageExistsWithNodeCredentialsOnly(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnsureImageExistsWithNodeCredentialsOnly(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.KubeletEnsureSecretPulledImages, true)
 
@@ -1603,6 +1669,7 @@ func TestEnsureImageExistsWithNodeCredentialsOnly(t *testing.T) {
 	}
 
 	fakeRuntime.ImageList = []Image{{ID: "present_image:latest"}}
+	logritelog.Default().Printf("TestEnsureImageExistsWithNodeCredentialsOnly(t=%v): fakeRuntime.ImageList → %v", t, fakeRuntime.ImageList)
 
 	mockPullManager := &mockImagePullManagerWithTracking{
 		allowAll:          false,
@@ -1627,6 +1694,7 @@ func TestEnsureImageExistsWithNodeCredentialsOnly(t *testing.T) {
 
 	backOff := flowcontrol.NewBackOff(time.Second, time.Minute)
 	backOff.Clock = fakeClock
+	logritelog.Default().Printf("TestEnsureImageExistsWithNodeCredentialsOnly(t=%v): backOff.Clock → %v", t, backOff.Clock)
 
 	puller := NewImageManager(fakeRecorder, keyring, fakeRuntime, mockPullManager, backOff, true, nil, 0.0, 0, fakePodPullingTimeRecorder)
 
@@ -1638,6 +1706,7 @@ func TestEnsureImageExistsWithNodeCredentialsOnly(t *testing.T) {
 
 	_, _, err := puller.EnsureImageExists(tCtx, nil, pod, container.Image, []v1.Secret{}, podSandboxConfig, "", container.ImagePullPolicy)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	// Verify that MustAttemptImagePull was called with empty secrets and service accounts
 	// since node credentials don't need to be tracked
@@ -1647,9 +1716,12 @@ func TestEnsureImageExistsWithNodeCredentialsOnly(t *testing.T) {
 
 	// Image should not be pulled since it's present and accessible
 	fakeRuntime.AssertCalls([]string{"GetImageRef"})
+	logritelog.Default().Printf("<<< Exiting TestEnsureImageExistsWithNodeCredentialsOnly(t=%v)", t)
 }
 
 func ensureExistsMetricForLabels(pullPolicy, imagePresentLocally, pullRequired string) string {
+	logritelog.Default().Printf(">>> Entering ensureExistsMetricForLabels(pullPolicy=%v,imagePresentLocally=%v,pullRequired=%v)", pullPolicy, imagePresentLocally, pullRequired)
+	logritelog.Default().Printf("<<< Exiting ensureExistsMetricForLabels(pullPolicy=%v,imagePresentLocally=%v,pullRequired=%v)", pullPolicy, imagePresentLocally, pullRequired)
 	const desc = `
 # HELP kubelet_image_manager_ensure_image_requests_total [ALPHA] Number of ensure-image requests processed by the kubelet.
 # TYPE kubelet_image_manager_ensure_image_requests_total counter

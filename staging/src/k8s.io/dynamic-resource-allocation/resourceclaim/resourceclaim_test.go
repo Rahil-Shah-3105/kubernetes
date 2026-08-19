@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package resourceclaim
+import logritelog "log"
 
 import (
 	"fmt"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestResourceClaimIsFor(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceClaimIsFor(t=%v)", t)
 	uid := 0
 	newUID := func() types.UID {
 		uid++
@@ -267,9 +269,11 @@ func TestResourceClaimIsFor(t *testing.T) {
 			})
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestResourceClaimIsFor(t=%v)", t)
 }
 
 func TestIsReservedForPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsReservedForPod(t=%v)", t)
 	uid := 0
 	newUID := func() types.UID {
 		uid++
@@ -504,9 +508,11 @@ func TestIsReservedForPod(t *testing.T) {
 			assert.Equal(t, tc.expectedResult, result)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsReservedForPod(t=%v)", t)
 }
 
 func TestName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestName(t=%v)", t)
 	testcases := map[string]struct {
 		pod           *v1.Pod
 		podClaim      *v1.PodResourceClaim
@@ -602,9 +608,11 @@ func TestName(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestName(t=%v)", t)
 }
 
 func TestNameFromPodGroup(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNameFromPodGroup(t=%v)", t)
 	testcases := map[string]struct {
 		podGroup      *schedulingapi.PodGroup
 		podGroupClaim *schedulingapi.PodGroupResourceClaim
@@ -700,9 +708,11 @@ func TestNameFromPodGroup(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNameFromPodGroup(t=%v)", t)
 }
 
 func TestBindTo(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBindTo(t=%v)", t)
 	namespace := "my-namespace"
 	podName := "my-pod"
 	podUID := types.UID("pod-uid")
@@ -899,15 +909,18 @@ func TestBindTo(t *testing.T) {
 			actual, err := BindTo(test.pod, test.podGroup, test.podClaim)
 			if test.expectedError == nil {
 				require.NoError(t, err)
+				controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
 				assert.Equal(t, test.expected, actual)
 			} else {
 				assert.EqualError(t, err, test.expectedError.Error())
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestBindTo(t=%v)", t)
 }
 
 func TestBaseRequestRef(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBaseRequestRef(t=%v)", t)
 	testcases := map[string]struct {
 		requestRef             string
 		expectedBaseRequestRef string
@@ -928,9 +941,11 @@ func TestBaseRequestRef(t *testing.T) {
 			assert.Equal(t, tc.expectedBaseRequestRef, baseRequestRef)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestBaseRequestRef(t=%v)", t)
 }
 
 func TestConfigForResult(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConfigForResult(t=%v)", t)
 	testcases := map[string]struct {
 		deviceConfigurations []resourceapi.DeviceAllocationConfiguration
 		result               resourceapi.DeviceRequestAllocationResult
@@ -1149,4 +1164,5 @@ func TestConfigForResult(t *testing.T) {
 			assert.Equal(t, tc.expectedConfigs, configs)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConfigForResult(t=%v)", t)
 }

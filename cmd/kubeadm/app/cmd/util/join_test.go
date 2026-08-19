@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package util
+import logritelog "log"
 
 import (
 	"encoding/base64"
@@ -38,6 +39,7 @@ type testKubeConfigSpec struct {
 }
 
 func generateTestKubeConfig(spec testKubeConfigSpec) *clientcmdapi.Config {
+	logritelog.Default().Printf(">>> Entering generateTestKubeConfig(spec=%v)", spec)
 	cluster := clientcmdapi.NewCluster()
 
 	if spec.certificateAuthorityData != "" {
@@ -46,13 +48,19 @@ func generateTestKubeConfig(spec testKubeConfigSpec) *clientcmdapi.Config {
 	} else if spec.certificateAuthorityFile != "" {
 		cluster.CertificateAuthority = spec.certificateAuthorityFile
 	}
+	logritelog.Default().Printf("generateTestKubeConfig(spec=%v): cluster.CertificateAuthorityData → %v", spec, cluster.CertificateAuthorityData)
+	logritelog.Default().Printf("generateTestKubeConfig(spec=%v): cluster.CertificateAuthority → %v", spec, cluster.CertificateAuthority)
+	logritelog.Default().Printf("generateTestKubeConfig(spec=%v): cluster.Server → %v", spec, cluster.Server)
 
 	cluster.Server = spec.server
 
 	context := clientcmdapi.NewContext()
 	context.Cluster = spec.clusterName
+	logritelog.Default().Printf("generateTestKubeConfig(spec=%v): context.Cluster → %v", spec, context.Cluster)
+	logritelog.Default().Printf("generateTestKubeConfig(spec=%v): context.AuthInfo → %v", spec, context.AuthInfo)
 	context.AuthInfo = spec.user
 
+	logritelog.Default().Printf("<<< Exiting generateTestKubeConfig(spec=%v)", spec)
 	return &clientcmdapi.Config{
 		Clusters: map[string]*clientcmdapi.Cluster{
 			spec.clusterName: cluster,
@@ -65,6 +73,7 @@ func generateTestKubeConfig(spec testKubeConfigSpec) *clientcmdapi.Config {
 }
 
 func generateValidKubeConfig() *clientcmdapi.Config {
+	logritelog.Default().Printf(">>> Entering generateValidKubeConfig()")
 	return generateTestKubeConfig(testKubeConfigSpec{
 		certificateAuthorityData: "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUN5RENDQWJDZ0F3SUJBZ0lCQURBTkJna3Foa2lHOXcwQkFRc0ZBREFWTVJNd0VRWURWUVFERXdwcmRXSmwKY201bGRHVnpNQjRYRFRFNU1URXlNREF3TkRrME1sb1hEVEk1TVRFeE56QXdORGswTWxvd0ZURVRNQkVHQTFVRQpBeE1LYTNWaVpYSnVaWFJsY3pDQ0FTSXdEUVlKS29aSWh2Y05BUUVCQlFBRGdnRVBBRENDQVFvQ2dnRUJBTXFRCmN0RUN6QTh5RlN1Vll1cE9VWWdyVG1mUWVLZS85QmFEV2FnYXE3b3c5K0kySXZzZldGdmxyRDhRUXI4c2VhNnEKeGpxN1RWNjdWYjRSeEJhb1lEQSt5STV2SWN1aldVeFVMdW42NGx1M1E2aUMxc2oyVW5tVXBJZGdhelJYWEVrWgp2eEE2RWJBbm94QTArbEJPbjFDWldsMjNJUTRzNzBvMmhaN3dJcC92ZXZCODhSUlJqcXR2Z2M1ZWxzanNibURGCkxTN0wxWnV5ZThjNmdTOTNiUitWalZtU0lmcjFJRXEwNzQ4dElJeVhqQVZDV1BWQ3Z1UDQxTWxmUGMvSlZwWkQKdUQyK3BPNlpZUkVjZEFuT2YyZUQ0L2VMT01La280TDFkU0Z5OUpLTTVQTG5PQzBaazBBWU9kMXZTOERUQWZ4agpYUEVJWThPQllGaGxzeGY0VEU4Q0F3RUFBYU1qTUNFd0RnWURWUjBQQVFIL0JBUURBZ0trTUE4R0ExVWRFd0VCCi93UUZNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dFQkFIL09ZcTh6eWwxK3pTVG11b3czeUkvMTVQTDEKZGw4aEI3SUtuWk5XbUMvTFRkbS8rbm9oM1NiMUlkUnY2SGtLZy9HVW4wVU11UlVuZ0xoanUzRU80b3pKUFFjWApxdWF4emdtVEtOV0o2RXJEdlJ2V2hHWDBaY2JkQmZaditkb3d5UnF6ZDVubEo0OWhDK05ydEZGUXE2UDA1QlluCjdTZW1ndXFlWG1Yd0lqMlNhKzFEZVI2bFJtOW84c2hBWWpueVRoVUZxYU1uMThrSTNTQU5KNXZrLzNERnJQRU8KQ0tDOUV6Rmt1Mmt1eGcyZE0xMlBiUkdaUTJvMEs2SEVaZ3JySUtUUE95M29jYjhyOU0wYVNGaGpPVi9OcUdBNApTYXVwWFNXNlhmdklpL1VIb0liVTNwTmNzblVKR25RZlF2aXA5NVhLay9ncWNVcittNTB2eGd1bXh0QT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQ==",
 		server:                   "test-server:6443",
@@ -75,6 +84,7 @@ func generateValidKubeConfig() *clientcmdapi.Config {
 }
 
 func generateMissingCAKubeConfig() *clientcmdapi.Config {
+	logritelog.Default().Printf(">>> Entering generateMissingCAKubeConfig()")
 	return generateTestKubeConfig(testKubeConfigSpec{
 		server:      "test-server:6443",
 		clusterName: "somecluster",
@@ -84,6 +94,7 @@ func generateMissingCAKubeConfig() *clientcmdapi.Config {
 }
 
 func generateInvalidFilePathKubeConfig() *clientcmdapi.Config {
+	logritelog.Default().Printf(">>> Entering generateInvalidFilePathKubeConfig()")
 	return generateTestKubeConfig(testKubeConfigSpec{
 		certificateAuthorityFile: "invalid-file",
 		server:                   "test-server:6443",
@@ -94,6 +105,7 @@ func generateInvalidFilePathKubeConfig() *clientcmdapi.Config {
 }
 
 func generateInvalidCAKubeConfig() *clientcmdapi.Config {
+	logritelog.Default().Printf(">>> Entering generateInvalidCAKubeConfig()")
 	return generateTestKubeConfig(testKubeConfigSpec{
 		certificateAuthorityData: "invalid-data",
 		server:                   "test-server:6443",
@@ -104,6 +116,7 @@ func generateInvalidCAKubeConfig() *clientcmdapi.Config {
 }
 
 func TestGetJoinCommand(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetJoinCommand(t=%v)", t)
 	tests := []struct {
 		name         string
 		kubeConfig   *clientcmdapi.Config
@@ -161,8 +174,10 @@ func TestGetJoinCommand(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpDir, err := os.MkdirTemp("", "kubeadm-join-test")
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestGetJoinCommand(t=%v): %v", t, err)
 				t.Fatalf("Unable to create temporary directory: %v", err)
 			}
+				logritelog.Default().Printf("<<< Exiting TestGetJoinCommand(t=%v)", t)
 			defer func() {
 				err := os.RemoveAll(tmpDir)
 				if err != nil {
@@ -191,6 +206,7 @@ func TestGetJoinCommand(t *testing.T) {
 				require.NoError(t, err)
 			}
 			require.Contains(t, res, tt.expectRes)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
 }

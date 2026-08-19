@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package storageversionmigrator
+import logritelog "log"
 
 import (
 	"context"
@@ -55,7 +56,9 @@ type mockGraphBuilder struct {
 }
 
 func (m *mockGraphBuilder) GetMonitor(_ context.Context, _ schema.GroupVersionResource) (*garbagecollector.Monitor, bool, error) {
+	logritelog.Default().Printf(">>> Entering GetMonitor()")
 	if m.monitor != nil {
+	logritelog.Default().Printf("<<< Exiting GetMonitor()")
 		return &m.monitor.Monitor, !m.notFound, m.err
 	}
 	return nil, !m.notFound, m.err
@@ -71,6 +74,7 @@ type mockResourceSyncer struct {
 }
 
 func (m *mockResourceSyncer) LastSyncResourceVersion() string {
+	logritelog.Default().Printf(">>> Entering LastSyncResourceVersion()")
 	return m.lastSyncRV
 }
 
@@ -79,6 +83,7 @@ type sortedStore struct {
 }
 
 func (s *sortedStore) List() []interface{} {
+	logritelog.Default().Printf(">>> Entering List()")
 	list := s.Store.List()
 	sort.Slice(list, func(i, j int) bool {
 		accI, _ := meta.Accessor(list[i])
@@ -86,17 +91,20 @@ func (s *sortedStore) List() []interface{} {
 		if accI.GetNamespace() != accJ.GetNamespace() {
 			return accI.GetNamespace() < accJ.GetNamespace()
 		}
+	logritelog.Default().Printf("<<< Exiting List()")
 		return accI.GetName() < accJ.GetName()
 	})
 	return list
 }
 
 func newMockMonitor(lastSyncRV string, items []runtime.Object) *mockMonitor {
+	logritelog.Default().Printf(">>> Entering newMockMonitor(lastSyncRV=%v,items=%v)", lastSyncRV, items)
 	store := cache.NewStore(cache.DeletionHandlingMetaNamespaceKeyFunc)
 	for _, item := range items {
 		_ = store.Add(item)
 	}
 
+	logritelog.Default().Printf("<<< Exiting newMockMonitor(lastSyncRV=%v,items=%v)", lastSyncRV, items)
 	return &mockMonitor{
 		Monitor: garbagecollector.Monitor{
 			Store: &sortedStore{Store: store},
@@ -128,6 +136,7 @@ func newTestSVMController(
 }
 
 func newSVM(name, resourceVersion string, conditions ...metav1.Condition) *svmv1.StorageVersionMigration {
+	logritelog.Default().Printf(">>> Entering newSVM(name=%v,resourceVersion=%v,conditions=%v)", name, resourceVersion, conditions)
 	return &svmv1.StorageVersionMigration{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              name,
@@ -147,12 +156,15 @@ func newSVM(name, resourceVersion string, conditions ...metav1.Condition) *svmv1
 }
 
 func newSVMWithConditions(name, resourceVersion string, conditions []metav1.Condition) *svmv1.StorageVersionMigration {
+	logritelog.Default().Printf(">>> Entering newSVMWithConditions(name=%v,resourceVersion=%v,conditions=%v)", name, resourceVersion, conditions)
 	svm := newSVM(name, resourceVersion)
 	svm.Status.Conditions = conditions
+	logritelog.Default().Printf("<<< Exiting newSVMWithConditions(name=%v,resourceVersion=%v,conditions=%v)", name, resourceVersion, conditions)
 	return svm
 }
 
 func TestSync(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSync(t=%v)", t)
 	newResource := func(name, namespace, rv, uid string) *unstructured.Unstructured {
 		return &unstructured.Unstructured{
 			Object: map[string]interface{}{
@@ -422,6 +434,7 @@ func TestSync(t *testing.T) {
 			if tc.svm != nil {
 				initialSVMs = append(initialSVMs, tc.svm)
 			}
+				logritelog.Default().Printf("TestSync(t=%v): initialSVMs → %v", t, initialSVMs)
 			kubeClient := kubefake.NewClientset(initialSVMs...)
 			kubeInformerFactory := informers.NewSharedInformerFactory(kubeClient, 0)
 			svmInformer := kubeInformerFactory.Storagemigration().V1().StorageVersionMigrations()
@@ -493,36 +506,45 @@ func TestSync(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSync(t=%v)", t)
 }
 
 func mustMarshal(t *testing.T, obj interface{}) []byte {
+	logritelog.Default().Printf(">>> Entering mustMarshal(t=%v,obj=%v)", t, obj)
 	data, err := json.Marshal(obj)
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting mustMarshal(t=%v,obj=%v)", t, obj)
 	return data
 }
 
 func filterActions(actions []k8stesting.Action) []k8stesting.Action {
+	logritelog.Default().Printf(">>> Entering filterActions(actions=%v)", actions)
 	var relevantActions []k8stesting.Action
 	for _, action := range actions {
 		if action.GetVerb() == "update" || action.GetVerb() == "patch" {
 			relevantActions = append(relevantActions, action)
 		}
+			logritelog.Default().Printf("filterActions(actions=%v): relevantActions → %v", actions, relevantActions)
 	}
+	logritelog.Default().Printf("<<< Exiting filterActions(actions=%v)", actions)
 	return relevantActions
 }
 
 func sortPatchActions(actions []k8stesting.Action) {
+	logritelog.Default().Printf(">>> Entering sortPatchActions(actions=%v)", actions)
 	sort.Slice(actions, func(i, j int) bool {
 		actionI := actions[i].(k8stesting.PatchAction)
 		actionJ := actions[j].(k8stesting.PatchAction)
 		if actionI.GetNamespace() != actionJ.GetNamespace() {
 			return actionI.GetNamespace() < actionJ.GetNamespace()
 		}
+	logritelog.Default().Printf("<<< Exiting sortPatchActions(actions=%v)", actions)
 		return actionI.GetName() < actionJ.GetName()
 	})
 }
 
 func TestSVMConditions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSVMConditions(t=%v)", t)
 	newResource := func(name, namespace, rv, uid string) *unstructured.Unstructured {
 		return &unstructured.Unstructured{
 			Object: map[string]interface{}{
@@ -614,6 +636,7 @@ func TestSVMConditions(t *testing.T) {
 
 			err = controller.sync(ctx, "test-svm")
 
+			logritelog.Default().Printf("TestSVMConditions(t=%v): err → %v", t, err)
 			if tc.expectErr {
 				require.Error(t, err)
 			} else {
@@ -629,6 +652,7 @@ func TestSVMConditions(t *testing.T) {
 			require.Contains(t, cond.Message, tc.expectConditionMessage)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSVMConditions(t=%v)", t)
 }
 
 // TestSyncDoesNotPanicWhenResourceNotInMapper is a regression test: an SVM
@@ -637,6 +661,7 @@ func TestSVMConditions(t *testing.T) {
 // (resourceFor returns (nil, false, nil) when the resource is unknown),
 // crashing the kube-controller-manager.
 func TestSyncDoesNotPanicWhenResourceNotInMapper(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncDoesNotPanicWhenResourceNotInMapper(t=%v)", t)
 	ctx := context.Background()
 
 	// Non-terminal SVM with a resourceVersion set (passes the guards), targeting a
@@ -654,6 +679,7 @@ func TestSyncDoesNotPanicWhenResourceNotInMapper(t *testing.T) {
 	ctrl := newTestSVMController(kubeClient, svmInformer, &mockGraphBuilder{})
 
 	// Before the fix this call panicked (nil pointer dereference on gvr.String()),
+	logritelog.Default().Printf("<<< Exiting TestSyncDoesNotPanicWhenResourceNotInMapper(t=%v)", t)
 	// which crashes the whole kube-controller-manager.
 	defer func() {
 		if r := recover(); r != nil {
@@ -665,4 +691,5 @@ func TestSyncDoesNotPanicWhenResourceNotInMapper(t *testing.T) {
 	err := ctrl.sync(ctx, "svm-nomap")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "resource does not exist in rest mapper")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 }

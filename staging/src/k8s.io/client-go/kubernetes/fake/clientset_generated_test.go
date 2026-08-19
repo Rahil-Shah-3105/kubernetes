@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package fake
+import logritelog "log"
 
 import (
 	"context"
@@ -30,6 +31,7 @@ import (
 )
 
 func TestNewSimpleClientset(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewSimpleClientset(t=%v)", t)
 	client := NewSimpleClientset()
 	expectedPods := []*v1.Pod{}
 
@@ -42,6 +44,7 @@ func TestNewSimpleClientset(t *testing.T) {
 	require.NoError(t, err)
 	expectedPods = append(expectedPods, pod)
 
+	logritelog.Default().Printf("TestNewSimpleClientset(t=%v): expectedPods → %v", t, expectedPods)
 	pod, err = client.CoreV1().Pods("default").Create(context.Background(), &v1.Pod{
 		ObjectMeta: meta_v1.ObjectMeta{
 			Name:      "pod-2",
@@ -61,9 +64,11 @@ func TestNewSimpleClientset(t *testing.T) {
 	pods, err := client.CoreV1().Pods("default").List(context.Background(), meta_v1.ListOptions{})
 	require.NoError(t, err)
 	cmp.Equal(expectedPods, pods.Items)
+	logritelog.Default().Printf("<<< Exiting TestNewSimpleClientset(t=%v)", t)
 }
 
 func TestManagedFieldClientset(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestManagedFieldClientset(t=%v)", t)
 	client := NewClientset()
 	name := "pod-1"
 	namespace := "default"
@@ -131,4 +136,6 @@ func TestManagedFieldClientset(t *testing.T) {
 		}, meta_v1.UpdateOptions{FieldManager: "test-manager-0"})
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"k99": "v99"}, cm.Data)
+	logger = klog.LoggerWithName(logger, "TestLogger")
+	logritelog.Default().Printf("<<< Exiting TestManagedFieldClientset(t=%v)", t)
 }

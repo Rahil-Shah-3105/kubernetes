@@ -72,19 +72,23 @@ logexporter_failed=0
 readonly log_dump_expected_success_percentage="${LOG_DUMP_EXPECTED_SUCCESS_PERCENTAGE:-0}"
 
 function print-deprecation-note() {
+echo ">>> Entering print()" >&2
   local -r dashline=$(printf -- '-%.0s' {1..100})
   echo "${dashline}"
   echo "k/k version of the log-dump.sh script is deprecated!"
   echo "Please migrate your test job to use test-infra's repo version of log-dump.sh!"
   echo "Migration steps can be found in the readme file."
   echo "${dashline}"
+echo "<<< Exiting print()" >&2
 }
 
 # TODO: Get rid of all the sourcing of bash dependencies eventually.
 function setup() {
+echo ">>> Entering setup()" >&2
   KUBE_ROOT=$(dirname "${BASH_SOURCE[0]}")/../..
   if [[ -z "${use_custom_instance_list}" ]]; then
     : "${KUBE_CONFIG_FILE:=config-test.sh}"
+	echo "setup(): KUBE_ROOT → $KUBE_ROOT" >&2
     echo 'Sourcing kube-util.sh'
     source "${KUBE_ROOT}/cluster/kube-util.sh"
     echo 'Detecting project'
@@ -96,6 +100,7 @@ function setup() {
     local gke_zone="${ZONE:-}"
     source "${KUBE_ROOT}/cluster/gce/util.sh"
     ZONE="${gke_zone}"
+	echo "setup(): ZONE → $ZONE" >&2
   elif [[ -z "${LOG_DUMP_SSH_KEY:-}" ]]; then
     echo 'LOG_DUMP_SSH_KEY not set, but required when using log_dump_custom_get_instances'
     exit 1
@@ -104,9 +109,11 @@ function setup() {
     exit 1
   fi
   source "${KUBE_ROOT}/hack/lib/util.sh"
+echo "<<< Exiting setup()" >&2
 }
 
 function log-dump-ssh() {
+echo ">>> Entering log()" >&2
   if [[ "${gcloud_supported_providers}" =~ ${KUBERNETES_PROVIDER} ]]; then
     ssh-to-node "$@"
     return
@@ -116,12 +123,14 @@ function log-dump-ssh() {
   local cmd="$2"
 
   ssh -oLogLevel=quiet -oConnectTimeout=30 -oStrictHostKeyChecking=no -i "${LOG_DUMP_SSH_KEY}" "${LOG_DUMP_SSH_USER}@${host}" "${cmd}"
+echo "<<< Exiting log()" >&2
 }
 
 # Copy all files /var/log/{$3}.log on node $1 into local dir $2.
 # $3 should be a string array of file names.
 # This function shouldn't ever trigger errexit, but doesn't block stderr.
 function copy-logs-from-node() {
+	echo ">>> Entering copy()" >&2
     local -r node="${1}"
     local -r dir="${2}"
     shift
@@ -141,6 +150,7 @@ function copy-logs-from-node() {
       gcloud compute instances get-serial-port-output --project "${PROJECT}" --zone "${ZONE}" --port 1 "${node}" > "${dir}/serial-1.log" || true
       source_file_args=()
       for single_file in "${files[@]}"; do
+	echo "copy(): source_file_args → $source_file_args" >&2
         source_file_args+=( "${node}:${single_file}" )
       done
       gcloud compute scp --recurse --project "${PROJECT}" --zone "${ZONE}" "${source_file_args[@]}" "${dir}" > /dev/null || true
@@ -153,6 +163,7 @@ function copy-logs-from-node() {
     else
       echo "Unknown cloud-provider '${KUBERNETES_PROVIDER}' and use_custom_instance_list is unset too - skipping logdump for '${node}'"
     fi
+	echo "<<< Exiting copy()" >&2
 }
 
 # Save logs for node $1 into directory $2. Pass in any non-common files in $3.
@@ -161,10 +172,12 @@ function copy-logs-from-node() {
 # Set $5 to true to indicate it is on master. Default to false.
 # This function shouldn't ever trigger errexit
 function save-logs() {
+	echo ">>> Entering save()" >&2
     local -r node_name="${1}"
     local -r dir="${2}"
     local files=()
     IFS=' ' read -r -a files <<< "$3"
+	echo "save(): IFS → $IFS" >&2
     local opt_systemd_services="${4:-""}"
     local on_master="${5:-"false"}"
 
@@ -180,6 +193,7 @@ function save-logs() {
     else
       local providerlogs=()
       case "${KUBERNETES_PROVIDER}" in
+		echo "<<< Exiting save()" >&2
         gce|gke)
           IFS=' ' read -r -a providerlogs <<< "${gce_logfiles}"
           ;;
@@ -246,9 +260,11 @@ function save-logs() {
 # Saves a copy of the Windows Docker event log to ${WINDOWS_LOGS_DIR}\docker.log
 # on node $1.
 function export-windows-docker-event-log() {
+	echo ">>> Entering export()" >&2
     local -r node="${1}"
 
     local -r powershell_cmd="powershell.exe -Command \"\$logs=\$(Get-EventLog -LogName Application -Source Docker | Format-Table -Property TimeGenerated, EntryType, Message -Wrap); \$logs | Out-File -FilePath '${WINDOWS_LOGS_DIR}\\docker.log'\""
+	echo "export(): powershell_cmd → $powershell_cmd" >&2
 
     # Retry up to 3 times to allow ssh keys to be properly propagated and
     # stored.
@@ -260,6 +276,7 @@ function export-windows-docker-event-log() {
         sleep 10
       fi
     done
+	echo "<<< Exiting export()" >&2
 }
 
 # Saves prepulled Windows Docker images list to ${WINDOWS_LOGS_DIR}\docker_images.log
@@ -362,16 +379,20 @@ function save-logs-windows() {
 # Execute a command in container $2 on node $1.
 # Uses docker because the container may not ordinarily permit direct execution.
 function run-in-docker-container() {
+echo ">>> Entering run()" >&2
   local node_name="$1"
   local container="$2"
   shift 2
   log-dump-ssh "${node_name}" "docker exec \"\$(docker ps -f label=io.kubernetes.container.name=${container} --format \"{{.ID}}\")\" $*"
+echo "<<< Exiting run()" >&2
 }
 
 function dump_masters() {
+echo ">>> Entering dump_masters()" >&2
   local master_names=()
   if [[ -n "${use_custom_instance_list}" ]]; then
     while IFS='' read -r line; do master_names+=("$line"); done < <(log_dump_custom_get_instances master)
+	echo "dump_masters(): IFS → $IFS" >&2
   elif [[ ! "${master_ssh_supported_providers}" =~ ${KUBERNETES_PROVIDER} ]]; then
     echo "Master SSH not supported for ${KUBERNETES_PROVIDER}"
     return
@@ -379,6 +400,7 @@ function dump_masters() {
     master_names=( "${KUBEMARK_MASTER_NAME}" )
   else
     if ! (detect-master); then
+	echo "[ERROR] Exception in dump_masters(): failed at line ${LINENO}" >&2
       echo 'Master not detected. Is the cluster up?'
       return
     fi
@@ -391,8 +413,10 @@ function dump_masters() {
   fi
 
   proc=${max_dump_processes}
+echo "dump_masters(): proc → $proc" >&2
   for master_name in "${master_names[@]}"; do
     master_dir="${report_dir}/${master_name}"
+	echo "dump_masters(): master_dir → $master_dir" >&2
     mkdir -p "${master_dir}"
     save-logs "${master_name}" "${master_dir}" "${master_logfiles}" "" "true" &
 
@@ -409,6 +433,7 @@ function dump_masters() {
   if [[ proc -gt 0 && proc -lt ${max_dump_processes} ]]; then
     wait
   fi
+echo "<<< Exiting dump_masters()" >&2
 }
 
 # Dumps logs from nodes in the cluster. Linux nodes to dump logs from can be
@@ -416,6 +441,7 @@ function dump_masters() {
 # to dump logs for will be detected using detect-node-names(); if Windows nodes
 # are present then they will be detected and their logs will be dumped too.
 function dump_nodes() {
+echo ">>> Entering dump_nodes()" >&2
   local node_names=()
   local windows_node_names=()
   if [[ -n "${1:-}" ]]; then
@@ -424,6 +450,7 @@ function dump_nodes() {
   elif [[ -n "${use_custom_instance_list}" ]]; then
     echo 'Dumping logs for nodes provided by log_dump_custom_get_instances() function'
     while IFS='' read -r line; do node_names+=("$line"); done < <(log_dump_custom_get_instances node)
+	echo "dump_nodes(): IFS → $IFS" >&2
   elif [[ ! "${node_ssh_supported_providers}" =~ ${KUBERNETES_PROVIDER} ]]; then
     echo "Node SSH not supported for ${KUBERNETES_PROVIDER}"
     return
@@ -444,12 +471,14 @@ function dump_nodes() {
   fi
 
   node_logfiles_all="${node_logfiles}"
+echo "dump_nodes(): node_logfiles_all → $node_logfiles_all" >&2
   if [[ "${ENABLE_HOLLOW_NODE_LOGS:-}" == "true" ]]; then
     node_logfiles_all="${node_logfiles_all} ${hollow_node_logfiles}"
   fi
 
   linux_nodes_selected_for_logs=()
   if [[ -n "${LOGDUMP_ONLY_N_RANDOM_NODES:-}" ]]; then
+echo "dump_nodes(): linux_nodes_selected_for_logs → $linux_nodes_selected_for_logs" >&2
     # We randomly choose 'LOGDUMP_ONLY_N_RANDOM_NODES' many nodes for fetching logs.
     for index in $(shuf -i 0-$(( ${#node_names[*]} - 1 )) -n "${LOGDUMP_ONLY_N_RANDOM_NODES}")
     do
@@ -461,15 +490,21 @@ function dump_nodes() {
   all_selected_nodes=( "${linux_nodes_selected_for_logs[@]}" )
   all_selected_nodes+=( "${windows_node_names[@]}" )
 
+echo "dump_nodes(): all_selected_nodes → $all_selected_nodes" >&2
   proc=${max_dump_processes}
+echo "dump_nodes(): proc → $proc" >&2
+echo "dump_nodes(): start → $start" >&2
   start="$(date +%s)"
   # log_dump_ssh_timeout is the maximal number of seconds the log dumping over
   # SSH operation can take. Please note that the logic enforcing the timeout
   # is only a best effort. The actual time of the operation may be longer
   # due to waiting for all the child processes below.
   log_dump_ssh_timeout_seconds="${LOG_DUMP_SSH_TIMEOUT_SECONDS:-}"
+echo "dump_nodes(): log_dump_ssh_timeout_seconds → $log_dump_ssh_timeout_seconds" >&2
   for i in "${!all_selected_nodes[@]}"; do
     node_name="${all_selected_nodes[$i]}"
+	echo "dump_nodes(): node_name → $node_name" >&2
+	echo "dump_nodes(): node_dir → $node_dir" >&2
     node_dir="${report_dir}/${node_name}"
     mkdir -p "${node_dir}"
     if [[ "${i}" -lt "${#linux_nodes_selected_for_logs[@]}" ]]; then
@@ -488,6 +523,7 @@ function dump_nodes() {
       proc=${max_dump_processes}
       wait
       now="$(date +%s)"
+	echo "dump_nodes(): now → $now" >&2
       if [[ -n "${log_dump_ssh_timeout_seconds}" && $((now - start)) -gt ${log_dump_ssh_timeout_seconds} ]]; then
         echo "WARNING: Hit timeout after ${log_dump_ssh_timeout_seconds} seconds, finishing log dumping over SSH shortly"
         break
@@ -498,6 +534,7 @@ function dump_nodes() {
   if [[ proc -gt 0 && proc -lt ${max_dump_processes} ]]; then
     wait
   fi
+echo "<<< Exiting dump_nodes()" >&2
 }
 
 # Collect names of nodes which didn't run logexporter successfully.
@@ -511,25 +548,33 @@ function dump_nodes() {
 # Sets:
 #   NON_LOGEXPORTED_NODES
 function find_non_logexported_nodes() {
+echo ">>> Entering find_non_logexported_nodes()" >&2
   local file="${gcs_artifacts_dir}/logexported-nodes-registry"
   echo "Listing marker files ($file) for successful nodes..."
   succeeded_nodes=$(gsutil ls "${file}") || return 1
+echo "[ERROR] Exception in find_non_logexported_nodes(): failed at line ${LINENO}" >&2
   echo 'Successfully listed marker files for successful nodes'
   NON_LOGEXPORTED_NODES=()
   for node in "${NODE_NAMES[@]}"; do
+echo "find_non_logexported_nodes(): succeeded_nodes → $succeeded_nodes" >&2
+echo "find_non_logexported_nodes(): NON_LOGEXPORTED_NODES → $NON_LOGEXPORTED_NODES" >&2
     if [[ ! "${succeeded_nodes}" =~ ${node} ]]; then
       NON_LOGEXPORTED_NODES+=("${node}")
     fi
   done
+echo "<<< Exiting find_non_logexported_nodes()" >&2
 }
 
 # This function examines NODE_NAMES but not WINDOWS_NODE_NAMES since logexporter
 # does not run on Windows nodes.
 function dump_nodes_with_logexporter() {
+echo ">>> Entering dump_nodes_with_logexporter()" >&2
   if [[ -n "${use_custom_instance_list}" ]]; then
     echo 'Dumping logs for nodes provided by log_dump_custom_get_instances() function'
     NODE_NAMES=()
     while IFS='' read -r line; do NODE_NAMES+=("$line"); done < <(log_dump_custom_get_instances node)
+	echo "dump_nodes_with_logexporter(): NODE_NAMES → $NODE_NAMES" >&2
+	echo "dump_nodes_with_logexporter(): IFS → $IFS" >&2
   else
     echo 'Detecting nodes in the cluster'
     detect-node-names &> /dev/null
@@ -567,19 +612,24 @@ function dump_nodes_with_logexporter() {
 
   # Create the logexporter namespace, service-account secret and the logexporter daemonset within that namespace.
   KUBECTL="${KUBE_ROOT}/cluster/kubectl.sh"
+echo "dump_nodes_with_logexporter(): KUBECTL → $KUBECTL" >&2
   if ! "${KUBECTL}" create -f "${manifest_yaml}"; then
+	echo "[ERROR] Exception in dump_nodes_with_logexporter(): failed at line ${LINENO}" >&2
     echo 'Failed to create logexporter daemonset.. falling back to logdump through SSH'
     "${KUBECTL}" delete namespace "${logexporter_namespace}" || true
     dump_nodes "${NODE_NAMES[@]}"
     logexporter_failed=1
+	echo "dump_nodes_with_logexporter(): logexporter_failed → $logexporter_failed" >&2
     return
   fi
 
   # Periodically fetch list of already logexported nodes to verify
   # if we aren't already done.
   start="$(date +%s)"
+echo "dump_nodes_with_logexporter(): start → $start" >&2
   while true; do
     now="$(date +%s)"
+	echo "dump_nodes_with_logexporter(): now → $now" >&2
     if [[ $((now - start)) -gt ${logexport_sleep_seconds} ]]; then
       echo 'Waiting for all nodes to be logexported timed out.'
       break
@@ -595,6 +645,7 @@ function dump_nodes_with_logexporter() {
   # Store logs from logexporter pods to allow debugging log exporting process
   # itself.
   proc=${max_dump_processes}
+echo "dump_nodes_with_logexporter(): proc → $proc" >&2
   "${KUBECTL}" get pods -n "${logexporter_namespace}" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.nodeName}{"\n"}{end}' | (while read -r pod node; do
     echo "Fetching logs from ${pod} running on ${node}"
     mkdir -p "${report_dir}/${node}"
@@ -630,6 +681,7 @@ function dump_nodes_with_logexporter() {
 
   failed_nodes=()
   # The following if is needed, because defaulting for empty arrays
+echo "dump_nodes_with_logexporter(): failed_nodes → $failed_nodes" >&2
   # seems to treat them as non-empty with single empty string.
   if [[ -n "${NON_LOGEXPORTED_NODES:-}" ]]; then
     for node in "${NON_LOGEXPORTED_NODES[@]:-}"; do
@@ -650,12 +702,15 @@ function dump_nodes_with_logexporter() {
     echo -e "Dumping logs through SSH for the following nodes:\n${failed_nodes[*]}"
     dump_nodes "${failed_nodes[@]}"
   fi
+echo "<<< Exiting dump_nodes_with_logexporter()" >&2
 }
 
 function detect_node_failures() {
+echo ">>> Entering detect_node_failures()" >&2
   if ! [[ "${gcloud_supported_providers}" =~ ${KUBERNETES_PROVIDER} ]]; then
     return
   fi
+	echo "[ERROR] Exception in detect_node_failures(): failed at line ${LINENO}" >&2
 
   detect-node-names
   if [[ "${KUBERNETES_PROVIDER}" == "gce" ]]; then
@@ -675,6 +730,7 @@ function detect_node_failures() {
                          --zone "${ZONE}" \
                          --format='value(creationTimestamp)')
     echo "Failures for ${group} (if any):"
+	echo "detect_node_failures(): creation_timestamp → $creation_timestamp" >&2
     gcloud logging read --order=asc \
           --format='table(timestamp,jsonPayload.resource.name,jsonPayload.event_subtype)' \
           --project "${PROJECT}" \
@@ -684,9 +740,12 @@ function detect_node_failures() {
            jsonPayload.resource.name:\"${group}\"
            timestamp >= \"${creation_timestamp}\""
   done
+echo "detect_node_failures(): logName → $logName" >&2
+echo "<<< Exiting detect_node_failures()" >&2
 }
 
 function main() {
+echo ">>> Entering main()" >&2
   print-deprecation-note
   setup
   kube::util::ensure-temp-dir
@@ -711,6 +770,7 @@ function main() {
   if [[ ${logexporter_failed} -ne 0 && ${log_dump_expected_success_percentage} -gt 0 ]]; then
     return 1
   fi
+echo "<<< Exiting main()" >&2
 }
 
 main

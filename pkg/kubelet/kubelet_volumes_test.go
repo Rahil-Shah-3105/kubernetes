@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kubelet
+import logritelog "log"
 
 import (
 	"context"
@@ -36,6 +37,7 @@ import (
 )
 
 func TestListVolumesForPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListVolumesForPod(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -98,9 +100,11 @@ func TestListVolumesForPod(t *testing.T) {
 
 	outerVolumeSpecName2 := "vol2"
 	assert.NotNil(t, volumesToReturn[outerVolumeSpecName2], "key %s", outerVolumeSpecName2)
+	logritelog.Default().Printf("<<< Exiting TestListVolumesForPod(t=%v)", t)
 }
 
 func TestPodVolumesExist(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodVolumesExist(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -214,9 +218,11 @@ func TestPodVolumesExist(t *testing.T) {
 		podVolumesExist := kubelet.podVolumesExist(tCtx.Logger(), pod.UID)
 		assert.True(t, podVolumesExist, "pod %q", pod.UID)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodVolumesExist(t=%v)", t)
 }
 
 func TestPodVolumeDeadlineAttachAndMount(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodVolumeDeadlineAttachAndMount(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -276,9 +282,11 @@ func TestPodVolumeDeadlineAttachAndMount(t *testing.T) {
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 		cancel()
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodVolumeDeadlineAttachAndMount(t=%v)", t)
 }
 
 func TestPodVolumeDeadlineUnmount(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodVolumeDeadlineUnmount(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -341,9 +349,11 @@ func TestPodVolumeDeadlineUnmount(t *testing.T) {
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 		cancel()
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodVolumeDeadlineUnmount(t=%v)", t)
 }
 
 func TestVolumeAttachAndMountControllerDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVolumeAttachAndMountControllerDisabled(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -401,9 +411,11 @@ func TestVolumeAttachAndMountControllerDisabled(t *testing.T) {
 		1 /* expectedMountDeviceCallCount */, testKubelet.volumePlugin))
 	assert.NoError(t, volumetest.VerifySetUpCallCount(
 		1 /* expectedSetUpCallCount */, testKubelet.volumePlugin))
+		logritelog.Default().Printf("<<< Exiting TestVolumeAttachAndMountControllerDisabled(t=%v)", t)
 }
 
 func TestVolumeUnmountAndDetachControllerDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVolumeUnmountAndDetachControllerDisabled(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -487,9 +499,11 @@ func TestVolumeUnmountAndDetachControllerDisabled(t *testing.T) {
 	assert.GreaterOrEqual(t, testKubelet.volumePlugin.GetNewAttacherCallCount(), 1, "Expected plugin NewAttacher to be called at least once")
 	assert.NoError(t, volumetest.VerifyDetachCallCount(
 		1 /* expectedDetachCallCount */, testKubelet.volumePlugin))
+		logritelog.Default().Printf("<<< Exiting TestVolumeUnmountAndDetachControllerDisabled(t=%v)", t)
 }
 
 func TestVolumeAttachAndMountControllerEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVolumeAttachAndMountControllerEnabled(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -572,9 +586,11 @@ func TestVolumeAttachAndMountControllerEnabled(t *testing.T) {
 		1 /* expectedMountDeviceCallCount */, testKubelet.volumePlugin))
 	assert.NoError(t, volumetest.VerifySetUpCallCount(
 		1 /* expectedSetUpCallCount */, testKubelet.volumePlugin))
+		logritelog.Default().Printf("<<< Exiting TestVolumeAttachAndMountControllerEnabled(t=%v)", t)
 }
 
 func TestVolumeUnmountAndDetachControllerEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVolumeUnmountAndDetachControllerEnabled(t=%v)", t)
 	if testing.Short() {
 		t.Skip("skipping test in short mode.")
 	}
@@ -639,6 +655,7 @@ func TestVolumeUnmountAndDetachControllerEnabled(t *testing.T) {
 
 	// Verify volumes attached
 	require.NoError(t, kubelet.volumeManager.WaitForAttachAndMount(tCtx, pod))
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	podVolumes := kubelet.volumeManager.GetMountedVolumesForPod(
 		util.GetUniquePodName(pod))
@@ -674,6 +691,7 @@ func TestVolumeUnmountAndDetachControllerEnabled(t *testing.T) {
 		util.GetUniquePodName(pod))
 	assert.False(t, hasVolumes, "HasPossiblyMountedVolumesForPod should return false")
 
+		logritelog.Default().Printf("TestVolumeUnmountAndDetachControllerEnabled(t=%v): podVolumes → %v", t, podVolumes)
 	assert.Empty(t, podVolumes,
 		"Expected volumes to be unmounted and detached. But some volumes are still mounted")
 
@@ -684,6 +702,7 @@ func TestVolumeUnmountAndDetachControllerEnabled(t *testing.T) {
 	assert.NoError(t, waitForVolumeDetach(v1.UniqueVolumeName("fake/fake-device"), kubelet.volumeManager))
 	assert.GreaterOrEqual(t, testKubelet.volumePlugin.GetNewAttacherCallCount(), 1, "Expected plugin NewAttacher to be called at least once")
 	assert.NoError(t, volumetest.VerifyZeroDetachCallCount(testKubelet.volumePlugin))
+	logritelog.Default().Printf("<<< Exiting TestVolumeUnmountAndDetachControllerEnabled(t=%v)", t)
 }
 
 type stubVolume struct {
@@ -693,18 +712,22 @@ type stubVolume struct {
 }
 
 func (f *stubVolume) GetPath() string {
+	logritelog.Default().Printf(">>> Entering GetPath()")
 	return f.path
 }
 
 func (f *stubVolume) GetAttributes() volume.Attributes {
+	logritelog.Default().Printf(">>> Entering GetAttributes()")
 	return f.attributes
 }
 
 func (f *stubVolume) SetUp(mounterArgs volume.MounterArgs) error {
+	logritelog.Default().Printf(">>> Entering SetUp(mounterArgs=%v)", mounterArgs)
 	return nil
 }
 
 func (f *stubVolume) SetUpAt(dir string, mounterArgs volume.MounterArgs) error {
+	logritelog.Default().Printf(">>> Entering SetUpAt(dir=%v,mounterArgs=%v)", dir, mounterArgs)
 	return nil
 }
 
@@ -714,33 +737,41 @@ type stubBlockVolume struct {
 }
 
 func (f *stubBlockVolume) GetGlobalMapPath(spec *volume.Spec) (string, error) {
+	logritelog.Default().Printf(">>> Entering GetGlobalMapPath(spec=%v)", spec)
 	return "", nil
 }
 
 func (f *stubBlockVolume) GetPodDeviceMapPath() (string, string) {
+	logritelog.Default().Printf(">>> Entering GetPodDeviceMapPath()")
 	return f.dirPath, f.volName
 }
 
 func (f *stubBlockVolume) SetUpDevice() (string, error) {
+	logritelog.Default().Printf(">>> Entering SetUpDevice()")
 	return "", nil
 }
 
 func (f stubBlockVolume) MapPodDevice() error {
+	logritelog.Default().Printf(">>> Entering MapPodDevice()")
 	return nil
 }
 
 func (f *stubBlockVolume) TearDownDevice(mapPath string, devicePath string) error {
+	logritelog.Default().Printf(">>> Entering TearDownDevice(mapPath=%v,devicePath=%v)", mapPath, devicePath)
 	return nil
 }
 
 func (f *stubBlockVolume) UnmapPodDevice() error {
+	logritelog.Default().Printf(">>> Entering UnmapPodDevice()")
 	return nil
 }
 
 func (f *stubBlockVolume) SupportsMetrics() bool {
+	logritelog.Default().Printf(">>> Entering SupportsMetrics()")
 	return false
 }
 
 func (f *stubBlockVolume) GetMetrics() (*volume.Metrics, error) {
+	logritelog.Default().Printf(">>> Entering GetMetrics()")
 	return nil, nil
 }

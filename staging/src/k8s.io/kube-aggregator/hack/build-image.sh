@@ -23,7 +23,9 @@ source "${KUBE_ROOT}/hack/lib/util.sh"
 
 # Register function to be called on EXIT to remove generated binary.
 function cleanup {
+echo ">>> Entering cleanup()" >&2
   rm "${KUBE_ROOT}/staging/src/k8s.io/kube-aggregator/artifacts/simple-image/kube-aggregator"
+echo "<<< Exiting cleanup()" >&2
 }
 trap cleanup EXIT
 

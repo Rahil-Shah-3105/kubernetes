@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"fmt"
@@ -186,15 +187,19 @@ var (
 
 // Close the queue.
 func (f *RealFIFO) Close() {
+	logritelog.Default().Printf(">>> Entering Close()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.closed = true
+	logritelog.Default().Printf("Close(): f.closed → %v", f.closed)
 	f.cond.Broadcast()
+	logritelog.Default().Printf("<<< Exiting Close()")
 }
 
 // KeyOf exposes f's keyFunc, but also detects the key of a Deltas object or
 // DeletedFinalStateUnknown objects.
 func (f *RealFIFO) keyOf(obj interface{}) (string, error) {
+	logritelog.Default().Printf(">>> Entering keyOf(obj=%v)", obj)
 	if d, ok := obj.(Deltas); ok {
 		if len(d) == 0 {
 			return "", KeyError{obj, ErrZeroLengthDeltasObject}
@@ -205,6 +210,7 @@ func (f *RealFIFO) keyOf(obj interface{}) (string, error) {
 		obj = d.Object
 	}
 	if d, ok := obj.(DeletedFinalStateUnknown); ok {
+	logritelog.Default().Printf("<<< Exiting keyOf(obj=%v)", obj)
 		return d.Key, nil
 	}
 	return f.keyFunc(obj)
@@ -213,29 +219,35 @@ func (f *RealFIFO) keyOf(obj interface{}) (string, error) {
 // HasSynced returns true if an Add/Update/Delete are called first,
 // or the first batch of items inserted by Replace() has been popped.
 func (f *RealFIFO) HasSynced() bool {
+	logritelog.Default().Printf(">>> Entering HasSynced()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting HasSynced()")
 	return f.hasSynced_locked()
 }
 
 // HasSyncedChecker is done if an Add/Update/Delete/AddIfNotPresent are called first,
 // or the first batch of items inserted by Replace() has been popped.
 func (f *RealFIFO) HasSyncedChecker() DoneChecker {
+	logritelog.Default().Printf(">>> Entering HasSyncedChecker()")
 	return f
 }
 
 // Name implements [DoneChecker.Name]
 func (f *RealFIFO) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return f.name
 }
 
 // Done implements [DoneChecker.Done]
 func (f *RealFIFO) Done() <-chan struct{} {
+	logritelog.Default().Printf(">>> Entering Done()")
 	return f.synced
 }
 
 // hasSynced_locked returns the result of a prior checkSynced_locked call.
 func (f *RealFIFO) hasSynced_locked() bool {
+	logritelog.Default().Printf(">>> Entering hasSynced_locked()")
 	return f.syncedClosed
 }
 
@@ -243,20 +255,25 @@ func (f *RealFIFO) hasSynced_locked() bool {
 // and closes the synced channel as needed. It must be called after changing f.populated and/or
 // f.initialPopulationCount while the mutex is still locked.
 func (f *RealFIFO) checkSynced_locked() {
+	logritelog.Default().Printf(">>> Entering checkSynced_locked()")
 	synced := f.populated && f.initialPopulationCount == 0
 	if synced && !f.syncedClosed {
 		// Initial sync is complete.
 		f.syncedClosed = true
+		logritelog.Default().Printf("checkSynced_locked(): f.syncedClosed → %v", f.syncedClosed)
 		close(f.synced)
 	}
+	logritelog.Default().Printf("<<< Exiting checkSynced_locked()")
 }
 
 // addToItems_locked appends to the delta list.
 func (f *RealFIFO) addToItems_locked(deltaActionType DeltaType, skipTransform bool, obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering addToItems_locked(deltaActionType=%v,skipTransform=%v,obj=%v)", deltaActionType, skipTransform, obj)
 	// we must be able to read the keys in order to determine whether the knownObjcts and the items
 	// in this FIFO overlap
 	_, err := f.keyOf(obj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in addToItems_locked(deltaActionType=%v,skipTransform=%v,obj=%v): %v", deltaActionType, skipTransform, obj, err)
 		return KeyError{obj, err}
 	}
 
@@ -293,6 +310,7 @@ func (f *RealFIFO) addToItems_locked(deltaActionType DeltaType, skipTransform bo
 
 // addReplaceToItemsLocked appends to the delta list.
 func (f *RealFIFO) addReplaceToItemsLocked(objs []interface{}, resourceVersion string) error {
+	logritelog.Default().Printf(">>> Entering addReplaceToItemsLocked(objs=%v,resourceVersion=%v)", objs, resourceVersion)
 	// Replaced items must be transformed before being added to the queue. These objects must
 	// all be objects that have not been transformed yet.
 	if f.transformer != nil {
@@ -300,6 +318,7 @@ func (f *RealFIFO) addReplaceToItemsLocked(objs []interface{}, resourceVersion s
 		for i, obj := range objs {
 			transformedObj, err := f.transformer(obj)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in addReplaceToItemsLocked(objs=%v,resourceVersion=%v): %v", objs, resourceVersion, err)
 				return err
 			}
 			transformedObjs[i] = transformedObj
@@ -322,6 +341,7 @@ func (f *RealFIFO) addReplaceToItemsLocked(objs []interface{}, resourceVersion s
 }
 
 func (f *RealFIFO) addResyncToItemsLocked() error {
+	logritelog.Default().Printf(">>> Entering addResyncToItemsLocked()")
 	f.items = append(f.items, Delta{
 		Type:   SyncAll,
 		Object: SyncAllInfo{},
@@ -329,31 +349,38 @@ func (f *RealFIFO) addResyncToItemsLocked() error {
 	f.cond.Broadcast()
 	f.metrics.numberOfQueuedItem.Set(float64(len(f.items)))
 
+	logritelog.Default().Printf("<<< Exiting addResyncToItemsLocked()")
 	return nil
 }
 
 // Add inserts an item, and puts it in the queue. The item is only enqueued
 // if it doesn't already exist in the set.
 func (f *RealFIFO) Add(obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering Add(obj=%v)", obj)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
 	f.populated = true
+	logritelog.Default().Printf("Add(obj=%v): f.populated → %v", obj, f.populated)
 	f.checkSynced_locked()
 	retErr := f.addToItems_locked(Added, false, obj)
 
+	logritelog.Default().Printf("<<< Exiting Add(obj=%v)", obj)
 	return retErr
 }
 
 // Update is the same as Add in this implementation.
 func (f *RealFIFO) Update(obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering Update(obj=%v)", obj)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
 	f.populated = true
+	logritelog.Default().Printf("Update(obj=%v): f.populated → %v", obj, f.populated)
 	f.checkSynced_locked()
 	retErr := f.addToItems_locked(Updated, false, obj)
 
+	logritelog.Default().Printf("<<< Exiting Update(obj=%v)", obj)
 	return retErr
 }
 
@@ -361,20 +388,25 @@ func (f *RealFIFO) Update(obj interface{}) error {
 // this implementation assumes the consumer only cares about the objects,
 // not the order in which they were created/added.
 func (f *RealFIFO) Delete(obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering Delete(obj=%v)", obj)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
 	f.populated = true
+	logritelog.Default().Printf("Delete(obj=%v): f.populated → %v", obj, f.populated)
 	f.checkSynced_locked()
 	retErr := f.addToItems_locked(Deleted, false, obj)
 
+	logritelog.Default().Printf("<<< Exiting Delete(obj=%v)", obj)
 	return retErr
 }
 
 // IsClosed checks if the queue is closed
 func (f *RealFIFO) IsClosed() bool {
+	logritelog.Default().Printf(">>> Entering IsClosed()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting IsClosed()")
 	return f.closed
 }
 
@@ -388,6 +420,7 @@ func (f *RealFIFO) IsClosed() bool {
 // a single threaded consumer since otherwise it is possible for multiple
 // PopProcessFuncs to be running simultaneously.
 func (f *RealFIFO) Pop(process PopProcessFunc) (interface{}, error) {
+	logritelog.Default().Printf(">>> Entering Pop(process=%v)", process)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
@@ -407,8 +440,10 @@ func (f *RealFIFO) Pop(process PopProcessFunc) (interface{}, error) {
 	// The underlying array still exists and references this object, so the object will not be garbage collected unless we zero the reference.
 	f.items[0] = Delta{}
 	f.items = f.items[1:]
+	logritelog.Default().Printf("Pop(process=%v): f.items → %v", process, f.items)
 	// Decrement initialPopulationCount if needed.
 	// This is done in a defer so we only do this *after* processing is complete,
+	logritelog.Default().Printf("<<< Exiting Pop(process=%v)", process)
 	// so concurrent calls to hasSynced will not incorrectly return true while processing is still happening.
 	defer func() {
 		if f.initialPopulationCount > 0 {
@@ -445,6 +480,7 @@ func (f *RealFIFO) Pop(process PopProcessFunc) (interface{}, error) {
 		// we wrap in Deltas here to be compatible with preview Pop functions and those interpreting the return value.
 		return process(Deltas{item}, isInInitialList)
 	})
+	logritelog.Default().Printf(">>> Entering whileProcessing_locked(process=%v)", process)
 	return Deltas{item}, err
 }
 
@@ -484,6 +520,7 @@ var batchable = map[DeltaType]bool{
 // will be a single threaded consumer, since otherwise it is possible for
 // multiple ProcessBatchFunc or PopProcessFunc's to be running simultaneously.
 func (f *RealFIFO) PopBatch(processBatch ProcessBatchFunc, processSingle PopProcessFunc) error {
+	logritelog.Default().Printf(">>> Entering PopBatch(processBatch=%v,processSingle=%v)", processBatch, processSingle)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
@@ -504,6 +541,7 @@ func (f *RealFIFO) PopBatch(processBatch ProcessBatchFunc, processSingle PopProc
 	moveDeltaToProcessList := func(i int) {
 		deltas = append(deltas, f.items[i])
 		// The underlying array still exists and references this object, so the object will not be garbage collected unless we zero the reference.
+		logritelog.Default().Printf("PopBatch(processBatch=%v,processSingle=%v): deltas → %v", processBatch, processSingle, deltas)
 		f.items[i] = Delta{}
 	}
 	// only bundle unique items into a batch
@@ -522,6 +560,7 @@ func (f *RealFIFO) PopBatch(processBatch ProcessBatchFunc, processSingle PopProc
 		}
 		id, err := f.keyOf(item)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in PopBatch(processBatch=%v,processSingle=%v): %v", processBatch, processSingle, err)
 			// close the batch here if error happens
 			// TODO: log the error when RealFIFOOptions supports passing klog instance like deprecated DeltaFIFO
 			// still pop the broken item out of queue to be compatible with the non-batch behavior it should be safe
@@ -578,11 +617,13 @@ func (f *RealFIFO) PopBatch(processBatch ProcessBatchFunc, processSingle PopProc
 		})
 	}
 	return f.whileProcessing_locked(func() error {
+	logritelog.Default().Printf("<<< Exiting PopBatch(processBatch=%v,processSingle=%v)", processBatch, processSingle)
 		return processBatch(deltas, isInInitialList)
 	})
 }
 
 func (f *RealFIFO) Bookmark(resourceVersion string) error {
+	logritelog.Default().Printf(">>> Entering Bookmark(resourceVersion=%v)", resourceVersion)
 	if !f.emitDeltaTypeBookmark {
 		return nil
 	}
@@ -594,6 +635,7 @@ func (f *RealFIFO) Bookmark(resourceVersion string) error {
 		Object: BookmarkInfo{ResourceVersion: resourceVersion},
 	})
 	f.cond.Broadcast()
+	logritelog.Default().Printf("<<< Exiting Bookmark(resourceVersion=%v)", resourceVersion)
 	return nil
 }
 
@@ -602,6 +644,7 @@ func (f *RealFIFO) Bookmark(resourceVersion string) error {
 // 2. finds items in knownObjects that are not in newItems and creates synthetic deletes for them
 // 3. adds the newItems to the queue
 func (f *RealFIFO) Replace(newItems []interface{}, resourceVersion string) error {
+	logritelog.Default().Printf(">>> Entering Replace(newItems=%v,resourceVersion=%v)", newItems, resourceVersion)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
@@ -609,6 +652,7 @@ func (f *RealFIFO) Replace(newItems []interface{}, resourceVersion string) error
 	if f.emitAtomicEvents {
 		err = f.addReplaceToItemsLocked(newItems, resourceVersion)
 	} else {
+		logritelog.Default().Printf("Replace(newItems=%v,resourceVersion=%v): err → %v", newItems, resourceVersion, err)
 		err = reconcileReplacement(f.logger, f.items, f.knownObjects, newItems, f.keyOf,
 			func(obj DeletedFinalStateUnknown) error {
 				return f.addToItems_locked(Deleted, true, obj)
@@ -618,15 +662,18 @@ func (f *RealFIFO) Replace(newItems []interface{}, resourceVersion string) error
 			})
 	}
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Replace(newItems=%v,resourceVersion=%v): %v", newItems, resourceVersion, err)
 		return err
 	}
 
 	if !f.populated {
 		f.populated = true
+		logritelog.Default().Printf("Replace(newItems=%v,resourceVersion=%v): f.populated → %v", newItems, resourceVersion, f.populated)
 		f.initialPopulationCount = len(f.items)
 		f.checkSynced_locked()
 	}
 
+	logritelog.Default().Printf("<<< Exiting Replace(newItems=%v,resourceVersion=%v)", newItems, resourceVersion)
 	return nil
 }
 
@@ -737,6 +784,7 @@ func reconcileReplacement(
 // Resync will ensure that every object in the Store has its key in the queue.
 // This should be a no-op, because that property is maintained by all operations.
 func (f *RealFIFO) Resync() error {
+	logritelog.Default().Printf(">>> Entering Resync()")
 	// TODO this cannot logically be done by the FIFO, it can only be done by the indexer
 	f.lock.Lock()
 	defer f.lock.Unlock()
@@ -753,6 +801,7 @@ func (f *RealFIFO) Resync() error {
 	for _, item := range f.items {
 		key, err := f.keyOf(item.Object)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in Resync(): %v", err)
 			return KeyError{item, err}
 		}
 		keysInQueue.Insert(key)
@@ -783,11 +832,13 @@ func (f *RealFIFO) Resync() error {
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting Resync()")
 	return nil
 }
 
 // Transformer implements the TransformingStore interface.
 func (f *RealFIFO) Transformer() TransformFunc {
+	logritelog.Default().Printf(">>> Entering Transformer()")
 	return f.transformer
 }
 
@@ -796,6 +847,7 @@ func (f *RealFIFO) Transformer() TransformFunc {
 //
 // Deprecated: Use NewRealFIFOWithOptions instead.
 func NewRealFIFO(keyFunc KeyFunc, knownObjects KeyListerGetter, transformer TransformFunc) *RealFIFO {
+	logritelog.Default().Printf(">>> Entering NewRealFIFO(keyFunc=%v,knownObjects=%v,transformer=%v)", keyFunc, knownObjects, transformer)
 	return NewRealFIFOWithOptions(RealFIFOOptions{
 		KeyFunction:  keyFunc,
 		KnownObjects: knownObjects,
@@ -806,8 +858,10 @@ func NewRealFIFO(keyFunc KeyFunc, knownObjects KeyListerGetter, transformer Tran
 // NewRealFIFOWithOptions returns a Queue which can be used to process changes to
 // items. See also the comment on RealFIFO.
 func NewRealFIFOWithOptions(opts RealFIFOOptions) *RealFIFO {
+	logritelog.Default().Printf(">>> Entering NewRealFIFOWithOptions(opts=%v)", opts)
 	if opts.KeyFunction == nil {
 		opts.KeyFunction = MetaNamespaceKeyFunc
+		logritelog.Default().Printf("NewRealFIFOWithOptions(opts=%v): opts.KeyFunction → %v", opts, opts.KeyFunction)
 	}
 
 	if opts.AtomicEvents {
@@ -846,14 +900,17 @@ func NewRealFIFOWithOptions(opts RealFIFOOptions) *RealFIFO {
 	}
 	if opts.Logger != nil {
 		f.logger = *opts.Logger
+		logritelog.Default().Printf("NewRealFIFOWithOptions(opts=%v): f.logger → %v", opts, f.logger)
 	}
 	if name := opts.Name; name != "" {
 		f.name = name
 	}
+	logritelog.Default().Printf("NewRealFIFOWithOptions(opts=%v): f.name → %v", opts, f.name)
 	if name := opts.Identifier.Name(); name != "" {
 		f.name = name
 	}
 	f.logger = klog.LoggerWithName(f.logger, f.name)
 	f.cond.L = &f.lock
+	logritelog.Default().Printf("<<< Exiting NewRealFIFOWithOptions(opts=%v)", opts)
 	return f
 }

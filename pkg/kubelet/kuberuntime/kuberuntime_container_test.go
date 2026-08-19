@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"os"
@@ -51,6 +52,7 @@ import (
 
 // TestRemoveContainer tests removing the container and its corresponding container logs.
 func TestRemoveContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveContainer(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -58,6 +60,7 @@ func TestRemoveContainer(t *testing.T) {
 	logManager, err := logs.NewContainerLogManager(m.runtimeService, m.osInterface, "1", 2, 10, metav1.Duration{Duration: 10 * time.Second})
 	require.NoError(t, err)
 	m.logManager = logManager
+	logritelog.Default().Printf("TestRemoveContainer(t=%v): m.logManager → %v", t, m.logManager)
 
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -85,6 +88,7 @@ func TestRemoveContainer(t *testing.T) {
 	fakeOS.GlobFn = func(pattern, path string) bool {
 		pattern = strings.Replace(pattern, "*", ".*", -1)
 		pattern = strings.Replace(pattern, "\\", "\\\\", -1)
+		logritelog.Default().Printf("TestRemoveContainer(t=%v): pattern → %v", t, pattern)
 		return regexp.MustCompile(pattern).MatchString(path)
 	}
 	podLogsDirectory := "/var/log/pods"
@@ -98,6 +102,7 @@ func TestRemoveContainer(t *testing.T) {
 	err = m.removeContainer(tCtx, containerID, false)
 	assert.NoError(t, err)
 
+	logritelog.Default().Printf("TestRemoveContainer(t=%v): err → %v", t, err)
 	// Verify container log is removed.
 	// We could not predict the order of `fakeOS.Removes`, so we use `assert.ElementsMatch` here.
 	assert.ElementsMatch(t,
@@ -108,9 +113,11 @@ func TestRemoveContainer(t *testing.T) {
 	containers, err := fakeRuntime.ListContainers(tCtx, &runtimeapi.ContainerFilter{Id: containerID})
 	assert.NoError(t, err)
 	assert.Empty(t, containers)
+	logritelog.Default().Printf("<<< Exiting TestRemoveContainer(t=%v)", t)
 }
 
 func TestRemoveContainer_keepLogs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveContainer_keepLogs(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -118,6 +125,7 @@ func TestRemoveContainer_keepLogs(t *testing.T) {
 	logManager, err := logs.NewContainerLogManager(m.runtimeService, m.osInterface, "1", 2, 10, metav1.Duration{Duration: 10 * time.Second})
 	require.NoError(t, err)
 	m.logManager = logManager
+	logritelog.Default().Printf("TestRemoveContainer_keepLogs(t=%v): m.logManager → %v", t, m.logManager)
 
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -145,6 +153,7 @@ func TestRemoveContainer_keepLogs(t *testing.T) {
 	fakeOS.GlobFn = func(pattern, path string) bool {
 		pattern = strings.ReplaceAll(pattern, "*", ".*")
 		pattern = strings.ReplaceAll(pattern, "\\", "\\\\")
+		logritelog.Default().Printf("TestRemoveContainer_keepLogs(t=%v): pattern → %v", t, pattern)
 		return regexp.MustCompile(pattern).MatchString(path)
 	}
 	podLogsDirectory := "/var/log/pods"
@@ -159,6 +168,7 @@ func TestRemoveContainer_keepLogs(t *testing.T) {
 	err = m.removeContainer(tCtx, containerID, true)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestRemoveContainer_keepLogs(t=%v): err → %v", t, err)
 	// Verify container logs are kept.
 	// We could not predict the order of `fakeOS.Removes`, so we use `assert.ElementsMatch` here.
 	require.Empty(t, fakeOS.Removes)
@@ -167,10 +177,13 @@ func TestRemoveContainer_keepLogs(t *testing.T) {
 	containers, err := fakeRuntime.ListContainers(tCtx, &runtimeapi.ContainerFilter{Id: containerID})
 	require.NoError(t, err)
 	require.Empty(t, containers)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestRemoveContainer_keepLogs(t=%v)", t)
 }
 
 // TestKillContainer tests killing the container in a Pod.
 func TestKillContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestKillContainer(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, _ := createTestRuntimeManager(tCtx)
 
@@ -204,12 +217,14 @@ func TestKillContainer(t *testing.T) {
 			t.Errorf("%s: expected %v, got %v (%v)", test.caseName, test.succeed, (err == nil), err)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestKillContainer(t=%v)", t)
 }
 
 // TestToKubeContainerStatus tests the converting the CRI container status to
 // the internal type (i.e., toKubeContainerStatus()) for containers in
 // different states.
 func TestToKubeContainerStatus(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestToKubeContainerStatus(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	cid := &kubecontainer.ContainerID{Type: "testRuntime", ID: "dummyid"}
 	meta := &runtimeapi.ContainerMetadata{Name: "cname", Attempt: 3}
@@ -307,11 +322,13 @@ func TestToKubeContainerStatus(t *testing.T) {
 			assert.Equal(t, test.expected, actual, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestToKubeContainerStatus(t=%v)", t)
 }
 
 // TestToKubeContainerStatusWithResources tests the converting the CRI container status to
 // the internal type (i.e., toKubeContainerStatus()) for containers that returns Resources.
 func TestToKubeContainerStatusWithResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestToKubeContainerStatusWithResources(t=%v)", t)
 	if goruntime.GOOS == "windows" {
 		t.Skip("InPlacePodVerticalScaling is not currently supported on Windows.")
 	}
@@ -325,6 +342,7 @@ func TestToKubeContainerStatusWithResources(t *testing.T) {
 		cName               = "cname-abcd"
 	)
 	cid := &kubecontainer.ContainerID{Type: "testRuntime", ID: "dummyid"}
+	logritelog.Default().Printf("TestToKubeContainerStatusWithResources(t=%v): cName → %v", t, cName)
 	meta := &runtimeapi.ContainerMetadata{Name: cName, Attempt: 3}
 	imageSpec := &runtimeapi.ImageSpec{Image: "fimage"}
 	labels := map[string]string{
@@ -498,9 +516,11 @@ func TestToKubeContainerStatusWithResources(t *testing.T) {
 			assert.Equal(t, expected, actual, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestToKubeContainerStatusWithResources(t=%v)", t)
 }
 
 func TestToKubeContainerStatusWithUser(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestToKubeContainerStatusWithUser(t=%v)", t)
 	if goruntime.GOOS == "windows" {
 		t.Skip("Updating Pod Container User is not supported on Windows.")
 	}
@@ -588,9 +608,11 @@ func TestToKubeContainerStatusWithUser(t *testing.T) {
 			assert.EqualValues(t, test.expected, actual.User, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestToKubeContainerStatusWithUser(t=%v)", t)
 }
 
 func testLifeCycleHook(t *testing.T, testPod *v1.Pod, testContainer *v1.Container) {
+	logritelog.Default().Printf(">>> Entering testLifeCycleHook(t=%v,testPod=%v,testContainer=%v)", t, testPod, testContainer)
 	tCtx := ktesting.Init(t)
 	// Setup
 	fakeRuntime, _, m, _ := createTestRuntimeManager(tCtx)
@@ -651,11 +673,13 @@ func testLifeCycleHook(t *testing.T, testPod *v1.Pod, testContainer *v1.Containe
 		nil)
 
 	m.runner = lcHanlder
+	logritelog.Default().Printf("testLifeCycleHook(t=%v,testPod=%v,testContainer=%v): m.runner → %v", t, testPod, testContainer, m.runner)
 
 	// Configured and works as expected
 	t.Run("PreStop-CMDExec", func(t *testing.T) {
 		tCtx := ktesting.Init(t)
 		testContainer.Lifecycle = cmdLifeCycle
+		logritelog.Default().Printf("testLifeCycleHook(t=%v,testPod=%v,testContainer=%v): testContainer.Lifecycle → %v", t, testPod, testContainer, testContainer.Lifecycle)
 		_ = m.killContainer(tCtx, testPod, cID, "foo", "testKill", "", &gracePeriod, nil)
 		if fakeRunner.Cmd[0] != cmdLifeCycle.PreStop.Exec.Command[0] {
 			t.Errorf("CMD Prestop hook was not invoked")
@@ -665,6 +689,7 @@ func testLifeCycleHook(t *testing.T, testPod *v1.Pod, testContainer *v1.Containe
 	// Configured and working HTTP hook
 	t.Run("PreStop-HTTPGet", func(t *testing.T) {
 		t.Run("consistent", func(t *testing.T) {
+			logritelog.Default().Printf("<<< Exiting testLifeCycleHook(t=%v,testPod=%v,testContainer=%v)", t, testPod, testContainer)
 			tCtx := ktesting.Init(t)
 			defer func() { fakeHTTP.req = nil }()
 			httpLifeCycle.PreStop.HTTPGet.Port = intstr.FromInt32(80)
@@ -723,6 +748,7 @@ func testLifeCycleHook(t *testing.T, testPod *v1.Pod, testContainer *v1.Containe
 }
 
 func TestLifeCycleHook(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLifeCycleHook(t=%v)", t)
 	testPod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "bar",
@@ -742,9 +768,11 @@ func TestLifeCycleHook(t *testing.T) {
 	}
 
 	testLifeCycleHook(t, testPod, &testPod.Spec.Containers[0])
+	logritelog.Default().Printf("<<< Exiting TestLifeCycleHook(t=%v)", t)
 }
 
 func TestLifeCycleHookForRestartableInitContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLifeCycleHookForRestartableInitContainer(t=%v)", t)
 	testPod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "bar",
@@ -765,9 +793,11 @@ func TestLifeCycleHookForRestartableInitContainer(t *testing.T) {
 	}
 
 	testLifeCycleHook(t, testPod, &testPod.Spec.InitContainers[0])
+	logritelog.Default().Printf("<<< Exiting TestLifeCycleHookForRestartableInitContainer(t=%v)", t)
 }
 
 func TestStartSpec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartSpec(t=%v)", t)
 	podStatus := &kubecontainer.PodStatus{
 		ContainerStatuses: []*kubecontainer.Status{
 			{
@@ -823,9 +853,11 @@ func TestStartSpec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStartSpec(t=%v)", t)
 }
 
 func TestRestartCountByLogDir(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRestartCountByLogDir(t=%v)", t)
 	for _, tc := range []struct {
 		filenames    []string
 		restartCount int
@@ -904,14 +936,17 @@ func TestRestartCountByLogDir(t *testing.T) {
 			err = os.WriteFile(filepath.Join(tempDirPath, filename), []byte("a log line"), 0600)
 			assert.NoError(t, err, "could not write log file")
 		}
+			logritelog.Default().Printf("TestRestartCountByLogDir(t=%v): err → %v", t, err)
 		count, err := calcRestartCountByLogDir(tempDirPath)
 		if assert.NoError(t, err) {
 			assert.Equal(t, count, tc.restartCount, "count %v should equal restartCount %v", count, tc.restartCount)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestRestartCountByLogDir(t=%v)", t)
 }
 
 func TestKillContainerGracePeriod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestKillContainerGracePeriod(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	shortGracePeriod := int64(10)
@@ -1074,10 +1109,12 @@ func TestKillContainerGracePeriod(t *testing.T) {
 			require.Equal(t, test.expectedGracePeriod, actualGracePeriod)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestKillContainerGracePeriod(t=%v)", t)
 }
 
 // TestUpdateContainerResources tests updating a container in a Pod.
 func TestUpdateContainerResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUpdateContainerResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, errCreate := createTestRuntimeManager(tCtx)
 	require.NoError(t, errCreate)
@@ -1111,11 +1148,14 @@ func TestUpdateContainerResources(t *testing.T) {
 	err = m.updateContainerResources(tCtx, pod, &pod.Spec.Containers[0], containerID)
 	assert.NoError(t, err)
 
+	logritelog.Default().Printf("TestUpdateContainerResources(t=%v): err → %v", t, err)
 	// Verify container is updated
 	assert.Contains(t, fakeRuntime.Called, "UpdateContainerResources")
+	logritelog.Default().Printf("<<< Exiting TestUpdateContainerResources(t=%v)", t)
 }
 
 func TestMakeMountsBindMountOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeMountsBindMountOptions(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -1142,4 +1182,5 @@ func TestMakeMountsBindMountOptions(t *testing.T) {
 	assert.Len(t, result, 2)
 	assert.Equal(t, []string{"noexec", "nosuid"}, result[0].MountOptions)
 	assert.Empty(t, result[1].MountOptions)
+	logritelog.Default().Printf("<<< Exiting TestMakeMountsBindMountOptions(t=%v)", t)
 }

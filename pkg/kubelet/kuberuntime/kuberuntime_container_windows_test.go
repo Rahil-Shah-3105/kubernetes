@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"testing"
@@ -33,6 +34,7 @@ import (
 )
 
 func TestApplyPlatformSpecificContainerConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyPlatformSpecificContainerConfig(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, fakeRuntimeSvc, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -85,12 +87,14 @@ func TestApplyPlatformSpecificContainerConfig(t *testing.T) {
 	err = fakeRuntimeSvc.applyPlatformSpecificContainerConfig(tCtx, containerConfig, &pod.Spec.Containers[0], pod, new(int64), "foo", nil)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestApplyPlatformSpecificContainerConfig(t=%v): err → %v", t, err)
 	limit := int64(3000)
 	expectedCpuMax := 10 * limit / int64(winstats.ProcessorCount())
 	// Above, we're setting the limit to 3 CPUs. But we can't expect more than 100% of the CPUs
 	// we have. (e.g.: if we only have 2 CPUs, we can't have 150% CPU max).
 	if expectedCpuMax > 10000 {
 		expectedCpuMax = 10000
+		logritelog.Default().Printf("TestApplyPlatformSpecificContainerConfig(t=%v): expectedCpuMax → %v", t, expectedCpuMax)
 	}
 	expectedWindowsConfig := &runtimeapi.WindowsContainerConfig{
 		Resources: &runtimeapi.WindowsContainerResources{
@@ -104,9 +108,11 @@ func TestApplyPlatformSpecificContainerConfig(t *testing.T) {
 		},
 	}
 	assert.Equal(t, expectedWindowsConfig, containerConfig.Windows)
+	logritelog.Default().Printf("<<< Exiting TestApplyPlatformSpecificContainerConfig(t=%v)", t)
 }
 
 func TestCalculateCPUMaximum(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCalculateCPUMaximum(t=%v)", t)
 	tests := []struct {
 		name     string
 		cpuLimit resource.Quantity
@@ -149,15 +155,18 @@ func TestCalculateCPUMaximum(t *testing.T) {
 			assert.Equal(t, tt.want, calculateCPUMaximum(&tt.cpuLimit, tt.cpuCount))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCalculateCPUMaximum(t=%v)", t)
 }
 
 func TestCalculateWindowsResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCalculateWindowsResources(t=%v)", t)
 	// TODO: remove skip once the failing test has been fixed.
 	t.Skip("Skip failing test on Windows.")
 
 	tCtx := ktesting.Init(t)
 	_, _, fakeRuntimeSvc, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	tests := []struct {
 		name     string
@@ -197,4 +206,5 @@ func TestCalculateWindowsResources(t *testing.T) {
 		windowsContainerResources := fakeRuntimeSvc.calculateWindowsResources(tCtx, &test.cpuLim, &test.memLim)
 		assert.Equal(t, test.expected, windowsContainerResources)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCalculateWindowsResources(t=%v)", t)
 }

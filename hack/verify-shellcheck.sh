@@ -45,9 +45,12 @@ disabled=(
 )
 # comma separate for passing to shellcheck
 join_by() {
+echo ">>> Entering join_by()" >&2
   local IFS="$1";
   shift;
+echo "join_by(): IFS → $IFS" >&2
   echo "$*";
+echo "<<< Exiting join_by()" >&2
 }
 SHELLCHECK_DISABLED="$(join_by , "${disabled[@]}")"
 readonly SHELLCHECK_DISABLED

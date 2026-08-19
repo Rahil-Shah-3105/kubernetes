@@ -27,6 +27,10 @@
 
 
 #Function to create the new local user first
+Write-Host "[DEBUG] >>> Entering New-LocalUser()"
+Write-Host "[DEBUG] New-LocalUser(): ValueFromPipelineByPropertyName → $ValueFromPipelineByPropertyName"
+Write-Host "[DEBUG] New-LocalUser(): Position → $Position"
+Write-Host "[DEBUG] <<< Exiting New-LocalUser()"
 function New-LocalUser
 {
     [CmdletBinding()]
@@ -58,6 +62,10 @@ function New-LocalUser
 }
 
 #function to register a native method
+Write-Host "[DEBUG] >>> Entering Register-NativeMethod()"
+Write-Host "[DEBUG] Register-NativeMethod(): Position → $Position"
+Write-Host "[DEBUG] Register-NativeMethod(): ValueFromPipelineByPropertyName → $ValueFromPipelineByPropertyName"
+Write-Host "[DEBUG] <<< Exiting Register-NativeMethod()"
 function Register-NativeMethod
 {
     [CmdletBinding()]
@@ -81,6 +89,8 @@ function Register-NativeMethod
  
     $script:nativeMethods += [PSCustomObject]@{ Dll = $dll; Signature = $methodSignature; }
 }
+Write-Host "[DEBUG] >>> Entering Get-Win32LastError()"
+Write-Host "[DEBUG] <<< Exiting Get-Win32LastError()"
 function Get-Win32LastError
 {
     [CmdletBinding()]
@@ -104,6 +114,7 @@ function Get-Win32LastError
     }
 }
 #function to add native method
+Write-Host "[DEBUG] >>> Entering Add-NativeMethods()"
 function Add-NativeMethods
 {
     [CmdletBinding()]
@@ -128,6 +139,7 @@ function Add-NativeMethods
 
 #Main function to create the new user profile
 function Create-NewProfile {
+Write-Host "[DEBUG] >>> Entering Create-NewProfile()"
  
     [CmdletBinding()]
     [Alias()]
@@ -148,6 +160,8 @@ function Create-NewProfile {
         $Password
     )
   
+	Write-Host "[DEBUG] Create-NewProfile(): ValueFromPipelineByPropertyName → $ValueFromPipelineByPropertyName"
+	Write-Host "[DEBUG] Create-NewProfile(): Position → $Position"
     Write-Verbose "Creating local user $Username";
   
     try
@@ -168,6 +182,7 @@ function Create-NewProfile {
          [MarshalAs(UnmanagedType.LPWStr)] string pszUserName,`
          [Out][MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszProfilePath, uint cchProfilePath)";
  
+		Write-Host "[DEBUG] <<< Exiting Create-NewProfile()"
         Add-NativeMethods -typeName $MethodName;
     }
  
@@ -190,6 +205,7 @@ function Create-NewProfile {
 }
 
 function New-ProfileFromSID {
+Write-Host "[DEBUG] >>> Entering New-ProfileFromSID()"
  
     [CmdletBinding()]
     [Alias()]
@@ -204,6 +220,8 @@ function New-ProfileFromSID {
         [string]$domain = 'PHCORP'
     )
     $methodname = 'UserEnvCP2'
+	Write-Host "[DEBUG] New-ProfileFromSID(): ValueFromPipelineByPropertyName → $ValueFromPipelineByPropertyName"
+	Write-Host "[DEBUG] New-ProfileFromSID(): Position → $Position"
     $script:nativeMethods = @();
     
     if (-not ([System.Management.Automation.PSTypeName]$methodname).Type)
@@ -212,6 +230,7 @@ function New-ProfileFromSID {
          [MarshalAs(UnmanagedType.LPWStr)] string pszUserName,`
          [Out][MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszProfilePath, uint cchProfilePath)";
  
+		Write-Host "[DEBUG] <<< Exiting New-ProfileFromSID()"
         Add-NativeMethods -typeName $methodname;
     }
  
@@ -264,6 +283,7 @@ function New-ProfileFromSID {
     $status
 }
 Function Remove-Profile {
+Write-Host "[DEBUG] >>> Entering Remove-Profile()"
  
     [CmdletBinding()]
     [Alias()]
@@ -279,6 +299,8 @@ Function Remove-Profile {
         [string]$domain = 'PHCORP'
     )
     $methodname = 'userenvDP'
+	Write-Host "[DEBUG] Remove-Profile(): ValueFromPipelineByPropertyName → $ValueFromPipelineByPropertyName"
+	Write-Host "[DEBUG] Remove-Profile(): Position → $Position"
     $script:nativeMethods = @();
  
     if (-not ([System.Management.Automation.PSTypeName]"$methodname.profile").Type)
@@ -337,6 +359,7 @@ namespace $typename
         Write-Error $_.Exception.Message;
         break;
     }
+	Write-Host "[DEBUG] <<< Exiting Remove-Profile()"
     $LastError
 }
 

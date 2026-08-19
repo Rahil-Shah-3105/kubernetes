@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package dynamicresources
+import logritelog "log"
 
 import (
 	"maps"
@@ -42,23 +43,32 @@ type testInformer struct {
 }
 
 func (i *testInformer) AddEventHandler(handler cache.ResourceEventHandler) (cache.ResourceEventHandlerRegistration, error) {
+	logritelog.Default().Printf(">>> Entering AddEventHandler(handler=%v)", handler)
+	logritelog.Default().Printf("AddEventHandler(handler=%v): i.handler → %v", handler, i.handler)
+	logritelog.Default().Printf("<<< Exiting AddEventHandler(handler=%v)", handler)
 	i.handler = handler
 	return nil, nil
 }
 
 func (i *testInformer) add(obj any) {
+	logritelog.Default().Printf(">>> Entering add(obj=%v)", obj)
 	if i.handler == nil {
 		return
 	}
 	i.handler.OnAdd(obj, false)
+	logritelog.Default().Printf("<<< Exiting add(obj=%v)", obj)
 }
 
 func TestSignalClaimPendingAllocation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSignalClaimPendingAllocation(t=%v)", t)
 	testSignalClaimPendingAllocation(ktesting.Init(t))
+	logritelog.Default().Printf("<<< Exiting TestSignalClaimPendingAllocation(t=%v)", t)
 }
 func testSignalClaimPendingAllocation(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testSignalClaimPendingAllocation(tCtx=%v)", tCtx)
 	specialAllocatedClaim := allocatedClaim.DeepCopy()
 	specialAllocatedClaim.Name = specialClaimInMemName
+	logritelog.Default().Printf("testSignalClaimPendingAllocation(tCtx=%v): specialAllocatedClaim.Name → %v", tCtx, specialAllocatedClaim.Name)
 
 	tests := map[string]struct {
 		inFlightAllocations         map[types.UID]inFlightAllocation
@@ -135,12 +145,16 @@ func testSignalClaimPendingAllocation(tCtx ktesting.TContext) {
 			tCtx.Expect(c.inFlightAllocations).To(gomega.Equal(test.expectedInFlightAllocations))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting testSignalClaimPendingAllocation(tCtx=%v)", tCtx)
 }
 
 func TestGetPendingAllocation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPendingAllocation(t=%v)", t)
 	testGetPendingAllocation(ktesting.Init(t))
+	logritelog.Default().Printf("<<< Exiting TestGetPendingAllocation(t=%v)", t)
 }
 func testGetPendingAllocation(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testGetPendingAllocation(tCtx=%v)", tCtx)
 	tests := map[string]struct {
 		inFlightAllocations map[types.UID]inFlightAllocation
 		claimUID            types.UID
@@ -182,12 +196,16 @@ func testGetPendingAllocation(tCtx ktesting.TContext) {
 			tCtx.Expect(c.inFlightAllocations).To(gomega.Equal(beforeInFlight))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting testGetPendingAllocation(tCtx=%v)", tCtx)
 }
 
 func TestMaybeRemoveClaimPendingAllocation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMaybeRemoveClaimPendingAllocation(t=%v)", t)
 	testMaybeRemoveClaimPendingAllocation(ktesting.Init(t))
+	logritelog.Default().Printf("<<< Exiting TestMaybeRemoveClaimPendingAllocation(t=%v)", t)
 }
 func testMaybeRemoveClaimPendingAllocation(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testMaybeRemoveClaimPendingAllocation(tCtx=%v)", tCtx)
 	tests := map[string]struct {
 		inFlightAllocations         map[types.UID]inFlightAllocation
 		claimUID                    types.UID
@@ -263,4 +281,5 @@ func testMaybeRemoveClaimPendingAllocation(tCtx ktesting.TContext) {
 			tCtx.Expect(c.inFlightAllocations).To(gomega.Equal(test.expectedInFlightAllocations))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting testMaybeRemoveClaimPendingAllocation(tCtx=%v)", tCtx)
 }

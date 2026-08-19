@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kubeletplugin
+import logritelog "log"
 
 import (
 	"context"
@@ -30,6 +31,7 @@ import (
 )
 
 func TestEndpointLifecycle(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEndpointLifecycle(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	tempDir := t.TempDir()
 	socketname := "test.sock"
@@ -39,9 +41,11 @@ func TestEndpointLifecycle(t *testing.T) {
 	assert.FileExists(t, path.Join(tempDir, socketname))
 	require.NoError(t, listener.Close(), "close")
 	assert.NoFileExists(t, path.Join(tempDir, socketname))
+	logritelog.Default().Printf("<<< Exiting TestEndpointLifecycle(t=%v)", t)
 }
 
 func TestEndpointListener(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEndpointListener(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	tempDir := t.TempDir()
 	socketname := "test.sock"
@@ -54,6 +58,7 @@ func TestEndpointListener(t *testing.T) {
 	require.NoError(t, err, "listen")
 	assert.NoFileExists(t, path.Join(tempDir, socketname))
 	assert.Nil(t, listener)
+	logritelog.Default().Printf("<<< Exiting TestEndpointListener(t=%v)", t)
 }
 
 // closeErrorListener is a net.Listener whose Close returns a fixed error. Only
@@ -69,12 +74,15 @@ func (l closeErrorListener) Close() error { return l.closeErr }
 // delete. A directory that is not empty fails without depending on file
 // permissions or on which user runs the test.
 func unremovableSocket(t *testing.T, dir, file string) {
+	logritelog.Default().Printf(">>> Entering unremovableSocket(t=%v,dir=%v,file=%v)", t, dir, file)
 	t.Helper()
 	require.NoError(t, os.Mkdir(path.Join(dir, file), 0700))
 	require.NoError(t, os.WriteFile(path.Join(dir, file, "occupied"), nil, 0600))
+	logritelog.Default().Printf("<<< Exiting unremovableSocket(t=%v,dir=%v,file=%v)", t, dir, file)
 }
 
 func TestEndpointCloseReportsFailedSocketRemoval(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEndpointCloseReportsFailedSocketRemoval(t=%v)", t)
 	tempDir := t.TempDir()
 	socketname := "test.sock"
 	unremovableSocket(t, tempDir, socketname)
@@ -87,9 +95,11 @@ func TestEndpointCloseReportsFailedSocketRemoval(t *testing.T) {
 
 	require.Error(t, err, "closing must report the socket that was left behind")
 	assert.Contains(t, err.Error(), "remove Unix domain socket")
+	logritelog.Default().Printf("<<< Exiting TestEndpointCloseReportsFailedSocketRemoval(t=%v)", t)
 }
 
 func TestEndpointCloseKeepsBothErrors(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEndpointCloseKeepsBothErrors(t=%v)", t)
 	tempDir := t.TempDir()
 	socketname := "test.sock"
 	unremovableSocket(t, tempDir, socketname)
@@ -103,5 +113,7 @@ func TestEndpointCloseKeepsBothErrors(t *testing.T) {
 
 	require.Error(t, err)
 	require.ErrorIs(t, err, closeErr, "the listener's own error")
+	controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
 	assert.Contains(t, err.Error(), "remove Unix domain socket", "the removal error")
+	logritelog.Default().Printf("<<< Exiting TestEndpointCloseKeepsBothErrors(t=%v)", t)
 }

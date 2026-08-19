@@ -114,6 +114,7 @@ echo "+++ Creating local branch ${NEWBRANCHUNIQ}"
 cleanbranch=""
 gitamcleanup=false
 function return_to_kansas {
+echo ">>> Entering return_to_kansas()" >&2
   if [[ "${gitamcleanup}" == "true" ]]; then
     echo
     echo "+++ Aborting in-progress git am."
@@ -129,6 +130,7 @@ function return_to_kansas {
       git branch -D "${cleanbranch}" >/dev/null 2>&1 || true
     fi
   fi
+echo "<<< Exiting return_to_kansas()" >&2
 }
 trap return_to_kansas EXIT
 
@@ -136,14 +138,17 @@ SUBJECTS=()
 RELEASE_NOTES=()
 KIND_LABELS=()
 function make-a-pr() {
+echo ">>> Entering make()" >&2
   local rel
   rel="$(basename "${BRANCH}")"
+echo "make(): rel → $rel" >&2
   echo
   echo "+++ Creating a pull request on GitHub at ${GITHUB_USER}:${NEWBRANCH}"
 
   local numandtitle
   numandtitle=$(printf '%s\n' "${SUBJECTS[@]}")
 
+echo "make(): numandtitle → $numandtitle" >&2
   local kind_commands=""
   if [[ ${#KIND_LABELS[@]} -gt 0 ]]; then
     while IFS= read -r label; do
@@ -153,6 +158,8 @@ function make-a-pr() {
     done < <(printf '%s\n' "${KIND_LABELS[@]}" | sort -u)
   fi
 
+echo "make(): prtext → $prtext" >&2
+echo "<<< Exiting make()" >&2
   prtext=$(cat <<EOF
 Cherry pick of ${PULLSUBJ} on ${rel}.
 

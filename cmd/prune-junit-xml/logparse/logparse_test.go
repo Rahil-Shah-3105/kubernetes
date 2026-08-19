@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package logparse
+import logritelog "log"
 
 import (
 	"errors"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestParse(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParse(t=%v)", t)
 	t.Logf("Full regular expression:\n%s", klogPrefix.String())
 	fakeErr := errors.New("fake error")
 
@@ -159,6 +161,7 @@ middle
 						return true
 					})
 					require.Equal(t, tc.expectEntries[0:i+1], actualEntries)
+					ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 				})
 			}
 		})
@@ -172,6 +175,7 @@ type fakeReader struct {
 }
 
 func (f *fakeReader) Read(buf []byte) (int, error) {
+	logritelog.Default().Printf(">>> Entering Read(buf=%v)", buf)
 	n := min(len(buf), len(f.log)-f.offset)
 	copy(buf, []byte(f.log[f.offset:f.offset+n]))
 	f.offset += n
@@ -183,5 +187,6 @@ func (f *fakeReader) Read(buf []byte) (int, error) {
 			err = f.err
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Read(buf=%v)", buf)
 	return n, err
 }

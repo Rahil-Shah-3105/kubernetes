@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package etcd3
+import logritelog "log"
 
 import (
 	"testing"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestParseEvent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseEvent(t=%v)", t)
 	for _, tc := range []struct {
 		name          string
 		etcdEvent     *clientv3.Event
@@ -105,9 +107,12 @@ func TestParseEvent(t *testing.T) {
 				assert.ErrorContains(t, err, tc.expectedErr)
 			} else {
 				require.NoError(t, err)
+				cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 				actualEvent.recordTime = time.Time{}
+				logritelog.Default().Printf("TestParseEvent(t=%v): actualEvent.recordTime → %v", t, actualEvent.recordTime)
 				assert.Equal(t, tc.expectedEvent, actualEvent)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseEvent(t=%v)", t)
 }

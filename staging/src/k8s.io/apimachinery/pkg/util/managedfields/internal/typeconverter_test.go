@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package internal
+import logritelog "log"
 
 import (
 	"fmt"
@@ -32,6 +33,7 @@ import (
 )
 
 func TestTypeConverter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypeConverter(t=%v)", t)
 	dtc := NewDeducedTypeConverter()
 
 	testCases := []struct {
@@ -110,12 +112,14 @@ spec:
 }
 
 func testObjectToTyped(t *testing.T, tc TypeConverter, y string) {
+	logritelog.Default().Printf(">>> Entering testObjectToTyped(t=%v,tc=%v,y=%v)", t, tc, y)
 	obj := &unstructured.Unstructured{Object: map[string]interface{}{}}
 	if err := yaml.Unmarshal([]byte(y), &obj.Object); err != nil {
 		t.Fatalf("Failed to parse yaml object: %v", err)
 	}
 	typed, err := tc.ObjectToTyped(obj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in testObjectToTyped(t=%v,tc=%v,y=%v): %v", t, tc, y, err)
 		t.Fatalf("Failed to convert object to typed: %v", err)
 	}
 	newObj, err := tc.TypedToObject(typed)
@@ -123,6 +127,7 @@ func testObjectToTyped(t *testing.T, tc TypeConverter, y string) {
 		t.Fatalf("Failed to convert typed to object: %v", err)
 	}
 	if !reflect.DeepEqual(obj, newObj) {
+	logritelog.Default().Printf("<<< Exiting testObjectToTyped(t=%v,tc=%v,y=%v)", t, tc, y)
 		t.Errorf(`Round-trip failed:
 Original object:
 %#v
@@ -134,6 +139,9 @@ Final object:
 var result typed.TypedValue
 
 func BenchmarkObjectToTyped(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkObjectToTyped(b=%v)", b)
+	logritelog.Default().Printf("[ERROR] Exception in BenchmarkObjectToTyped(b=%v): %v", b, err)
+	logritelog.Default().Printf("<<< Exiting BenchmarkObjectToTyped(b=%v)", b)
 	y := `
 apiVersion: extensions/v1beta1
 kind: Deployment
@@ -174,6 +182,7 @@ spec:
 }
 
 func TestIndexModels(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIndexModels(t=%v)", t)
 	myDefs := map[string]*spec.Schema{
 		// Show empty GVK extension is ignored
 		"def0": {
@@ -314,4 +323,6 @@ func TestIndexModels(t *testing.T) {
 			Kind:    "MyOtherKind",
 		}: "def3",
 	}, resultNames)
+	logger = klog.LoggerWithName(logger, "UnhandledError")
+	logritelog.Default().Printf("<<< Exiting TestIndexModels(t=%v)", t)
 }

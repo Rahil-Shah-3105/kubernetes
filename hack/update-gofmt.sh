@@ -28,6 +28,7 @@ kube::golang::setup_env
 cd "${KUBE_ROOT}"
 
 function git_find() {
+	echo ">>> Entering git_find()" >&2
     # Similar to find but faster and easier to understand.  We want to include
     # modified and untracked files because this might be running against code
     # which is not tracked by git yet.
@@ -39,6 +40,7 @@ function git_find() {
         ':!:*/testdata/*'    `# catches any subdir/testdata/...` \
         ':(glob)**/*.go' \
         "$@"
+		echo "<<< Exiting git_find()" >&2
 }
 # GOTOOLCHAIN has no effect on the version of gofmt.
 # We need to find right gofmt, otherwise the one in PATH will be used.

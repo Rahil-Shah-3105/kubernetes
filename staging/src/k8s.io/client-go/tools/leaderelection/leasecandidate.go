@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package leaderelection
+import logritelog "log"
 
 import (
 	"context"
@@ -79,6 +80,7 @@ func NewCandidate(clientset kubernetes.Interface,
 	binaryVersion, emulationVersion string,
 	strategy v1.CoordinatedLeaseStrategy,
 ) (*LeaseCandidate, CacheSyncWaiter, error) {
+	logritelog.Default().Printf(">>> Entering NewCandidate(clientset=%v,candidateNamespace=%v,candidateName=%v,targetLease=%v,binaryVersion=%v,emulationVersion=%v,strategy=%v)", clientset, candidateNamespace, candidateName, targetLease, binaryVersion, emulationVersion, strategy)
 	fieldSelector := fields.OneTermEqualSelector("metadata.name", candidateName).String()
 	// A separate informer factory is required because this must start before informerFactories
 	// are started for leader elected components
@@ -87,6 +89,7 @@ func NewCandidate(clientset kubernetes.Interface,
 		informers.WithNamespace(candidateNamespace),
 		informers.WithTweakListOptions(func(options *metav1.ListOptions) {
 			options.FieldSelector = fieldSelector
+			logritelog.Default().Printf("NewCandidate(clientset=%v,candidateNamespace=%v,candidateName=%v,targetLease=%v,binaryVersion=%v,emulationVersion=%v,strategy=%v): options.FieldSelector → %v", clientset, candidateNamespace, candidateName, targetLease, binaryVersion, emulationVersion, strategy, options.FieldSelector)
 		}),
 	)
 	leaseCandidateInformer := informerFactory.Coordination().V1beta1().LeaseCandidates().Informer()
@@ -120,15 +123,19 @@ func NewCandidate(clientset kubernetes.Interface,
 		return nil, nil, err
 	}
 	lc.hasSynced = h.HasSynced
+	logritelog.Default().Printf("NewCandidate(clientset=%v,candidateNamespace=%v,candidateName=%v,targetLease=%v,binaryVersion=%v,emulationVersion=%v,strategy=%v): lc.hasSynced → %v", clientset, candidateNamespace, candidateName, targetLease, binaryVersion, emulationVersion, strategy, lc.hasSynced)
 
+	logritelog.Default().Printf("<<< Exiting NewCandidate(clientset=%v,candidateNamespace=%v,candidateName=%v,targetLease=%v,binaryVersion=%v,emulationVersion=%v,strategy=%v)", clientset, candidateNamespace, candidateName, targetLease, binaryVersion, emulationVersion, strategy)
 	return lc, informerFactory, nil
 }
 
 func (c *LeaseCandidate) Run(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering Run(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	logger = klog.LoggerWithName(logger, "leasecandidate")
 	ctx = klog.NewContext(ctx, logger)
 
+	logritelog.Default().Printf("Run(ctx=%v): logger → %v", ctx, logger)
 	var wg sync.WaitGroup
 	defer func() {
 		c.queue.ShutDown()
@@ -145,14 +152,18 @@ func (c *LeaseCandidate) Run(ctx context.Context) {
 		c.runWorker(ctx)
 	})
 	<-ctx.Done()
+	logritelog.Default().Printf("<<< Exiting Run(ctx=%v)", ctx)
 }
 
 func (c *LeaseCandidate) runWorker(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering runWorker(ctx=%v)", ctx)
 	for c.processNextWorkItem(ctx) {
 	}
+	logritelog.Default().Printf("<<< Exiting runWorker(ctx=%v)", ctx)
 }
 
 func (c *LeaseCandidate) processNextWorkItem(ctx context.Context) bool {
+	logritelog.Default().Printf(">>> Entering processNextWorkItem(ctx=%v)", ctx)
 	key, shutdown := c.queue.Get()
 	if shutdown {
 		return false
@@ -162,17 +173,22 @@ func (c *LeaseCandidate) processNextWorkItem(ctx context.Context) bool {
 	err := c.ensureLease(ctx)
 	if err == nil {
 		c.queue.AddAfter(key, requeueInterval)
+		logritelog.Default().Printf(">>> Entering ensureLease(ctx=%v)", ctx)
+		logritelog.Default().Printf("<<< Exiting ensureLease(ctx=%v)", ctx)
 		return true
 	}
 
 	utilruntime.HandleErrorWithContext(ctx, err, "Ensuring lease failed")
 	c.queue.AddRateLimited(key)
 
+	logritelog.Default().Printf("<<< Exiting processNextWorkItem(ctx=%v)", ctx)
 	return true
 }
 
 func (c *LeaseCandidate) enqueueLease() {
+	logritelog.Default().Printf(">>> Entering enqueueLease()")
 	c.queue.Add(0)
+	logritelog.Default().Printf("<<< Exiting enqueueLease()")
 }
 
 // ensureLease creates the lease if it does not exist and renew it if it exists. Returns the lease and
@@ -185,6 +201,8 @@ func (c *LeaseCandidate) ensureLease(ctx context.Context) error {
 		// lease does not exist, create it.
 		leaseToCreate := c.newLeaseCandidate()
 		if _, err := c.leaseClient.Create(ctx, leaseToCreate, metav1.CreateOptions{}); err != nil {
+			logritelog.Default().Printf(">>> Entering newLeaseCandidate()")
+			logritelog.Default().Printf("<<< Exiting newLeaseCandidate()")
 			return err
 		}
 		logger.V(2).Info("Created lease candidate")

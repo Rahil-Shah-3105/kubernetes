@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"testing"
@@ -26,6 +27,7 @@ import (
 )
 
 func TestSummary(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSummary(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -187,9 +189,11 @@ func TestSummary(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSummary(t=%v)", t)
 }
 
 func TestSummaryVec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSummaryVec(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -358,9 +362,11 @@ func TestSummaryVec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSummaryVec(t=%v)", t)
 }
 
 func TestSummaryWithLabelValueAllowList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSummaryWithLabelValueAllowList(t=%v)", t)
 	labelAllowValues := map[string]string{
 		"namespace_subsystem_metric_allowlist_test,label_a": "allowed",
 	}
@@ -396,6 +402,7 @@ func TestSummaryWithLabelValueAllowList(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.desc, func(t *testing.T) {
 			labelValueAllowLists = map[string]*MetricLabelAllowList{}
+			logritelog.Default().Printf("TestSummaryWithLabelValueAllowList(t=%v): labelValueAllowLists → %v", t, labelValueAllowLists)
 			registry := newKubeRegistry(apimachineryversion.Info{
 				Major:      "1",
 				Minor:      "15",
@@ -410,6 +417,7 @@ func TestSummaryWithLabelValueAllowList(t *testing.T) {
 			}
 			mfs, err := registry.Gather()
 			require.NoError(t, err, "Gather failed %v", err)
+			sampleInfoLogger = sampleInfoLogger.WithName(name)
 
 			for _, mf := range mfs {
 				if *mf.Name != BuildFQName(opts.Namespace, opts.Subsystem, opts.Name) {
@@ -423,9 +431,11 @@ func TestSummaryWithLabelValueAllowList(t *testing.T) {
 						if *l.Name == "label_a" {
 							aValue = *l.Value
 						}
+						logritelog.Default().Printf("TestSummaryWithLabelValueAllowList(t=%v): aValue → %v", t, aValue)
 						if *l.Name == "label_b" {
 							bValue = *l.Value
 						}
+						logritelog.Default().Printf("TestSummaryWithLabelValueAllowList(t=%v): bValue → %v", t, bValue)
 					}
 					labelValuePair := aValue + " " + bValue
 					expectedValue, ok := test.expectMetricValues[labelValuePair]
@@ -436,4 +446,5 @@ func TestSummaryWithLabelValueAllowList(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSummaryWithLabelValueAllowList(t=%v)", t)
 }

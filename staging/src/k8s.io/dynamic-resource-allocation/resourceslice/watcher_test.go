@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package resourceslice
+import logritelog "log"
 
 import (
 	"testing"
@@ -28,10 +29,13 @@ import (
 )
 
 func TestFilterSliceWatchByPoolName_FiltersByPoolName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterSliceWatchByPoolName_FiltersByPoolName(t=%v)", t)
 	synctest.Test(t, testFilterSliceWatchByPoolNameFiltersByPoolName)
+	logritelog.Default().Printf("<<< Exiting TestFilterSliceWatchByPoolName_FiltersByPoolName(t=%v)", t)
 }
 
 func testFilterSliceWatchByPoolNameFiltersByPoolName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering testFilterSliceWatchByPoolNameFiltersByPoolName(t=%v)", t)
 	poolName := "pool-a"
 
 	source := watch.NewFakeWithOptions(watch.FakeOptions{ChannelSize: 5})
@@ -60,13 +64,17 @@ func testFilterSliceWatchByPoolNameFiltersByPoolName(t *testing.T) {
 
 	errEvent := <-wrapped.ResultChan()
 	require.Equal(t, watch.Error, errEvent.Type)
+	logritelog.Default().Printf("<<< Exiting testFilterSliceWatchByPoolNameFiltersByPoolName(t=%v)", t)
 }
 
 func TestWrapWatcher_NilMatchPassesAll(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWrapWatcher_NilMatchPassesAll(t=%v)", t)
 	synctest.Test(t, testWrapWatcherNilMatchPassesAll)
+	logritelog.Default().Printf("<<< Exiting TestWrapWatcher_NilMatchPassesAll(t=%v)", t)
 }
 
 func testWrapWatcherNilMatchPassesAll(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering testWrapWatcherNilMatchPassesAll(t=%v)", t)
 	source := watch.NewFakeWithOptions(watch.FakeOptions{ChannelSize: 2})
 	defer source.Stop()
 
@@ -81,13 +89,17 @@ func testWrapWatcherNilMatchPassesAll(t *testing.T) {
 
 	event2 := <-wrapped.ResultChan()
 	require.Equal(t, "slice-b", event2.Object.(*resourceapi.ResourceSlice).Name)
+	logritelog.Default().Printf("<<< Exiting testWrapWatcherNilMatchPassesAll(t=%v)", t)
 }
 
 func TestWrapWatcher_StopClosesResultChan(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWrapWatcher_StopClosesResultChan(t=%v)", t)
 	synctest.Test(t, testWrapWatcherStopClosesResultChan)
+	logritelog.Default().Printf("<<< Exiting TestWrapWatcher_StopClosesResultChan(t=%v)", t)
 }
 
 func testWrapWatcherStopClosesResultChan(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering testWrapWatcherStopClosesResultChan(t=%v)", t)
 	source := watch.NewFakeWithOptions(watch.FakeOptions{ChannelSize: 1})
 	wrapped := newWrapWatcher(t.Context(), source, nil)
 	defer wrapped.Stop()
@@ -101,9 +113,12 @@ func testWrapWatcherStopClosesResultChan(t *testing.T) {
 
 	_, ok = <-wrapped.ResultChan()
 	require.False(t, ok)
+	controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
+	logritelog.Default().Printf("<<< Exiting testWrapWatcherStopClosesResultChan(t=%v)", t)
 }
 
 func resourceSliceForPool(poolName, name string) *resourceapi.ResourceSlice {
+	logritelog.Default().Printf(">>> Entering resourceSliceForPool(poolName=%v,name=%v)", poolName, name)
 	return &resourceapi.ResourceSlice{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
 		Spec: resourceapi.ResourceSliceSpec{

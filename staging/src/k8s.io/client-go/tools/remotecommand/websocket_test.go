@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package remotecommand
+import logritelog "log"
 
 import (
 	"bytes"
@@ -57,6 +58,7 @@ import (
 // channel. This test can be run many times by the "stress" tool to check
 // if there is any data which would cause problems with the WebSocket streams.
 func TestWebSocketClient_LoopbackStdinToStdout(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_LoopbackStdinToStdout(t=%v)", t)
 	// Create fake WebSocket server. Copy received STDIN data back onto STDOUT stream.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w, streamOptionsFromRequest(req))
@@ -77,6 +79,7 @@ func TestWebSocketClient_LoopbackStdinToStdout(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdin=true" + "&" + "stdout=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_LoopbackStdinToStdout(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -95,6 +98,7 @@ func TestWebSocketClient_LoopbackStdinToStdout(t *testing.T) {
 		Stdin:  bytes.NewReader(randomData),
 		Stdout: &stdout,
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_LoopbackStdinToStdout(t=%v)", t)
 	errorChan := make(chan error)
 	go func() {
 		// Start the streaming on the WebSocket "exec" client.
@@ -127,6 +131,7 @@ func TestWebSocketClient_LoopbackStdinToStdout(t *testing.T) {
 // TestWebSocketClient_DifferentBufferSizes runs the previous loopback (STDIN -> STDOUT) test with different
 // buffer sizes for reading from the opposite end of the websocket connection (in the websocket server).
 func TestWebSocketClient_DifferentBufferSizes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_DifferentBufferSizes(t=%v)", t)
 	// 1k, 4k, 64k, and 128k buffer sizes for reading STDIN at websocket server endpoint.
 	// The standard buffer size for io.Copy is 32k.
 	bufferSizes := []int{1 * 1024, 4 * 1024, 64 * 1024, 128 * 1024}
@@ -152,6 +157,7 @@ func TestWebSocketClient_DifferentBufferSizes(t *testing.T) {
 		websocketServer.URL = websocketServer.URL + "?" + "stdin=true" + "&" + "stdout=true"
 		websocketLocation, err := url.Parse(websocketServer.URL)
 		if err != nil {
+		logritelog.Default().Printf("TestWebSocketClient_DifferentBufferSizes(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 			t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 		}
 		exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -199,6 +205,7 @@ func TestWebSocketClient_DifferentBufferSizes(t *testing.T) {
 			t.Errorf("unexpected data received: %d sent: %d", len(data), len(randomData))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_DifferentBufferSizes(t=%v)", t)
 }
 
 // TestWebSocketClient_LoopbackStdinAsPipe uses a pipe to send random data on the STDIN
@@ -206,6 +213,7 @@ func TestWebSocketClient_DifferentBufferSizes(t *testing.T) {
 // onto the STDOUT channel, and the received data on STDOUT is validated against the
 // random data initially sent.
 func TestWebSocketClient_LoopbackStdinAsPipe(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_LoopbackStdinAsPipe(t=%v)", t)
 	// Create fake WebSocket server. Copy received STDIN data back onto STDOUT stream.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w, streamOptionsFromRequest(req))
@@ -226,6 +234,7 @@ func TestWebSocketClient_LoopbackStdinAsPipe(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdin=true" + "&" + "stdout=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_LoopbackStdinAsPipe(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -279,6 +288,7 @@ func TestWebSocketClient_LoopbackStdinAsPipe(t *testing.T) {
 	if !bytes.Equal(randomData, data) {
 		t.Errorf("unexpected data received: %d sent: %d", len(data), len(randomData))
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_LoopbackStdinAsPipe(t=%v)", t)
 }
 
 // TestWebSocketClient_LoopbackStdinToStderr returns random data sent on the STDIN channel
@@ -287,6 +297,7 @@ func TestWebSocketClient_LoopbackStdinAsPipe(t *testing.T) {
 // channel. This test can be run many times by the "stress" tool to check
 // if there is any data which would cause problems with the WebSocket streams.
 func TestWebSocketClient_LoopbackStdinToStderr(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_LoopbackStdinToStderr(t=%v)", t)
 	// Create fake WebSocket server. Copy received STDIN data back onto STDERR stream.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w, streamOptionsFromRequest(req))
@@ -307,6 +318,7 @@ func TestWebSocketClient_LoopbackStdinToStderr(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdin=true" + "&" + "stderr=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_LoopbackStdinToStderr(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -353,11 +365,13 @@ func TestWebSocketClient_LoopbackStdinToStderr(t *testing.T) {
 	if !bytes.Equal(randomData, data) {
 		t.Errorf("unexpected data received: %d sent: %d", len(data), len(randomData))
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_LoopbackStdinToStderr(t=%v)", t)
 }
 
 // TestWebSocketClient_MultipleReadChannels tests two streams (STDOUT, STDERR) reading from
 // the websocket connection at the same time.
 func TestWebSocketClient_MultipleReadChannels(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_MultipleReadChannels(t=%v)", t)
 	// Create fake WebSocket server, which uses a TeeReader to copy the same data
 	// onto the STDOUT stream onto the STDERR stream as well.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -380,6 +394,7 @@ func TestWebSocketClient_MultipleReadChannels(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdin=true" + "&" + "stdout=true" + "&" + "stderr=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_MultipleReadChannels(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -399,6 +414,7 @@ func TestWebSocketClient_MultipleReadChannels(t *testing.T) {
 		Stdout: &stdout,
 		Stderr: &stderr,
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_MultipleReadChannels(t=%v)", t)
 	errorChan := make(chan error)
 	go func() {
 		errorChan <- exec.StreamWithContext(context.Background(), *options)
@@ -437,16 +453,19 @@ func TestWebSocketClient_MultipleReadChannels(t *testing.T) {
 
 // Returns a random exit code in the range(1-127).
 func randomExitCode() int {
+	logritelog.Default().Printf(">>> Entering randomExitCode()")
 	errorCode := mrand.Intn(128)
 	if errorCode == 0 {
 		errorCode = 1
 	}
+	logritelog.Default().Printf("<<< Exiting randomExitCode()")
 	return errorCode
 }
 
 // TestWebSocketClient_ErrorStream tests the websocket error stream by hard-coding a
 // structured non-zero exit code error from the websocket server to the websocket client.
 func TestWebSocketClient_ErrorStream(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_ErrorStream(t=%v)", t)
 	expectedExitCode := randomExitCode()
 	// Create fake WebSocket server. Returns structured exit code error on error stream.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -482,6 +501,7 @@ func TestWebSocketClient_ErrorStream(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdin=true" + "&" + "stderr=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_ErrorStream(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -497,6 +517,7 @@ func TestWebSocketClient_ErrorStream(t *testing.T) {
 		Stdin:  bytes.NewReader(randomData),
 		Stderr: &stderr,
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_ErrorStream(t=%v)", t)
 	errorChan := make(chan error)
 	go func() {
 		// Start the streaming on the WebSocket "exec" client.
@@ -534,6 +555,7 @@ type fakeTerminalSizeQueue struct {
 // newTerminalSizeQueue returns a pointer to a fakeTerminalSizeQueue passing
 // "max" number of random TerminalSizes created.
 func newTerminalSizeQueue(max int) *fakeTerminalSizeQueue {
+	logritelog.Default().Printf(">>> Entering newTerminalSizeQueue(max=%v)", max)
 	return &fakeTerminalSizeQueue{
 		maxSizes:      max,
 		terminalSizes: make([]TerminalSize, 0, max),
@@ -544,19 +566,23 @@ func newTerminalSizeQueue(max int) *fakeTerminalSizeQueue {
 // already returned "maxSizes" TerminalSizes already. Stores the randomly
 // created TerminalSize in "terminalSizes" field for later validation.
 func (f *fakeTerminalSizeQueue) Next() *TerminalSize {
+	logritelog.Default().Printf(">>> Entering Next()")
 	if len(f.terminalSizes) >= f.maxSizes {
 		return nil
 	}
 	size := randomTerminalSize()
 	f.terminalSizes = append(f.terminalSizes, size)
+	logritelog.Default().Printf("<<< Exiting Next()")
 	return &size
 }
 
 // randomTerminalSize returns a TerminalSize with random values in the
 // range (0-65535) for the fields Width and Height.
 func randomTerminalSize() TerminalSize {
+	logritelog.Default().Printf(">>> Entering randomTerminalSize()")
 	randWidth := uint16(mrand.Intn(int(math.Pow(2, 16))))
 	randHeight := uint16(mrand.Intn(int(math.Pow(2, 16))))
+	logritelog.Default().Printf("<<< Exiting randomTerminalSize()")
 	return TerminalSize{
 		Width:  randWidth,
 		Height: randHeight,
@@ -576,6 +602,7 @@ type randReader struct {
 // random data, returning the number of bytes filled and an error
 // if one occurs. Return 0 and EOF if the randReader has been closed.
 func (r *randReader) Read(b []byte) (int, error) {
+	logritelog.Default().Printf(">>> Entering Read(b=%v)", b)
 	r.lock.Lock()
 	defer r.lock.Unlock()
 	if r.closed {
@@ -584,6 +611,7 @@ func (r *randReader) Read(b []byte) (int, error) {
 	n, err := rand.Read(b)
 	c := bytes.Clone(b)
 	r.randBytes = append(r.randBytes, c...)
+	logritelog.Default().Printf("<<< Exiting Read(b=%v)", b)
 	return n, err
 }
 
@@ -591,15 +619,19 @@ func (r *randReader) Read(b []byte) (int, error) {
 // Further calls to Read() after Close() will return 0, EOF. Returns
 // nil error.
 func (r *randReader) Close() (err error) {
+	logritelog.Default().Printf(">>> Entering Close()")
 	r.lock.Lock()
 	defer r.lock.Unlock()
 	r.closed = true
+	logritelog.Default().Printf("Close(): r.closed → %v", r.closed)
+	logritelog.Default().Printf("<<< Exiting Close()")
 	return nil
 }
 
 // TestWebSocketClient_MultipleWriteChannels tests two streams (STDIN, TTY resize) writing to the
 // websocket connection at the same time to exercise the connection write lock.
 func TestWebSocketClient_MultipleWriteChannels(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_MultipleWriteChannels(t=%v)", t)
 	// Create the fake terminal size queue and the actualTerminalSizes which
 	// will be received at the opposite websocket endpoint.
 	numSizeQueue := 10000
@@ -618,6 +650,7 @@ func TestWebSocketClient_MultipleWriteChannels(t *testing.T) {
 		}
 		defer conns.conn.Close()
 		// Create goroutine to loopback the STDIN stream onto the STDOUT stream.
+		logritelog.Default().Printf("<<< Exiting TestWebSocketClient_MultipleWriteChannels(t=%v)", t)
 		wg.Add(1)
 		go func() {
 			_, err := io.Copy(conns.stdoutStream, conns.stdinStream)
@@ -700,6 +733,7 @@ func TestWebSocketClient_MultipleWriteChannels(t *testing.T) {
 // TestWebSocketClient_ProtocolVersions validates that remote command subprotocol versions V2-V4
 // (V5 is already tested elsewhere) can be negotiated.
 func TestWebSocketClient_ProtocolVersions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_ProtocolVersions(t=%v)", t)
 	// Create a raw websocket server that accepts V2-V4 versions of
 	// the remote command subprotocol.
 	var upgrader = gwebsocket.Upgrader{
@@ -726,6 +760,7 @@ func TestWebSocketClient_ProtocolVersions(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdout=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_ProtocolVersions(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -742,6 +777,7 @@ func TestWebSocketClient_ProtocolVersions(t *testing.T) {
 	for _, requestedVersion := range versions {
 		streamExec := exec.(*wsStreamExecutor)
 		streamExec.protocols = []string{requestedVersion}
+		logritelog.Default().Printf("TestWebSocketClient_ProtocolVersions(t=%v): streamExec.protocols → %v", t, streamExec.protocols)
 		var stdout bytes.Buffer
 		options := &StreamOptions{
 			Stdout: &stdout,
@@ -763,12 +799,14 @@ func TestWebSocketClient_ProtocolVersions(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_ProtocolVersions(t=%v)", t)
 }
 
 // TestWebSocketClient_BadHandshake tests that a "bad handshake" error occurs when
 // the WebSocketExecutor attempts to upgrade the connection to a subprotocol version
 // (V4) that is not supported by the websocket server (only supports V5).
 func TestWebSocketClient_BadHandshake(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_BadHandshake(t=%v)", t)
 	// Create fake WebSocket server (supports V5 subprotocol).
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		// Bad handshake means websocket server will not completely initialize.
@@ -785,6 +823,7 @@ func TestWebSocketClient_BadHandshake(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdout=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_BadHandshake(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -794,11 +833,13 @@ func TestWebSocketClient_BadHandshake(t *testing.T) {
 	streamExec := exec.(*wsStreamExecutor)
 	// Set the attempted subprotocol version to V4; websocket server only accepts V5.
 	streamExec.protocols = []string{remotecommand.StreamProtocolV4Name}
+	logritelog.Default().Printf("TestWebSocketClient_BadHandshake(t=%v): streamExec.protocols → %v", t, streamExec.protocols)
 
 	var stdout bytes.Buffer
 	options := &StreamOptions{
 		Stdout: &stdout,
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_BadHandshake(t=%v)", t)
 	errorChan := make(chan error)
 	go func() {
 		// Start the streaming on the WebSocket "exec" client.
@@ -822,6 +863,7 @@ func TestWebSocketClient_BadHandshake(t *testing.T) {
 // TestWebSocketClient_HeartbeatTimeout tests the heartbeat by forcing a
 // timeout by setting the ping period greater than the deadline.
 func TestWebSocketClient_HeartbeatTimeout(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_HeartbeatTimeout(t=%v)", t)
 	blockRequestCtx, unblockRequest := context.WithCancel(context.Background())
 	defer unblockRequest()
 	// Create fake WebSocket server which blocks.
@@ -838,6 +880,7 @@ func TestWebSocketClient_HeartbeatTimeout(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdin=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_HeartbeatTimeout(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -849,6 +892,8 @@ func TestWebSocketClient_HeartbeatTimeout(t *testing.T) {
 	pingPeriod := wait.ForeverTestTimeout // this lets the heartbeat deadline expire without renewing it
 	pingDeadline := time.Second           // this gives setup 1 second to establish streams
 	streamExec.heartbeatPeriod = pingPeriod
+	logritelog.Default().Printf("TestWebSocketClient_HeartbeatTimeout(t=%v): streamExec.heartbeatPeriod → %v", t, streamExec.heartbeatPeriod)
+	logritelog.Default().Printf("TestWebSocketClient_HeartbeatTimeout(t=%v): streamExec.heartbeatDeadline → %v", t, streamExec.heartbeatDeadline)
 	streamExec.heartbeatDeadline = pingDeadline
 	// Send some random data to the websocket server through STDIN.
 	randomData := make([]byte, 128)
@@ -858,6 +903,7 @@ func TestWebSocketClient_HeartbeatTimeout(t *testing.T) {
 	options := &StreamOptions{
 		Stdin: bytes.NewReader(randomData),
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_HeartbeatTimeout(t=%v)", t)
 	errorChan := make(chan error)
 	go func() {
 		// Start the streaming on the WebSocket "exec" client.
@@ -887,6 +933,7 @@ func TestWebSocketClient_HeartbeatTimeout(t *testing.T) {
 // from the other websocket endpoint. Remote command protocols use "BinaryMessage", but
 // this test hard-codes returning a "TextMessage".
 func TestWebSocketClient_TextMessageTypeError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_TextMessageTypeError(t=%v)", t)
 	var upgrader = gwebsocket.Upgrader{
 		CheckOrigin: func(r *http.Request) bool {
 			return true // Accepting all requests
@@ -905,6 +952,7 @@ func TestWebSocketClient_TextMessageTypeError(t *testing.T) {
 		// Wrong message type "TextMessage".
 		err = conn.WriteMessage(gwebsocket.TextMessage, stdOutMsg)
 		if err != nil {
+		logritelog.Default().Printf("TestWebSocketClient_TextMessageTypeError(t=%v): err → %v", t, err)
 			t.Fatalf("error writing text message to websocket: %v", err)
 		}
 
@@ -915,6 +963,7 @@ func TestWebSocketClient_TextMessageTypeError(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdout=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_TextMessageTypeError(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -948,12 +997,14 @@ func TestWebSocketClient_TextMessageTypeError(t *testing.T) {
 			t.Fatalf("expected remote command v5 protocol, got (%s)", streamExec.negotiated)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_TextMessageTypeError(t=%v)", t)
 }
 
 // TestWebSocketClient_EmptyMessageHandled tests that the error of a completely empty message
 // is handled correctly. If the message is completely empty, the initial read of the stream id
 // should fail (followed by cleanup).
 func TestWebSocketClient_EmptyMessageHandled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_EmptyMessageHandled(t=%v)", t)
 	var upgrader = gwebsocket.Upgrader{
 		CheckOrigin: func(r *http.Request) bool {
 			return true // Accepting all requests
@@ -976,6 +1027,7 @@ func TestWebSocketClient_EmptyMessageHandled(t *testing.T) {
 	websocketServer.URL = websocketServer.URL + "?" + "stdout=true"
 	websocketLocation, err := url.Parse(websocketServer.URL)
 	if err != nil {
+	logritelog.Default().Printf("TestWebSocketClient_EmptyMessageHandled(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 		t.Fatalf("Unable to parse WebSocket server URL: %s", websocketServer.URL)
 	}
 	exec, err := NewWebSocketExecutor(&rest.Config{Host: websocketLocation.Host}, "GET", websocketServer.URL)
@@ -1009,9 +1061,11 @@ func TestWebSocketClient_EmptyMessageHandled(t *testing.T) {
 			t.Fatalf("expected remote command v5 protocol, got (%s)", streamExec.negotiated)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_EmptyMessageHandled(t=%v)", t)
 }
 
 func TestWebSocketClient_ExecutorErrors(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_ExecutorErrors(t=%v)", t)
 	// Invalid config causes transport creation error in websocket executor constructor.
 	config := rest.Config{
 		ExecProvider: &clientcmdapi.ExecConfig{},
@@ -1026,8 +1080,10 @@ func TestWebSocketClient_ExecutorErrors(t *testing.T) {
 	// Verify that a nil context will cause an error in StreamWithContext
 	exec, err := NewWebSocketExecutor(&rest.Config{}, "GET", "http://localhost")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestWebSocketClient_ExecutorErrors(t=%v): %v", t, err)
 		t.Errorf("unexpected error creating websocket executor: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_ExecutorErrors(t=%v)", t)
 	errorChan := make(chan error)
 	go func() {
 		// Start the streaming on the WebSocket "exec" client.
@@ -1050,6 +1106,7 @@ func TestWebSocketClient_ExecutorErrors(t *testing.T) {
 }
 
 func TestWebSocketClient_HeartbeatSucceeds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_HeartbeatSucceeds(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	var upgrader = gwebsocket.Upgrader{
 		CheckOrigin: func(r *http.Request) bool {
@@ -1086,6 +1143,7 @@ func TestWebSocketClient_HeartbeatSucceeds(t *testing.T) {
 	heartbeat := newHeartbeat(logger, client, period, deadline)
 	heartbeat.setMessage(expectedMsg)
 	// Add a channel to the handler to retrieve the "pong" message.
+	logritelog.Default().Printf("TestWebSocketClient_HeartbeatSucceeds(t=%v): heartbeat → %v", t, heartbeat)
 	pongMsgCh := make(chan string)
 	pongHandler := heartbeat.conn.PongHandler()
 	heartbeat.conn.SetPongHandler(func(msg string) error {
@@ -1120,18 +1178,22 @@ func TestWebSocketClient_HeartbeatSucceeds(t *testing.T) {
 		t.Errorf("unexpected heartbeat timeout")
 	}
 	wg.Wait()
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_HeartbeatSucceeds(t=%v)", t)
 }
 
 func TestLateStreamCreation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLateStreamCreation(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	c := newWSStreamCreator(logger, nil)
 	c.closeAllStreamReaders(nil)
 	if err := c.setStream(0, nil); err == nil {
 		t.Fatal("expected error adding stream after closeAllStreamReaders")
 	}
+	logritelog.Default().Printf("<<< Exiting TestLateStreamCreation(t=%v)", t)
 }
 
 func TestWebSocketClient_StreamsAndExpectedErrors(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_StreamsAndExpectedErrors(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 
 	// Validate Stream functions.
@@ -1177,6 +1239,7 @@ func TestWebSocketClient_StreamsAndExpectedErrors(t *testing.T) {
 	}
 	// Validate CreateStream errors -- unknown stream
 	headers = http.Header{}
+	logritelog.Default().Printf("TestWebSocketClient_StreamsAndExpectedErrors(t=%v): headers → %v", t, headers)
 	headers.Set(v1.StreamType, "UNKNOWN")
 	_, err = c.CreateStream(headers)
 	if err == nil {
@@ -1193,6 +1256,7 @@ func TestWebSocketClient_StreamsAndExpectedErrors(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "duplicate stream") {
 		t.Errorf("expecting duplicate stream error, got (%s)", err.Error())
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_StreamsAndExpectedErrors(t=%v)", t)
 }
 
 // options contains details about which streams are required for
@@ -1206,11 +1270,13 @@ type options struct {
 
 // Translates query params in request into options struct.
 func streamOptionsFromRequest(req *http.Request) *options {
+	logritelog.Default().Printf(">>> Entering streamOptionsFromRequest(req=%v)", req)
 	query := req.URL.Query()
 	tty := query.Get("tty") == "true"
 	stdin := query.Get("stdin") == "true"
 	stdout := query.Get("stdout") == "true"
 	stderr := query.Get("stderr") == "true"
+	logritelog.Default().Printf("<<< Exiting streamOptionsFromRequest(req=%v)", req)
 	return &options{
 		stdin:  stdin,
 		stdout: stdout,
@@ -1234,8 +1300,11 @@ type websocketStreams struct {
 // Create WebSocket server streams to respond to a WebSocket client. Creates the streams passed
 // in the stream options.
 func webSocketServerStreams(req *http.Request, w http.ResponseWriter, opts *options) (*websocketStreams, error) {
+	logritelog.Default().Printf(">>> Entering webSocketServerStreams(req=%v,w=%v,opts=%v)", req, w, opts)
 	conn, err := createWebSocketStreams(req, w, opts)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering createWebSocketStreams(req=%v,w=%v,opts=%v)", req, w, opts)
+		logritelog.Default().Printf("<<< Exiting createWebSocketStreams(req=%v,w=%v,opts=%v)", req, w, opts)
 		return nil, err
 	}
 
@@ -1244,11 +1313,13 @@ func webSocketServerStreams(req *http.Request, w http.ResponseWriter, opts *opti
 		go handleResizeEvents(req.Context(), conn.resizeStream, conn.resizeChan)
 	}
 
+	logritelog.Default().Printf("<<< Exiting webSocketServerStreams(req=%v,w=%v,opts=%v)", req, w, opts)
 	return conn, nil
 }
 
 // Read terminal resize events off of passed stream and queue into passed channel.
 func handleResizeEvents(ctx context.Context, stream io.Reader, channel chan<- TerminalSize) {
+	logritelog.Default().Printf(">>> Entering handleResizeEvents(ctx=%v,stream=%v,channel=%v)", ctx, stream, channel)
 	defer close(channel)
 
 	decoder := json.NewDecoder(stream)
@@ -1264,6 +1335,7 @@ func handleResizeEvents(ctx context.Context, stream io.Reader, channel chan<- Te
 			// To avoid leaking this routine, exit if the http request finishes. This path
 			// would generally be hit if starting the process fails and nothing is started to
 			// ingest these resize events.
+			logritelog.Default().Printf("<<< Exiting handleResizeEvents(ctx=%v,stream=%v,channel=%v)", ctx, stream, channel)
 			return
 		}
 	}
@@ -1272,6 +1344,7 @@ func handleResizeEvents(ctx context.Context, stream io.Reader, channel chan<- Te
 // createChannels returns the standard channel types for a shell connection (STDIN 0, STDOUT 1, STDERR 2)
 // along with the approximate duplex value. It also creates the error (3) and resize (4) channels.
 func createChannels(opts *options) []wsstream.ChannelType {
+	logritelog.Default().Printf(">>> Entering createChannels(opts=%v)", opts)
 	// open the requested channels, and always open the error channel
 	channels := make([]wsstream.ChannelType, 5)
 	channels[remotecommand.StreamStdIn] = readChannel(opts.stdin)
@@ -1279,12 +1352,15 @@ func createChannels(opts *options) []wsstream.ChannelType {
 	channels[remotecommand.StreamStdErr] = writeChannel(opts.stderr)
 	channels[remotecommand.StreamErr] = wsstream.WriteChannel
 	channels[remotecommand.StreamResize] = wsstream.ReadChannel
+	logritelog.Default().Printf("<<< Exiting createChannels(opts=%v)", opts)
 	return channels
 }
 
 // readChannel returns wsstream.ReadChannel if real is true, or wsstream.IgnoreChannel.
 func readChannel(real bool) wsstream.ChannelType {
+	logritelog.Default().Printf(">>> Entering readChannel(real=%v)", real)
 	if real {
+	logritelog.Default().Printf("<<< Exiting readChannel(real=%v)", real)
 		return wsstream.ReadChannel
 	}
 	return wsstream.IgnoreChannel
@@ -1292,7 +1368,9 @@ func readChannel(real bool) wsstream.ChannelType {
 
 // writeChannel returns wsstream.WriteChannel if real is true, or wsstream.IgnoreChannel.
 func writeChannel(real bool) wsstream.ChannelType {
+	logritelog.Default().Printf(">>> Entering writeChannel(real=%v)", real)
 	if real {
+	logritelog.Default().Printf("<<< Exiting writeChannel(real=%v)", real)
 		return wsstream.WriteChannel
 	}
 	return wsstream.IgnoreChannel
@@ -1351,6 +1429,7 @@ func createWebSocketStreams(req *http.Request, w http.ResponseWriter, opts *opti
 }
 
 func TestWebSocketClient_ProxySucceeds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketClient_ProxySucceeds(t=%v)", t)
 	// Validate websocket proxy succeeds for each of the enumerated schemes.
 	proxySchemes := []string{"http", "https"}
 	for _, proxyScheme := range proxySchemes {
@@ -1371,6 +1450,7 @@ func TestWebSocketClient_ProxySucceeds(t *testing.T) {
 			proxyServer.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 			proxyServer.StartTLS()
 		} else {
+			logritelog.Default().Printf("TestWebSocketClient_ProxySucceeds(t=%v): proxyServer.TLS → %v", t, proxyServer.TLS)
 			proxyServer.Start()
 		}
 		defer proxyServer.Close() //nolint:errcheck
@@ -1408,6 +1488,7 @@ func TestWebSocketClient_ProxySucceeds(t *testing.T) {
 		}
 		exec, err := NewWebSocketExecutor(clientConfig, "GET", websocketServer.URL)
 		require.NoError(t, err)
+		logger = klog.LoggerWithName(logger, "TestLogger")
 
 		// Generate random data, and set it up to stream on STDIN. The data will be
 		// returned on the STDOUT buffer.
@@ -1456,4 +1537,5 @@ func TestWebSocketClient_ProxySucceeds(t *testing.T) {
 			t.Errorf("expected %d proxy call, got %d", e, a)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketClient_ProxySucceeds(t=%v)", t)
 }

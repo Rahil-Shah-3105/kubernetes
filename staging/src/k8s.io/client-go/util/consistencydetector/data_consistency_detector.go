@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package consistencydetector
+import logritelog "log"
 
 import (
 	"context"
@@ -36,20 +37,27 @@ import (
 var dataConsistencyDetectionForWatchListEnabled = false
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	dataConsistencyDetectionForWatchListEnabled, _ = strconv.ParseBool(os.Getenv("KUBE_WATCHLIST_INCONSISTENCY_DETECTOR"))
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 // IsDataConsistencyDetectionForWatchListEnabled returns true when
 // the KUBE_WATCHLIST_INCONSISTENCY_DETECTOR environment variable was set during a binary startup.
 func IsDataConsistencyDetectionForWatchListEnabled() bool {
+	logritelog.Default().Printf(">>> Entering IsDataConsistencyDetectionForWatchListEnabled()")
 	return dataConsistencyDetectionForWatchListEnabled
 }
 
 // SetDataConsistencyDetectionForWatchListEnabledForTest allows to enable/disable data consistency detection for testing purposes.
 // It returns a function that restores the original value.
 func SetDataConsistencyDetectionForWatchListEnabledForTest(enabled bool) func() {
+	logritelog.Default().Printf(">>> Entering SetDataConsistencyDetectionForWatchListEnabledForTest(enabled=%v)", enabled)
 	original := dataConsistencyDetectionForWatchListEnabled
 	dataConsistencyDetectionForWatchListEnabled = enabled
+	logritelog.Default().Printf("SetDataConsistencyDetectionForWatchListEnabledForTest(enabled=%v): dataConsistencyDetectionForWatchListEnabled → %v", enabled, dataConsistencyDetectionForWatchListEnabled)
+	logritelog.Default().Printf("<<< Exiting SetDataConsistencyDetectionForWatchListEnabledForTest(enabled=%v)", enabled)
+	logritelog.Default().Printf("SetDataConsistencyDetectionForWatchListEnabledForTest(enabled=%v): dataConsistencyDetectionForWatchListEnabled → %v", enabled, dataConsistencyDetectionForWatchListEnabled)
 	return func() {
 		dataConsistencyDetectionForWatchListEnabled = original
 	}
@@ -127,6 +135,7 @@ func CheckDataConsistency[T runtime.Object, U any](ctx context.Context, identity
 // canFormAdditionalListCall ensures that we can form a valid LIST requests
 // for checking data consistency.
 func canFormAdditionalListCall(lastSyncedResourceVersion string, listOptions metav1.ListOptions) bool {
+	logritelog.Default().Printf(">>> Entering canFormAdditionalListCall(lastSyncedResourceVersion=%v,listOptions=%v)", lastSyncedResourceVersion, listOptions)
 	// since we are setting ResourceVersionMatch to metav1.ResourceVersionMatchExact
 	// we need to make sure that the continuation hasn't been set
 	// https://github.com/kubernetes/kubernetes/blob/be4afb9ef90b19ccb6f7e595cbdb247e088b2347/staging/src/k8s.io/apimachinery/pkg/apis/meta/internalversion/validation/validation.go#L38
@@ -138,6 +147,7 @@ func canFormAdditionalListCall(lastSyncedResourceVersion string, listOptions met
 	// we need to make sure that the RV is valid because the validation code forbids RV == "0"
 	// https://github.com/kubernetes/kubernetes/blob/be4afb9ef90b19ccb6f7e595cbdb247e088b2347/staging/src/k8s.io/apimachinery/pkg/apis/meta/internalversion/validation/validation.go#L44
 	if lastSyncedResourceVersion == "0" {
+	logritelog.Default().Printf("<<< Exiting canFormAdditionalListCall(lastSyncedResourceVersion=%v,listOptions=%v)", lastSyncedResourceVersion, listOptions)
 		return false
 	}
 
@@ -147,6 +157,7 @@ func canFormAdditionalListCall(lastSyncedResourceVersion string, listOptions met
 // prepareListCallOptions changes the input list options so that
 // the list call goes directly to etcd
 func prepareListCallOptions(lastSyncedResourceVersion string, listOptions metav1.ListOptions, retrievedItemsCount int) metav1.ListOptions {
+	logritelog.Default().Printf(">>> Entering prepareListCallOptions(lastSyncedResourceVersion=%v,listOptions=%v,retrievedItemsCount=%v)", lastSyncedResourceVersion, listOptions, retrievedItemsCount)
 	// this is our legacy case:
 	//
 	// the watch cache skips the Limit if the ResourceVersion was set to "0"
@@ -159,13 +170,17 @@ func prepareListCallOptions(lastSyncedResourceVersion string, listOptions metav1
 	// the data with the items retrieved from etcd.
 	if listOptions.ResourceVersion == "0" && listOptions.Limit > 0 && int64(retrievedItemsCount) > listOptions.Limit {
 		listOptions.Limit = 0
+		logritelog.Default().Printf("prepareListCallOptions(lastSyncedResourceVersion=%v,listOptions=%v,retrievedItemsCount=%v): listOptions.Limit → %v", lastSyncedResourceVersion, listOptions, retrievedItemsCount, listOptions.Limit)
 	}
 
 	// set the RV and RVM so that we get the snapshot of data
 	// directly from etcd.
 	listOptions.ResourceVersion = lastSyncedResourceVersion
+	logritelog.Default().Printf("prepareListCallOptions(lastSyncedResourceVersion=%v,listOptions=%v,retrievedItemsCount=%v): listOptions.ResourceVersion → %v", lastSyncedResourceVersion, listOptions, retrievedItemsCount, listOptions.ResourceVersion)
+	logritelog.Default().Printf("prepareListCallOptions(lastSyncedResourceVersion=%v,listOptions=%v,retrievedItemsCount=%v): listOptions.ResourceVersionMatch → %v", lastSyncedResourceVersion, listOptions, retrievedItemsCount, listOptions.ResourceVersionMatch)
 	listOptions.ResourceVersionMatch = metav1.ResourceVersionMatchExact
 
+	logritelog.Default().Printf("<<< Exiting prepareListCallOptions(lastSyncedResourceVersion=%v,listOptions=%v,retrievedItemsCount=%v)", lastSyncedResourceVersion, listOptions, retrievedItemsCount)
 	return listOptions
 }
 

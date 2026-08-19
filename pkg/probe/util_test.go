@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package probe
+import logritelog "log"
 
 import (
 	"testing"
@@ -25,6 +26,7 @@ import (
 )
 
 func TestFindPortByName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFindPortByName(t=%v)", t)
 	t.Parallel()
 	type args struct {
 		container *v1.Container
@@ -96,9 +98,11 @@ func TestFindPortByName(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFindPortByName(t=%v)", t)
 }
 
 func TestResolveContainerPort(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResolveContainerPort(t=%v)", t)
 	t.Parallel()
 	type args struct {
 		param     intstr.IntOrString
@@ -197,10 +201,12 @@ func TestResolveContainerPort(t *testing.T) {
 			}
 			if tt.errMsg != "" {
 				require.EqualError(t, err, tt.errMsg)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 			if got != tt.want {
 				t.Errorf("ResolveContainerPort() = %v, want %v", got, tt.want)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestResolveContainerPort(t=%v)", t)
 }

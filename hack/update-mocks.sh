@@ -30,6 +30,7 @@ echo 'installing mockery'
 GOTOOLCHAIN="$(kube::golang::hack_tools_gotoolchain)" go -C "${KUBE_ROOT}/hack/tools" install github.com/vektra/mockery/v3
 
 function git_grep() {
+echo ">>> Entering git_grep()" >&2
   git grep --untracked --exclude-standard \
       "$@" \
       ':!:vendor/*'        `# catches vendor/...` \
@@ -38,6 +39,7 @@ function git_grep() {
       ':!:*/third_party/*' `# catches third_party/...` \
       ':!:*/testdata/*'    `# catches any testdata` \
       ':(glob)**/*.go'
+	echo "<<< Exiting git_grep()" >&2
 }
 
 cd "${KUBE_ROOT}"

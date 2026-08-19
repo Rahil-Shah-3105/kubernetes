@@ -37,10 +37,12 @@ $WRITE_SSH_KEYS_SCRIPT = 'C:\write-ssh-keys.ps1'
 # Starts the Win64-OpenSSH services and configures them to automatically start
 # on subsequent boots.
 function Start_OpenSshServices {
+Write-Host "[DEBUG] >>> Entering Start_OpenSshServices()"
   ForEach ($service in ("sshd", "ssh-agent")) {
     net start ${service}
     Set-Service ${service} -StartupType Automatic
   }
+Write-Host "[DEBUG] <<< Exiting Start_OpenSshServices()"
 }
 
 # Installs open-ssh using the instructions in
@@ -49,9 +51,11 @@ function Start_OpenSshServices {
 # After installation run StartProcess-WriteSshKeys to fetch ssh keys from the
 # metadata server.
 function InstallAndStart-OpenSsh {
+Write-Host "[DEBUG] >>> Entering InstallAndStart-OpenSsh()"
   if (-not (ShouldWrite-File $OPENSSH_ROOT)) {
     Log-Output "Starting already-installed OpenSSH services"
     Start_OpenSshServices
+	Write-Host "[DEBUG] <<< Exiting InstallAndStart-OpenSsh()"
     return
   }
   elseif (Test-Path $OPENSSH_ROOT) {
@@ -122,6 +126,8 @@ function Setup_WriteSshKeysScript {
   # Administrators on the system is sufficient (does our log-dump user have
   # Administrator rights?).
   New-Item -Force -ItemType file ${WRITE_SSH_KEYS_SCRIPT} | Out-Null
+Write-Host "[ERROR] Exception in Setup_WriteSshKeysScript(): $_.Exception.Message"
+Write-Host "[DEBUG] <<< Exiting Setup_WriteSshKeysScript()"
   Set-Content ${WRITE_SSH_KEYS_SCRIPT} `
 'Import-Module -Force USER_PROFILE_MODULE
 # For [System.Web.Security.Membership]::GeneratePassword():
@@ -288,6 +294,7 @@ function StartProcess-WriteSshKeys {
       -RedirectStandardError C:\write-ssh-keys.err
   Log-Output "Started background process to write SSH keys"
   Log-Output "$(${write_keys_process} | Out-String)"
+Write-Host "[DEBUG] <<< Exiting StartProcess-WriteSshKeys()"
 }
 
 # Export all public functions:

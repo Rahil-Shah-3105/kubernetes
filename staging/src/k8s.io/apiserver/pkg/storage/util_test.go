@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package storage_test
+import logritelog "log"
 
 import (
 	"math/rand"
@@ -36,13 +37,16 @@ var (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	metav1.AddToGroupVersion(scheme, metav1.SchemeGroupVersion)
 	utilruntime.Must(example.AddToScheme(scheme))
 	utilruntime.Must(examplev1.AddToScheme(scheme))
 	utilruntime.Must(example2v1.AddToScheme(scheme))
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func TestHighWaterMark(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHighWaterMark(t=%v)", t)
 	var h storage.HighWaterMark
 
 	for i := int64(10); i < 20; i++ {
@@ -60,6 +64,7 @@ func TestHighWaterMark(t *testing.T) {
 		wg.Add(1)
 		v := rand.Int63()
 		go func(v int64) {
+		logritelog.Default().Printf("<<< Exiting TestHighWaterMark(t=%v)", t)
 			defer wg.Done()
 			h.Update(v)
 		}(v)
@@ -74,12 +79,14 @@ func TestHighWaterMark(t *testing.T) {
 }
 
 func TestHasInitialEventsEndBookmarkAnnotation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHasInitialEventsEndBookmarkAnnotation(t=%v)", t)
 	createPod := func(name string) *example.Pod {
 		return &example.Pod{ObjectMeta: metav1.ObjectMeta{Name: name}}
 	}
 	createAnnotatedPod := func(name, value string) *example.Pod {
 		p := createPod(name)
 		p.Annotations = map[string]string{}
+		logritelog.Default().Printf("TestHasInitialEventsEndBookmarkAnnotation(t=%v): p.Annotations → %v", t, p.Annotations)
 		p.Annotations[metav1.InitialEventsAnnotationKey] = value
 		return p
 	}
@@ -108,6 +115,8 @@ func TestHasInitialEventsEndBookmarkAnnotation(t *testing.T) {
 			hasAnnotation, err := storage.HasInitialEventsEndBookmarkAnnotation(scenario.object)
 			require.NoError(t, err)
 			require.Equal(t, scenario.expectAnnotation, hasAnnotation)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHasInitialEventsEndBookmarkAnnotation(t=%v)", t)
 }

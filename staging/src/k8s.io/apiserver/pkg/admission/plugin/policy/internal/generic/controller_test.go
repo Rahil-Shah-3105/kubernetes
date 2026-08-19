@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package generic_test
+import logritelog "log"
 
 import (
 	"context"
@@ -52,8 +53,10 @@ type testInformer struct {
 }
 
 func (t *testInformer) AddEventHandler(handler cache.ResourceEventHandler) (cache.ResourceEventHandlerRegistration, error) {
+	logritelog.Default().Printf(">>> Entering AddEventHandler(handler=%v)", handler)
 	res, err := t.SharedIndexInformer.AddEventHandler(handler)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in AddEventHandler(handler=%v): %v", handler, err)
 		return res, err
 	}
 
@@ -66,10 +69,12 @@ func (t *testInformer) AddEventHandler(handler cache.ResourceEventHandler) (cach
 		t.registrations[res] = struct{}{}
 	}()
 
+	logritelog.Default().Printf("<<< Exiting AddEventHandler(handler=%v)", handler)
 	return res, err
 }
 
 func (t *testInformer) RemoveEventHandler(registration cache.ResourceEventHandlerRegistration) error {
+	logritelog.Default().Printf(">>> Entering RemoveEventHandler(registration=%v)", registration)
 	func() {
 		t.lock.Lock()
 		defer t.lock.Unlock()
@@ -80,6 +85,7 @@ func (t *testInformer) RemoveEventHandler(registration cache.ResourceEventHandle
 		delete(t.registrations, registration)
 	}()
 
+	logritelog.Default().Printf("<<< Exiting RemoveEventHandler(registration=%v)", registration)
 	return t.SharedIndexInformer.RemoveEventHandler(registration)
 }
 
@@ -96,8 +102,10 @@ var (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	scheme.AddKnownTypeWithName(fakeGVK, &unstructured.Unstructured{})
 	scheme.AddKnownTypeWithName(fakeGVKList, &unstructured.UnstructuredList{})
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func setupTest(ctx context.Context, customReconciler func(string, string, runtime.Object) error) (
@@ -107,6 +115,8 @@ func setupTest(ctx context.Context, customReconciler func(string, string, runtim
 	waitForReconcile func(runtime.Object) error,
 	verifyNoMoreEvents func() bool,
 ) {
+	logritelog.Default().Printf(">>> Entering setupTest(ctx=%v,customReconciler=%v)", ctx, customReconciler)
+	logritelog.Default().Printf("setupTest(ctx=%v,customReconciler=%v): tracker → %v", ctx, customReconciler, tracker)
 	tracker = clienttesting.NewObjectTracker(scheme, codecs.UniversalDecoder())
 	reconciledObjects := make(chan runtime.Object)
 
@@ -127,6 +137,7 @@ func setupTest(ctx context.Context, customReconciler func(string, string, runtim
 		if customReconciler != nil {
 			err = customReconciler(namespace, name, newObj)
 		}
+			logritelog.Default().Printf("setupTest(ctx=%v,customReconciler=%v): err → %v", ctx, customReconciler, err)
 		select {
 		case reconciledObjects <- copied:
 		case <-ctx.Done():
@@ -136,6 +147,7 @@ func setupTest(ctx context.Context, customReconciler func(string, string, runtim
 	}
 
 	waitForReconcile = func(obj runtime.Object) error {
+		logritelog.Default().Printf("setupTest(ctx=%v,customReconciler=%v): waitForReconcile → %v", ctx, customReconciler, waitForReconcile)
 		select {
 		case reconciledObj := <-reconciledObjects:
 			if reflect.DeepEqual(obj, reconciledObj) {
@@ -154,6 +166,7 @@ func setupTest(ctx context.Context, customReconciler func(string, string, runtim
 	)
 
 	verifyNoMoreEvents = func() bool {
+		logritelog.Default().Printf("setupTest(ctx=%v,customReconciler=%v): verifyNoMoreEvents → %v", ctx, customReconciler, verifyNoMoreEvents)
 		close(reconciledObjects) // closing means that a future attempt to send will crash
 		for leftover := range reconciledObjects {
 			panic(fmt.Errorf("leftover object which was not anticipated by test: %v", leftover))
@@ -163,10 +176,12 @@ func setupTest(ctx context.Context, customReconciler func(string, string, runtim
 		return true
 	}
 
+	logritelog.Default().Printf("<<< Exiting setupTest(ctx=%v,customReconciler=%v)", ctx, customReconciler)
 	return tracker, myController, informer, waitForReconcile, verifyNoMoreEvents
 }
 
 func TestReconcile(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReconcile(t=%v)", t)
 	testContext, testCancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer testCancel()
 
@@ -187,6 +202,7 @@ func TestReconcile(t *testing.T) {
 	wg := sync.WaitGroup{}
 
 	// Start informer
+	logritelog.Default().Printf("<<< Exiting TestReconcile(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -237,6 +253,7 @@ func TestReconcile(t *testing.T) {
 }
 
 func TestShutdown(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShutdown(t=%v)", t)
 	testContext, testCancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer testCancel()
 
@@ -245,6 +262,7 @@ func TestShutdown(t *testing.T) {
 	wg := sync.WaitGroup{}
 
 	// Start informer
+	logritelog.Default().Printf("<<< Exiting TestShutdown(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -278,6 +296,7 @@ func TestShutdown(t *testing.T) {
 
 // Show an error is thrown informer isn't started when the controller runs
 func TestInformerNeverStarts(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInformerNeverStarts(t=%v)", t)
 	testContext, testCancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
 	defer testCancel()
 
@@ -286,6 +305,7 @@ func TestInformerNeverStarts(t *testing.T) {
 	wg := sync.WaitGroup{}
 
 	// Start controller
+	logritelog.Default().Printf("<<< Exiting TestInformerNeverStarts(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -309,6 +329,7 @@ func TestInformerNeverStarts(t *testing.T) {
 
 // Shows that if RV does not change, the reconciler does not get called
 func TestIgnoredUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIgnoredUpdate(t=%v)", t)
 	testContext, testCancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer testCancel()
 
@@ -329,6 +350,7 @@ func TestIgnoredUpdate(t *testing.T) {
 	wg := sync.WaitGroup{}
 
 	// Start informer
+	logritelog.Default().Printf("<<< Exiting TestIgnoredUpdate(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -370,6 +392,7 @@ func TestIgnoredUpdate(t *testing.T) {
 
 // Shows that an object which fails reconciliation will retry
 func TestReconcileRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReconcileRetry(t=%v)", t)
 	testContext, testCancel := context.WithTimeout(context.Background(), wait.ForeverTestTimeout)
 	defer testCancel()
 
@@ -424,9 +447,11 @@ func TestReconcileRetry(t *testing.T) {
 	wg.Wait()
 
 	verifyNoMoreEvents()
+	logritelog.Default().Printf("<<< Exiting TestReconcileRetry(t=%v)", t)
 }
 
 func TestInformerList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInformerList(t=%v)", t)
 	testContext, testCancel := context.WithTimeout(context.Background(), 2*time.Second)
 
 	tracker, myController, _, _, _ := setupTest(testContext, nil)
@@ -551,4 +576,6 @@ func TestInformerList(t *testing.T) {
 
 	_, err = myController.Informer().Namespaced("fakenamespace").Get("fakeobjectname")
 	require.True(t, k8serrors.IsNotFound(err))
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting TestInformerList(t=%v)", t)
 }

@@ -24,6 +24,7 @@ source "${KUBE_ROOT}/cluster/common.sh"
 source "${KUBE_ROOT}/hack/lib/util.sh"
 
 function detect-project() {
+echo ">>> Entering detect()" >&2
   if [[ -z "${MASTER_IP:-}" ]]; then
     echo "Set 'MASTER_IP' to the instance assigned to be the Kubernetes master" 1>&2
     exit 1
@@ -37,9 +38,14 @@ function detect-project() {
   if [[ -z "${SERVICE_CLUSTER_IP_RANGE:-}" ]]; then
     cluster_range=$(echo "${MASTER_IP}" | awk -F '.' '{printf("%d.%d.%d.0", $1, $2, $3)}')
     SERVICE_CLUSTER_IP_RANGE="${SERVICE_CLUSTER_IP_RANGE:-$cluster_range/16}"
+	echo "detect(): cluster_range → $cluster_range" >&2
+	echo "detect(): SERVICE_CLUSTER_IP_RANGE → $SERVICE_CLUSTER_IP_RANGE" >&2
   fi
+echo "<<< Exiting detect()" >&2
 }
 
 function create-certs {
+echo ">>> Entering create()" >&2
   execute-cmd-on-pre-existing-master-with-retries 'sudo cat /etc/kubernetes/admin.conf' > /tmp/kubeconfig
+echo "<<< Exiting create()" >&2
 }

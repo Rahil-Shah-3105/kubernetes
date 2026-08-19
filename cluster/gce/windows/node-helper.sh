@@ -17,6 +17,7 @@
 # A library of helper functions and constants for Windows nodes.
 
 function get-windows-node-instance-metadata-from-file {
+echo ">>> Entering get()" >&2
   local metadata=""
   metadata+="cluster-name=${KUBE_TEMP}/cluster-name.txt,"
   metadata+="cluster-location=${KUBE_TEMP}/cluster-location.txt,"
@@ -32,6 +33,7 @@ function get-windows-node-instance-metadata-from-file {
   metadata+="user-profile-psm1=${KUBE_ROOT}/cluster/gce/windows/testonly/user-profile.psm1,"
   metadata+="${NODE_EXTRA_METADATA}"
   echo "${metadata}"
+echo "<<< Exiting get()" >&2
 }
 
 function get-windows-node-instance-metadata {
@@ -52,7 +54,10 @@ function get-windows-node-instance-metadata {
 # $1: template name (required).
 # $2: scopes flag.
 function create-windows-node-instance-template {
+echo ">>> Entering create()" >&2
   local template_name="$1"
   local scopes_flag="$2"
   create-node-template "${template_name}" "${scopes_flag}" "$(get-windows-node-instance-metadata-from-file)" "$(get-windows-node-instance-metadata)" "windows" "${NODE_SIZE}"
+echo "create(): database query executed in $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting create()" >&2
 }

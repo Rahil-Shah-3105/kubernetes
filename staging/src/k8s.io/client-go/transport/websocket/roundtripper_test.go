@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package websocket
+import logritelog "log"
 
 import (
 	"context"
@@ -39,10 +40,12 @@ import (
 )
 
 func TestWebSocketRoundTripper_RoundTripperSucceeds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketRoundTripper_RoundTripperSucceeds(t=%v)", t)
 	// Create fake WebSocket server.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestWebSocketRoundTripper_RoundTripperSucceeds(t=%v): %v", t, err)
 			t.Fatalf("error on webSocketServerStreams: %v", err)
 		}
 		defer conns.conn.Close()
@@ -63,11 +66,13 @@ func TestWebSocketRoundTripper_RoundTripperSucceeds(t *testing.T) {
 	// WebSocket Connection is stored in websocket RoundTripper.
 	// Compare the expected negotiated subprotocol with the actual subprotocol.
 	actualProtocol := wsRt.Connection().Subprotocol()
+	logritelog.Default().Printf("<<< Exiting TestWebSocketRoundTripper_RoundTripperSucceeds(t=%v)", t)
 	assert.Equal(t, requestedProtocol, actualProtocol)
 
 }
 
 func TestWebSocketRoundTripper_RoundTripperFails(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketRoundTripper_RoundTripperFails(t=%v)", t)
 	testCases := map[string]struct {
 		statusCode    int
 		body          string
@@ -114,6 +119,7 @@ func TestWebSocketRoundTripper_RoundTripperFails(t *testing.T) {
 				if testCase.status != nil {
 					statusBytes, err := runtime.Encode(encoder, testCase.status)
 					if err != nil {
+						logritelog.Default().Printf("[ERROR] Exception in TestWebSocketRoundTripper_RoundTripperFails(t=%v): %v", t, err)
 						t.Errorf("unexpected error %v", err)
 						return
 					}
@@ -152,18 +158,22 @@ func TestWebSocketRoundTripper_RoundTripperFails(t *testing.T) {
 				assert.True(t, validErr, "could not cast error as apierrors.StatusError")
 				assert.Equal(t, *testCase.status, apiErr.ErrStatus)
 			} else {
+				logritelog.Default().Printf("TestWebSocketRoundTripper_RoundTripperFails(t=%v): validErr → %v", t, validErr)
 				assert.Contains(t, err.Error(), testCase.expectedError,
 					"expected (%s), got (%s)", testCase.expectedError, err.Error())
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWebSocketRoundTripper_RoundTripperFails(t=%v)", t)
 }
 
 func TestWebSocketRoundTripper_NegotiateCreatesConnection(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWebSocketRoundTripper_NegotiateCreatesConnection(t=%v)", t)
 	// Create fake WebSocket server.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestWebSocketRoundTripper_NegotiateCreatesConnection(t=%v): %v", t, err)
 			t.Fatalf("error on webSocketServerStreams: %v", err)
 		}
 		defer conns.conn.Close()
@@ -180,9 +190,11 @@ func TestWebSocketRoundTripper_NegotiateCreatesConnection(t *testing.T) {
 	requestedProtocol := remotecommand.StreamProtocolV5Name
 	conn, err := Negotiate(rt, wsRt, req, requestedProtocol)
 	require.NoError(t, err)
+	logger = klog.LoggerWithName(logger, "TestLogger")
 	// Compare the expected negotiated subprotocol with the actual subprotocol.
 	actualProtocol := conn.Subprotocol()
 	assert.Equal(t, requestedProtocol, actualProtocol)
+	logritelog.Default().Printf("<<< Exiting TestWebSocketRoundTripper_NegotiateCreatesConnection(t=%v)", t)
 }
 
 // websocketStreams contains the WebSocket connection and streams from a server.
@@ -191,6 +203,7 @@ type websocketStreams struct {
 }
 
 func webSocketServerStreams(req *http.Request, w http.ResponseWriter) (*websocketStreams, error) {
+	logritelog.Default().Printf(">>> Entering webSocketServerStreams(req=%v,w=%v)", req, w)
 	conn := wsstream.NewConn(map[string]wsstream.ChannelProtocolConfig{
 		remotecommand.StreamProtocolV5Name: {
 			Binary:   true,
@@ -202,6 +215,8 @@ func webSocketServerStreams(req *http.Request, w http.ResponseWriter) (*websocke
 	// the WebSocket upgrade connection and the subprotocol.
 	_, _, err := conn.Open(w, req)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in webSocketServerStreams(req=%v,w=%v): %v", req, w, err)
+	logritelog.Default().Printf("<<< Exiting webSocketServerStreams(req=%v,w=%v)", req, w)
 		return nil, err
 	}
 	return &websocketStreams{conn: conn}, nil

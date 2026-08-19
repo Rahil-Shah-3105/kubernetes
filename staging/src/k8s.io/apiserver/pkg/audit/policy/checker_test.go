@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package policy
+import logritelog "log"
 
 import (
 	"strings"
@@ -199,19 +200,23 @@ var (
 )
 
 func test(t *testing.T, req string, expLevel audit.Level, policyStages, expOmitStages []audit.Stage, ruleNames ...string) {
+	logritelog.Default().Printf(">>> Entering test(t=%v,req=%v,expLevel=%v,policyStages=%v,expOmitStages=%v,ruleNames=%v)", t, req, expLevel, policyStages, expOmitStages, ruleNames)
 	policy := audit.Policy{OmitStages: policyStages}
 	for _, rule := range ruleNames {
 		require.Contains(t, rules, rule)
 		policy.Rules = append(policy.Rules, rules[rule])
 	}
 	require.Contains(t, attrs, req)
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	auditConfig := NewPolicyRuleEvaluator(&policy).EvaluatePolicyRule(attrs[req])
 	assert.Equal(t, expLevel, auditConfig.Level, "request:%s rules:%s", req, strings.Join(ruleNames, ","))
 	assert.True(t, stageEqual(expOmitStages, auditConfig.OmitStages), "request:%s rules:%s, expected stages: %v, actual stages: %v",
 		req, strings.Join(ruleNames, ","), expOmitStages, auditConfig.OmitStages)
+		logritelog.Default().Printf("<<< Exiting test(t=%v,req=%v,expLevel=%v,policyStages=%v,expOmitStages=%v,ruleNames=%v)", t, req, expLevel, policyStages, expOmitStages, ruleNames)
 }
 
 func testAuditLevel(t *testing.T, stages []audit.Stage) {
+	logritelog.Default().Printf(">>> Entering testAuditLevel(t=%v,stages=%v)", t, stages)
 	test(t, "namespaced", audit.LevelMetadata, stages, stages, "default")
 	test(t, "namespaced", audit.LevelNone, stages, stages, "create")
 	test(t, "namespaced", audit.LevelMetadata, stages, stages, "tims")
@@ -262,9 +267,11 @@ func testAuditLevel(t *testing.T, stages []audit.Stage) {
 	test(t, "Unauthorized", audit.LevelNone, stages, stages, "humans")
 	test(t, "Unauthorized", audit.LevelMetadata, stages, stages, "humans", "default")
 	test(t, "ClusterRoleUpdate", audit.LevelRequestResponse, stages, stages, "getGroupWildCardMatchingWithSubresourceWildcardMatching")
+	logritelog.Default().Printf("<<< Exiting testAuditLevel(t=%v,stages=%v)", t, stages)
 }
 
 func TestChecker(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestChecker(t=%v)", t)
 	testAuditLevel(t, nil)
 
 	// test omitStages pre rule
@@ -274,9 +281,11 @@ func TestChecker(t *testing.T) {
 	test(t, "cluster", audit.LevelRequest, nil, []audit.Stage{audit.StageRequestReceived, audit.StageResponseStarted, audit.StageResponseComplete}, "only audit panic", "getPods", "default")
 	test(t, "nonResource", audit.LevelRequest, nil, []audit.Stage{audit.StageRequestReceived}, "omit RequestReceived", "getPods", "default")
 	test(t, "nonResource", audit.LevelRequest, nil, []audit.Stage{audit.StageRequestReceived, audit.StageResponseStarted, audit.StageResponseComplete}, "only audit panic", "getPods", "default")
+	logritelog.Default().Printf("<<< Exiting TestChecker(t=%v)", t)
 }
 
 func TestCheckerPolicyOmitStages(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckerPolicyOmitStages(t=%v)", t)
 	policyStages := []audit.Stage{audit.StageRequestReceived, audit.StageResponseStarted}
 	testAuditLevel(t, policyStages)
 
@@ -287,10 +296,12 @@ func TestCheckerPolicyOmitStages(t *testing.T) {
 	test(t, "cluster", audit.LevelRequest, policyStages, []audit.Stage{audit.StageRequestReceived, audit.StageResponseStarted, audit.StageResponseComplete}, "only audit panic", "getPods", "default")
 	test(t, "nonResource", audit.LevelMetadata, policyStages, []audit.Stage{audit.StageRequestReceived, audit.StageResponseStarted}, "default", "omit RequestReceived", "getPods")
 	test(t, "nonResource", audit.LevelRequest, policyStages, []audit.Stage{audit.StageRequestReceived, audit.StageResponseStarted, audit.StageResponseComplete}, "only audit panic", "getPods", "default")
+	logritelog.Default().Printf("<<< Exiting TestCheckerPolicyOmitStages(t=%v)", t)
 }
 
 // stageEqual returns true if s1 and s2 are super set of each other
 func stageEqual(s1, s2 []audit.Stage) bool {
+	logritelog.Default().Printf(">>> Entering stageEqual(s1=%v,s2=%v)", s1, s2)
 	m1 := make(map[audit.Stage]bool)
 	m2 := make(map[audit.Stage]bool)
 	for _, s := range s1 {
@@ -307,10 +318,12 @@ func stageEqual(s1, s2 []audit.Stage) bool {
 			return false
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting stageEqual(s1=%v,s2=%v)", s1, s2)
 	return true
 }
 
 func TestUnionStages(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnionStages(t=%v)", t)
 	var testCases = []struct {
 		s1, s2, exp []audit.Stage
 	}{
@@ -365,9 +378,11 @@ func TestUnionStages(t *testing.T) {
 			assert.True(t, ok)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnionStages(t=%v)", t)
 }
 
 func TestOmitManagedFields(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOmitManagedFields(t=%v)", t)
 	// this authorizer.Attributes should match all policy rules
 	// specified in this test.
 	attributes := &authorizer.AttributesRecord{
@@ -446,4 +461,5 @@ func TestOmitManagedFields(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOmitManagedFields(t=%v)", t)
 }

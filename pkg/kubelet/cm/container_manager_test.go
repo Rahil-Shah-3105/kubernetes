@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package cm
+import logritelog "log"
 
 import (
 	"testing"
@@ -25,6 +26,7 @@ import (
 )
 
 func TestParsePercentage(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParsePercentage(t=%v)", t)
 	testCases := []struct {
 		name      string
 		input     string
@@ -87,6 +89,8 @@ func TestParsePercentage(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Equal(t, testCase.expected, result)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParsePercentage(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"errors"
@@ -264,6 +265,7 @@ type Deltas []Delta
 //
 // Deprecated: Equivalent to NewDeltaFIFOWithOptions(DeltaFIFOOptions{KeyFunction: keyFunc, KnownObjects: knownObjects})
 func NewDeltaFIFO(keyFunc KeyFunc, knownObjects KeyListerGetter) *DeltaFIFO {
+	logritelog.Default().Printf(">>> Entering NewDeltaFIFO(keyFunc=%v,knownObjects=%v)", keyFunc, knownObjects)
 	return NewDeltaFIFOWithOptions(DeltaFIFOOptions{
 		KeyFunction:  keyFunc,
 		KnownObjects: knownObjects,
@@ -273,8 +275,10 @@ func NewDeltaFIFO(keyFunc KeyFunc, knownObjects KeyListerGetter) *DeltaFIFO {
 // NewDeltaFIFOWithOptions returns a Queue which can be used to process changes to
 // items. See also the comment on DeltaFIFO.
 func NewDeltaFIFOWithOptions(opts DeltaFIFOOptions) *DeltaFIFO {
+	logritelog.Default().Printf(">>> Entering NewDeltaFIFOWithOptions(opts=%v)", opts)
 	if opts.KeyFunction == nil {
 		opts.KeyFunction = MetaNamespaceKeyFunc
+		logritelog.Default().Printf("NewDeltaFIFOWithOptions(opts=%v): opts.KeyFunction → %v", opts, opts.KeyFunction)
 	}
 
 	f := &DeltaFIFO{
@@ -291,12 +295,15 @@ func NewDeltaFIFOWithOptions(opts DeltaFIFOOptions) *DeltaFIFO {
 	}
 	if opts.Logger != nil {
 		f.logger = *opts.Logger
+		logritelog.Default().Printf("NewDeltaFIFOWithOptions(opts=%v): f.logger → %v", opts, f.logger)
 	}
 	if name := opts.Name; name != "" {
 		f.name = name
 	}
+	logritelog.Default().Printf("NewDeltaFIFOWithOptions(opts=%v): f.name → %v", opts, f.name)
 	f.logger = klog.LoggerWithName(f.logger, f.name)
 	f.cond.L = &f.lock
+	logritelog.Default().Printf("<<< Exiting NewDeltaFIFOWithOptions(opts=%v)", opts)
 	return f
 }
 
@@ -315,15 +322,19 @@ var (
 
 // Close the queue.
 func (f *DeltaFIFO) Close() {
+	logritelog.Default().Printf(">>> Entering Close()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.closed = true
+	logritelog.Default().Printf("Close(): f.closed → %v", f.closed)
 	f.cond.Broadcast()
+	logritelog.Default().Printf("<<< Exiting Close()")
 }
 
 // KeyOf exposes f's keyFunc, but also detects the key of a Deltas object or
 // DeletedFinalStateUnknown objects.
 func (f *DeltaFIFO) KeyOf(obj interface{}) (string, error) {
+	logritelog.Default().Printf(">>> Entering KeyOf(obj=%v)", obj)
 	if d, ok := obj.(Deltas); ok {
 		if len(d) == 0 {
 			return "", KeyError{obj, ErrZeroLengthDeltasObject}
@@ -331,6 +342,9 @@ func (f *DeltaFIFO) KeyOf(obj interface{}) (string, error) {
 		obj = d.Newest().Object
 	}
 	if d, ok := obj.(DeletedFinalStateUnknown); ok {
+		logritelog.Default().Printf(">>> Entering Newest()")
+		logritelog.Default().Printf("<<< Exiting Newest()")
+	logritelog.Default().Printf("<<< Exiting KeyOf(obj=%v)", obj)
 		return d.Key, nil
 	}
 	return f.keyFunc(obj)
@@ -338,65 +352,81 @@ func (f *DeltaFIFO) KeyOf(obj interface{}) (string, error) {
 
 // Transformer implements the TransformingStore interface.
 func (f *DeltaFIFO) Transformer() TransformFunc {
+	logritelog.Default().Printf(">>> Entering Transformer()")
 	return f.transformer
 }
 
 // HasSynced returns true if an Add/Update/Delete/AddIfNotPresent are called first,
 // or the first batch of items inserted by Replace() has been popped.
 func (f *DeltaFIFO) HasSynced() bool {
+	logritelog.Default().Printf(">>> Entering HasSynced()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting HasSynced()")
 	return f.hasSynced_locked()
 }
 
 // HasSyncedChecker is done if an Add/Update/Delete/AddIfNotPresent are called first,
 // or the first batch of items inserted by Replace() has been popped.
 func (f *DeltaFIFO) HasSyncedChecker() DoneChecker {
+	logritelog.Default().Printf(">>> Entering HasSyncedChecker()")
 	return f
 }
 
 // Name implements [DoneChecker.Name]
 func (f *DeltaFIFO) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return f.name
 }
 
 // Done implements [DoneChecker.Done]
 func (f *DeltaFIFO) Done() <-chan struct{} {
+	logritelog.Default().Printf(">>> Entering Done()")
 	return f.synced
 }
 
 // hasSynced_locked returns the result of a prior checkSynced_locked call.
 func (f *DeltaFIFO) hasSynced_locked() bool {
+	logritelog.Default().Printf(">>> Entering hasSynced_locked()")
 	return f.syncedClosed
 }
 
 // checkSynced_locked checks whether the initial is completed.
 // It must be called whenever populated or initialPopulationCount change.
 func (f *DeltaFIFO) checkSynced_locked() {
+	logritelog.Default().Printf(">>> Entering checkSynced_locked()")
 	synced := f.populated && f.initialPopulationCount == 0
 	if synced && !f.syncedClosed {
 		// Initial sync is complete.
 		f.syncedClosed = true
+		logritelog.Default().Printf("checkSynced_locked(): f.syncedClosed → %v", f.syncedClosed)
 		close(f.synced)
 	}
+	logritelog.Default().Printf("<<< Exiting checkSynced_locked()")
 }
 
 // Add inserts an item, and puts it in the queue. The item is only enqueued
 // if it doesn't already exist in the set.
 func (f *DeltaFIFO) Add(obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering Add(obj=%v)", obj)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.populated = true
+	logritelog.Default().Printf("Add(obj=%v): f.populated → %v", obj, f.populated)
 	f.checkSynced_locked()
+	logritelog.Default().Printf("<<< Exiting Add(obj=%v)", obj)
 	return f.queueActionLocked(Added, obj)
 }
 
 // Update is just like Add, but makes an Updated Delta.
 func (f *DeltaFIFO) Update(obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering Update(obj=%v)", obj)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.populated = true
+	logritelog.Default().Printf("Update(obj=%v): f.populated → %v", obj, f.populated)
 	f.checkSynced_locked()
+	logritelog.Default().Printf("<<< Exiting Update(obj=%v)", obj)
 	return f.queueActionLocked(Updated, obj)
 }
 
@@ -406,13 +436,16 @@ func (f *DeltaFIFO) Update(obj interface{}) error {
 // method `f.knownObjects`, if not nil, provides (via GetByKey)
 // _additional_ objects that are considered to already exist.
 func (f *DeltaFIFO) Delete(obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering Delete(obj=%v)", obj)
 	id, err := f.KeyOf(obj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in Delete(obj=%v): %v", obj, err)
 		return KeyError{obj, err}
 	}
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.populated = true
+	logritelog.Default().Printf("Delete(obj=%v): f.populated → %v", obj, f.populated)
 	f.checkSynced_locked()
 	if f.knownObjects == nil {
 		if _, exists := f.items[id]; !exists {
@@ -435,12 +468,14 @@ func (f *DeltaFIFO) Delete(obj interface{}) error {
 	}
 
 	// exist in items and/or KnownObjects
+	logritelog.Default().Printf("<<< Exiting Delete(obj=%v)", obj)
 	return f.queueActionLocked(Deleted, obj)
 }
 
 // re-listing and watching can deliver the same update multiple times in any
 // order. This will combine the most recent two deltas if they are the same.
 func dedupDeltas(deltas Deltas) Deltas {
+	logritelog.Default().Printf(">>> Entering dedupDeltas(deltas=%v)", deltas)
 	n := len(deltas)
 	if n < 2 {
 		return deltas
@@ -449,6 +484,7 @@ func dedupDeltas(deltas Deltas) Deltas {
 	b := &deltas[n-2]
 	if out := isDup(a, b); out != nil {
 		deltas[n-2] = *out
+	logritelog.Default().Printf("<<< Exiting dedupDeltas(deltas=%v)", deltas)
 		return deltas[:n-1]
 	}
 	return deltas
@@ -458,7 +494,9 @@ func dedupDeltas(deltas Deltas) Deltas {
 // Otherwise, returns nil.
 // TODO: is there anything other than deletions that need deduping?
 func isDup(a, b *Delta) *Delta {
+	logritelog.Default().Printf(">>> Entering isDup(a=%v,b=%v)", a, b)
 	if out := isDeletionDup(a, b); out != nil {
+	logritelog.Default().Printf("<<< Exiting isDup(a=%v,b=%v)", a, b)
 		return out
 	}
 	// TODO: Detect other duplicate situations? Are there any?
@@ -467,11 +505,13 @@ func isDup(a, b *Delta) *Delta {
 
 // keep the one with the most information if both are deletions.
 func isDeletionDup(a, b *Delta) *Delta {
+	logritelog.Default().Printf(">>> Entering isDeletionDup(a=%v,b=%v)", a, b)
 	if b.Type != Deleted || a.Type != Deleted {
 		return nil
 	}
 	// Do more sophisticated checks, or is this sufficient?
 	if _, ok := b.Object.(DeletedFinalStateUnknown); ok {
+	logritelog.Default().Printf("<<< Exiting isDeletionDup(a=%v,b=%v)", a, b)
 		return a
 	}
 	return b
@@ -480,6 +520,7 @@ func isDeletionDup(a, b *Delta) *Delta {
 // queueActionLocked appends to the delta list for the object.
 // Caller must lock first.
 func (f *DeltaFIFO) queueActionLocked(actionType DeltaType, obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering queueActionLocked(actionType=%v,obj=%v)", actionType, obj)
 	return f.queueActionInternalLocked(actionType, actionType, obj)
 }
 
@@ -489,8 +530,10 @@ func (f *DeltaFIFO) queueActionLocked(actionType DeltaType, obj interface{}) err
 // ignore emitDeltaTypeReplaced.
 // Caller must lock first.
 func (f *DeltaFIFO) queueActionInternalLocked(actionType, internalActionType DeltaType, obj interface{}) error {
+	logritelog.Default().Printf(">>> Entering queueActionInternalLocked(actionType=%v,internalActionType=%v,obj=%v)", actionType, internalActionType, obj)
 	id, err := f.KeyOf(obj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in queueActionInternalLocked(actionType=%v,internalActionType=%v,obj=%v): %v", actionType, internalActionType, obj, err)
 		return KeyError{obj, err}
 	}
 
@@ -519,6 +562,7 @@ func (f *DeltaFIFO) queueActionInternalLocked(actionType, internalActionType Del
 	newDeltas := append(oldDeltas, Delta{actionType, obj})
 	newDeltas = dedupDeltas(newDeltas)
 
+	logritelog.Default().Printf("queueActionInternalLocked(actionType=%v,internalActionType=%v,obj=%v): newDeltas → %v", actionType, internalActionType, obj, newDeltas)
 	if len(newDeltas) > 0 {
 		if _, exists := f.items[id]; !exists {
 			f.queue = append(f.queue, id)
@@ -535,6 +579,8 @@ func (f *DeltaFIFO) queueActionInternalLocked(actionType, internalActionType Del
 		}
 		utilruntime.HandleErrorWithLogger(f.logger, nil, "Impossible dedupDeltas, breaking invariant by storing empty Deltas", "id", id, "oldDeltas", oldDeltas, "obj", obj)
 		f.items[id] = newDeltas
+		logritelog.Default().Printf("queueActionInternalLocked(actionType=%v,internalActionType=%v,obj=%v): id → %v", actionType, internalActionType, obj, id)
+	logritelog.Default().Printf("<<< Exiting queueActionInternalLocked(actionType=%v,internalActionType=%v,obj=%v)", actionType, internalActionType, obj)
 		return fmt.Errorf("Impossible dedupDeltas for id=%q: oldDeltas=%#+v, obj=%#+v; broke DeltaFIFO invariant by storing empty Deltas", id, oldDeltas, obj)
 	}
 	return nil
@@ -542,8 +588,10 @@ func (f *DeltaFIFO) queueActionInternalLocked(actionType, internalActionType Del
 
 // IsClosed checks if the queue is closed
 func (f *DeltaFIFO) IsClosed() bool {
+	logritelog.Default().Printf(">>> Entering IsClosed()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting IsClosed()")
 	return f.closed
 }
 
@@ -560,6 +608,7 @@ func (f *DeltaFIFO) IsClosed() bool {
 // Pop returns a 'Deltas', which has a complete list of all the things
 // that happened to the object (deltas) while it was sitting in the queue.
 func (f *DeltaFIFO) Pop(process PopProcessFunc) (interface{}, error) {
+	logritelog.Default().Printf(">>> Entering Pop(process=%v)", process)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	for {
@@ -576,6 +625,7 @@ func (f *DeltaFIFO) Pop(process PopProcessFunc) (interface{}, error) {
 		isInInitialList := !f.hasSynced_locked()
 		id := f.queue[0]
 		f.queue = f.queue[1:]
+		logritelog.Default().Printf("Pop(process=%v): f.queue → %v", process, f.queue)
 		depth := len(f.queue)
 		if f.initialPopulationCount > 0 {
 			f.initialPopulationCount--
@@ -603,6 +653,7 @@ func (f *DeltaFIFO) Pop(process PopProcessFunc) (interface{}, error) {
 		err := process(item, isInInitialList)
 		// Don't need to copyDeltas here, because we're transferring
 		// ownership to the caller.
+		logritelog.Default().Printf("<<< Exiting Pop(process=%v)", process)
 		return item, err
 	}
 }
@@ -617,6 +668,7 @@ func (f *DeltaFIFO) Pop(process PopProcessFunc) (interface{}, error) {
 // the one present in the last delta in `f.items`. If there is no delta for K
 // in `f.items`, it is the object in `f.knownObjects`
 func (f *DeltaFIFO) Replace(list []interface{}, _ string) error {
+	logritelog.Default().Printf(">>> Entering Replace(list=%v)", list)
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	keys := make(sets.Set[string], len(list))
@@ -625,12 +677,14 @@ func (f *DeltaFIFO) Replace(list []interface{}, _ string) error {
 	action := Sync
 	if f.emitDeltaTypeReplaced {
 		action = Replaced
+		logritelog.Default().Printf("Replace(list=%v): action → %v", list, action)
 	}
 
 	// Add Sync/Replaced action for each new item.
 	for _, item := range list {
 		key, err := f.KeyOf(item)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in Replace(list=%v): %v", list, err)
 			return KeyError{item, err}
 		}
 		keys.Insert(key)
@@ -651,6 +705,7 @@ func (f *DeltaFIFO) Replace(list []interface{}, _ string) error {
 		var deletedObj interface{}
 		if n := oldItem.Newest(); n != nil {
 			deletedObj = n.Object
+			logritelog.Default().Printf("Replace(list=%v): deletedObj → %v", list, deletedObj)
 
 			// if the previous object is a DeletedFinalStateUnknown, we have to extract the actual Object
 			if d, ok := deletedObj.(DeletedFinalStateUnknown); ok {
@@ -691,10 +746,12 @@ func (f *DeltaFIFO) Replace(list []interface{}, _ string) error {
 
 	if !f.populated {
 		f.populated = true
+		logritelog.Default().Printf("Replace(list=%v): f.populated → %v", list, f.populated)
 		f.initialPopulationCount = keys.Len() + queuedDeletions
 		f.checkSynced_locked()
 	}
 
+	logritelog.Default().Printf("<<< Exiting Replace(list=%v)", list)
 	return nil
 }
 
@@ -702,6 +759,7 @@ func (f *DeltaFIFO) Replace(list []interface{}, _ string) error {
 // `f.knownObjects` whose key is not already queued for processing.
 // If `f.knownObjects` is `nil` then Resync does nothing.
 func (f *DeltaFIFO) Resync() error {
+	logritelog.Default().Printf(">>> Entering Resync()")
 	f.lock.Lock()
 	defer f.lock.Unlock()
 
@@ -715,10 +773,12 @@ func (f *DeltaFIFO) Resync() error {
 			return err
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Resync()")
 	return nil
 }
 
 func (f *DeltaFIFO) syncKeyLocked(key string) error {
+	logritelog.Default().Printf(">>> Entering syncKeyLocked(key=%v)", key)
 	obj, exists, err := f.knownObjects.GetByKey(key)
 	if err != nil {
 		utilruntime.HandleErrorWithLogger(f.logger, err, "Unexpected error during lookup, unable to queue object for sync", "key", key)
@@ -734,6 +794,7 @@ func (f *DeltaFIFO) syncKeyLocked(key string) error {
 	// doesn't trigger changing the underlying store <knownObjects>.
 	id, err := f.KeyOf(obj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in syncKeyLocked(key=%v): %v", key, err)
 		return KeyError{obj, err}
 	}
 	if len(f.items[id]) > 0 {
@@ -741,6 +802,7 @@ func (f *DeltaFIFO) syncKeyLocked(key string) error {
 	}
 
 	if err := f.queueActionLocked(Sync, obj); err != nil {
+	logritelog.Default().Printf("<<< Exiting syncKeyLocked(key=%v)", key)
 		return fmt.Errorf("couldn't queue object: %v", err)
 	}
 	return nil
@@ -766,7 +828,9 @@ type KeyGetter interface {
 // Oldest is a convenience function that returns the oldest delta, or
 // nil if there are no deltas.
 func (d Deltas) Oldest() *Delta {
+	logritelog.Default().Printf(">>> Entering Oldest()")
 	if len(d) > 0 {
+	logritelog.Default().Printf("<<< Exiting Oldest()")
 		return &d[0]
 	}
 	return nil
@@ -785,8 +849,10 @@ func (d Deltas) Newest() *Delta {
 // the objects in the slice. This allows Get/List to return an object that we
 // know won't be clobbered by a subsequent modifications.
 func copyDeltas(d Deltas) Deltas {
+	logritelog.Default().Printf(">>> Entering copyDeltas(d=%v)", d)
 	d2 := make(Deltas, len(d))
 	copy(d2, d)
+	logritelog.Default().Printf("<<< Exiting copyDeltas(d=%v)", d)
 	return d2
 }
 

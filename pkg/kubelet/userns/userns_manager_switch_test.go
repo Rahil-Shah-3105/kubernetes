@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package userns
+import logritelog "log"
 
 import (
 	"testing"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestMakeUserNsManagerSwitch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeUserNsManagerSwitch(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	// Create the manager with the feature gate enabled, to record some pods on disk.
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, true)
@@ -68,9 +70,11 @@ func TestMakeUserNsManagerSwitch(t *testing.T) {
 		ok := m2.podAllocated(pod)
 		assert.False(t, ok, "pod %q should not be allocated", pod)
 	}
+	logritelog.Default().Printf("<<< Exiting TestMakeUserNsManagerSwitch(t=%v)", t)
 }
 
 func TestGetOrCreateUserNamespaceMappingsSwitch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetOrCreateUserNamespaceMappingsSwitch(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	// Enable the feature gate to create some pods on disk.
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, true)
@@ -108,9 +112,11 @@ func TestGetOrCreateUserNamespaceMappingsSwitch(t *testing.T) {
 		assert.NoError(t, err, "failed to record userns range for pod %v", podUID)
 		assert.Nil(t, userns, "userns range should be nil for pod %v", podUID)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetOrCreateUserNamespaceMappingsSwitch(t=%v)", t)
 }
 
 func TestCleanupOrphanedPodUsernsAllocationsSwitch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCleanupOrphanedPodUsernsAllocationsSwitch(t=%v)", t)
 	logger, ctx := ktesting.NewTestContext(t)
 	// Enable the feature gate to create some pods on disk.
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, true)
@@ -139,9 +145,11 @@ func TestCleanupOrphanedPodUsernsAllocationsSwitch(t *testing.T) {
 	err = m.CleanupOrphanedPodUsernsAllocations(ctx, nil, nil)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestCleanupOrphanedPodUsernsAllocationsSwitch(t=%v): err → %v", t, err)
 	// The feature gate is off, no pods should be allocated.
 	for _, pod := range append(listPods, pods...) {
 		ok := m.podAllocated(pod)
 		assert.False(t, ok, "pod %q should not be allocated", pod)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCleanupOrphanedPodUsernsAllocationsSwitch(t=%v)", t)
 }

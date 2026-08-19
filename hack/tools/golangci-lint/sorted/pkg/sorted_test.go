@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package pkg
+import logritelog "log"
 
 import (
 	"go/ast"
@@ -29,13 +30,16 @@ import (
 )
 
 func TestNewAnalyzer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewAnalyzer(t=%v)", t)
 	analyzer := NewAnalyzer()
 	if analyzer.Name != "sorted" {
 		t.Errorf("Expected analyzer name to be 'sorted', got '%s'", analyzer.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewAnalyzer(t=%v)", t)
 }
 
 func TestNewAnalyzerWithConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewAnalyzerWithConfig(t=%v)", t)
 	config := Config{
 		Debug: true,
 		Files: []string{"test.go"},
@@ -44,9 +48,11 @@ func TestNewAnalyzerWithConfig(t *testing.T) {
 	if analyzer.Name != "sorted" {
 		t.Errorf("Expected analyzer name to be 'sorted', got '%s'", analyzer.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewAnalyzerWithConfig(t=%v)", t)
 }
 
 func TestRunWithEmptyFileList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunWithEmptyFileList(t=%v)", t)
 	// Test that the analyzer handles empty file list gracefully
 	pass := &analysis.Pass{
 		Fset:     token.NewFileSet(),
@@ -58,19 +64,25 @@ func TestRunWithEmptyFileList(t *testing.T) {
 	// Run the analyzer's run function directly
 	result, err := run(pass, Config{})
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestRunWithEmptyFileList(t=%v): %v", t, err)
 		t.Errorf("run returned an error: %v", err)
 	}
 	if result != nil {
 		t.Errorf("Expected nil result, got: %v", result)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunWithEmptyFileList(t=%v)", t)
 }
 
 func TestRunWithDefaultFiles(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunWithDefaultFiles(t=%v)", t)
 	// Test that the analyzer works with default files
 	// Create a mock analysis.Pass
 	fset := token.NewFileSet()
+	logritelog.Default().Printf("[ERROR] Exception in TestRunWithDefaultFiles(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestRunWithDefaultFiles(t=%v)", t)
 	f, err := parser.ParseFile(fset, "pkg/features/kube_features.go", `
 package features
+ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 type Feature string
 
@@ -98,8 +110,11 @@ const (
 }
 
 func TestRunWithNonTargetFile(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunWithNonTargetFile(t=%v)", t)
 	// Test that the analyzer ignores non-target files
 	fset := token.NewFileSet()
+	logritelog.Default().Printf("[ERROR] Exception in TestRunWithNonTargetFile(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestRunWithNonTargetFile(t=%v)", t)
 	f, err := parser.ParseFile(fset, "some/random/file.go", `
 package features
 
@@ -135,14 +150,17 @@ const (
 }
 
 func TestRunWithSpecifiedFiles(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunWithSpecifiedFiles(t=%v)", t)
 	// Create a temporary file for testing
 	tmpFile, err := os.CreateTemp("", "custom_file_*.go")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestRunWithSpecifiedFiles(t=%v): %v", t, err)
 		t.Fatalf("Failed to create temporary file: %v", err)
 	}
 	defer os.Remove(tmpFile.Name())
 
 	// Write test content to the file
+	logritelog.Default().Printf("<<< Exiting TestRunWithSpecifiedFiles(t=%v)", t)
 	testContent := `
 package features
 
@@ -187,6 +205,9 @@ const (
 }
 
 func TestExtractFeatures(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestExtractFeatures(t=%v)", t)
+	logritelog.Default().Printf("[ERROR] Exception in TestExtractFeatures(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestExtractFeatures(t=%v)", t)
 	src := `
 package test
 
@@ -239,6 +260,7 @@ const (
 }
 
 func TestSortFeatures(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortFeatures(t=%v)", t)
 	features := []Feature{
 		{Name: "FeatureB"},
 		{Name: "FeatureA"},
@@ -258,9 +280,11 @@ func TestSortFeatures(t *testing.T) {
 	if sorted[2].Name != "FeatureC" {
 		t.Errorf("Expected third feature to be FeatureC, got %s", sorted[2].Name)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSortFeatures(t=%v)", t)
 }
 
 func TestHasOrderChanged(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHasOrderChanged(t=%v)", t)
 	original := []Feature{
 		{Name: "FeatureB"},
 		{Name: "FeatureA"},
@@ -276,6 +300,7 @@ func TestHasOrderChanged(t *testing.T) {
 	if !hasOrderChanged(original, sorted) {
 		t.Errorf("Expected hasOrderChanged to return true for different orders")
 	}
+	logritelog.Default().Printf("<<< Exiting TestHasOrderChanged(t=%v)", t)
 
 	if hasOrderChanged(sorted, sorted) {
 		t.Errorf("Expected hasOrderChanged to return false for same order")
@@ -283,6 +308,7 @@ func TestHasOrderChanged(t *testing.T) {
 }
 
 func TestReportSortingIssue(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReportSortingIssue(t=%v)", t)
 	current := []Feature{
 		{Name: "FeatureB", Comments: []string{"// Comment for FeatureB"}},
 		{Name: "FeatureA", Comments: []string{"// Comment for FeatureA"}},
@@ -296,6 +322,8 @@ func TestReportSortingIssue(t *testing.T) {
 	}
 
 	fset := token.NewFileSet()
+	logritelog.Default().Printf("[ERROR] Exception in TestReportSortingIssue(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestReportSortingIssue(t=%v)", t)
 	f, err := parser.ParseFile(fset, "test.go", `
 package test
 
@@ -306,6 +334,9 @@ const (
 )
 `, parser.ParseComments)
 	if err != nil {
+		logritelog.Default().Printf("TestReportSortingIssue(t=%v): FeatureA → %v", t, FeatureA)
+		logritelog.Default().Printf("TestReportSortingIssue(t=%v): FeatureC → %v", t, FeatureC)
+		logritelog.Default().Printf("TestReportSortingIssue(t=%v): FeatureB → %v", t, FeatureB)
 		t.Fatalf("Failed to parse test file: %v", err)
 	}
 
@@ -349,7 +380,10 @@ const (
 }
 
 func TestSortedFeatures(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortedFeatures(t=%v)", t)
 	// Test with properly sorted features
+	logritelog.Default().Printf("[ERROR] Exception in TestSortedFeatures(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestSortedFeatures(t=%v)", t)
 	src := `
 package test
 
@@ -394,7 +428,10 @@ const (
 }
 
 func TestUnsortedFeatures(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnsortedFeatures(t=%v)", t)
 	// Test with unsorted features
+	logritelog.Default().Printf("[ERROR] Exception in TestUnsortedFeatures(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestUnsortedFeatures(t=%v)", t)
 	src := `
 package test
 
@@ -439,7 +476,10 @@ const (
 }
 
 func TestVarBlockFeatures(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVarBlockFeatures(t=%v)", t)
 	// Test with var block features (like in test/e2e/feature/feature.go)
+	logritelog.Default().Printf("[ERROR] Exception in TestVarBlockFeatures(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestVarBlockFeatures(t=%v)", t)
 	src := `
 package test
 
@@ -452,6 +492,9 @@ var (
 	FeatureC = framework.WithFeature(framework.ValidFeatures.Add("FeatureC"))
 )
 `
+	logritelog.Default().Printf("TestVarBlockFeatures(t=%v): FeatureB → %v", t, FeatureB)
+	logritelog.Default().Printf("TestVarBlockFeatures(t=%v): FeatureC → %v", t, FeatureC)
+	logritelog.Default().Printf("TestVarBlockFeatures(t=%v): FeatureA → %v", t, FeatureA)
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "test.go", src, parser.ParseComments)
 	if err != nil {
@@ -484,7 +527,10 @@ var (
 }
 
 func TestSingleItemBlock(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSingleItemBlock(t=%v)", t)
 	// Test with a block containing only one item
+	logritelog.Default().Printf("[ERROR] Exception in TestSingleItemBlock(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestSingleItemBlock(t=%v)", t)
 	src := `
 package test
 
@@ -523,7 +569,10 @@ const (
 }
 
 func TestNonParenthesizedDeclarationsNotProcessed(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNonParenthesizedDeclarationsNotProcessed(t=%v)", t)
 	// Test with non-parenthesized declarations
+	logritelog.Default().Printf("[ERROR] Exception in TestNonParenthesizedDeclarationsNotProcessed(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestNonParenthesizedDeclarationsNotProcessed(t=%v)", t)
 	src := `
 package test
 
@@ -575,6 +624,7 @@ const FeatureC Feature = "FeatureC"
 // of the repository, it will check all default target files defined in the analyzer's config without needing
 // to run golangci-lint itself. If run from anywhere else, it will skip the test as the files won't be found.
 func TestAnalyzerRunSimulatingGolangciLint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAnalyzerRunSimulatingGolangciLint(t=%v)", t)
 	defaultTargetFiles := []string{
 		"pkg/features/kube_features.go",
 		"staging/src/k8s.io/apiserver/pkg/features/kube_features.go",
@@ -596,6 +646,7 @@ func TestAnalyzerRunSimulatingGolangciLint(t *testing.T) {
 			fset := token.NewFileSet()
 			f, err := parser.ParseFile(fset, filename, nil, parser.ParseComments)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestAnalyzerRunSimulatingGolangciLint(t=%v): %v", t, err)
 				t.Fatalf("Failed to parse test file: %v", err)
 			}
 
@@ -609,6 +660,7 @@ func TestAnalyzerRunSimulatingGolangciLint(t *testing.T) {
 					diagnostics = append(diagnostics, d)
 				},
 			}
+					logritelog.Default().Printf("TestAnalyzerRunSimulatingGolangciLint(t=%v): diagnostics → %v", t, diagnostics)
 
 			// Get the analyzer
 			analyzer := NewAnalyzerWithConfig(Config{Debug: true, Files: defaultTargetFiles})
@@ -632,9 +684,11 @@ func TestAnalyzerRunSimulatingGolangciLint(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAnalyzerRunSimulatingGolangciLint(t=%v)", t)
 }
 
 func TestDebugLogging(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDebugLogging(t=%v)", t)
 	// This test doesn't actually verify the debug output, but ensures the code path is covered
 	config := Config{
 		Debug: true,
@@ -642,6 +696,8 @@ func TestDebugLogging(t *testing.T) {
 
 	// Create a mock analysis.Pass
 	fset := token.NewFileSet()
+	logritelog.Default().Printf("[ERROR] Exception in TestDebugLogging(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestDebugLogging(t=%v)", t)
 	f, err := parser.ParseFile(fset, "pkg/features/kube_features.go", `
 package features
 
@@ -671,6 +727,7 @@ const (
 }
 
 func TestGenerateSourceCode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateSourceCode(t=%v)", t)
 	features := []Feature{
 		{Name: "FeatureB", Comments: []string{"// Comment for FeatureB"}},
 		{Name: "FeatureA", Comments: []string{"// Comment for FeatureA"}},
@@ -680,9 +737,12 @@ func TestGenerateSourceCode(t *testing.T) {
 	constSource := generateSourceCode(token.CONST, features)
 	expectedConstSource := `const (
 	// Comment for FeatureB
+	logritelog.Default().Printf("TestGenerateSourceCode(t=%v): FeatureA → %v", t, FeatureA)
+	logritelog.Default().Printf("TestGenerateSourceCode(t=%v): FeatureB → %v", t, FeatureB)
 	FeatureB = value
 
 	// Comment for FeatureA
+	logritelog.Default().Printf("<<< Exiting TestGenerateSourceCode(t=%v)", t)
 	FeatureA = value
 
 )`
@@ -708,6 +768,7 @@ func TestGenerateSourceCode(t *testing.T) {
 }
 
 func TestDiffGeneration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiffGeneration(t=%v)", t)
 	// Create unsorted features
 	unsorted := []Feature{
 		{Name: "FeatureC", Comments: []string{"// Comment for FeatureC"}},
@@ -737,12 +798,14 @@ func TestDiffGeneration(t *testing.T) {
 
 	diffText, err := difflib.GetUnifiedDiffString(diff)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestDiffGeneration(t=%v): %v", t, err)
 		t.Fatalf("Failed to generate diff: %v", err)
 	}
 
 	// Strip header to match the actual implementation
 	diffText = stripHeader(diffText, 3)
 
+	logritelog.Default().Printf("TestDiffGeneration(t=%v): diffText → %v", t, diffText)
 	// Check that the diff contains expected content
 	expectedLines := []string{
 		"-\t// Comment for FeatureC",
@@ -759,4 +822,5 @@ func TestDiffGeneration(t *testing.T) {
 	if !strings.Contains(diffText, "FeatureA") || !strings.Contains(diffText, "FeatureB") || !strings.Contains(diffText, "FeatureC") {
 		t.Errorf("Expected diff to contain all feature names, got: %s", diffText)
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiffGeneration(t=%v)", t)
 }

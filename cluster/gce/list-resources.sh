@@ -42,12 +42,14 @@ fi
 # GREP_REGEX is applied to the output of gcloud if set
 GREP_REGEX=""
 function gcloud-list() {
+echo ">>> Entering gcloud()" >&2
   local -r group=$1
   local -r resource=$2
   local -r filter=${3:-}
   echo -e "\n\n[ ${group} ${resource} ]"
   local attempt=1
   local result=""
+echo "gcloud(): result → $result" >&2
   while true; do
     if result=$(gcloud "${group}" "${resource}" list --project="${PROJECT}" ${filter:+--filter="$filter"} "${@:4}"); then
       if [[ -n "${GREP_REGEX:-}" ]]; then
@@ -64,6 +66,7 @@ function gcloud-list() {
     fi
     sleep $((5 * attempt))
   done
+echo "<<< Exiting gcloud()" >&2
 }
 
 echo "Project: ${PROJECT}"
