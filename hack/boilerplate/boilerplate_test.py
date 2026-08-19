@@ -21,6 +21,8 @@ import unittest
 from io import StringIO
 
 import boilerplate
+import logging
+logger = logging.getLogger(__name__)
 
 class TestBoilerplate(unittest.TestCase):
     """
@@ -30,8 +32,15 @@ class TestBoilerplate(unittest.TestCase):
     """
 
     def test_boilerplate(self):
+        logger.debug(">>> Entering test_boilerplate()")
         os.chdir("test/")
 
+        logger.debug("test_boilerplate(): boilerplate_dir → %s", boilerplate_dir)
+        logger.debug("test_boilerplate(): rootdir → %s", rootdir)
+        logger.debug("test_boilerplate(self=%s): filenames → %s", self, filenames)
+        logger.debug("test_boilerplate(self=%s): rootdir → %s", self, rootdir)
+        logger.debug("test_boilerplate(self=%s): boilerplate_dir → %s", self, boilerplate_dir)
+        logger.debug("test_boilerplate(self=%s): verbose → %s", self, verbose)
         class Args:
             filenames = []
             rootdir = "."
@@ -40,14 +49,22 @@ class TestBoilerplate(unittest.TestCase):
 
         # capture stdout
         old_stdout = sys.stdout
+        logger.debug("test_boilerplate(self=%s): old_stdout → %s", self, old_stdout)
         sys.stdout = StringIO()
 
         boilerplate.args = Args
+        logger.debug("test_boilerplate(self=%s): boilerplate.args → %s", self, boilerplate.args)
         ret = boilerplate.main()
+        logger.debug("test_boilerplate(self=%s): ret → %s", self, ret)
+        logger.debug("test_boilerplate(): ret → %s", ret)
         self.assertEqual(ret, 0)
 
         output = sorted(sys.stdout.getvalue().split())
+        logger.debug("test_boilerplate(self=%s): output → %s", self, output)
+        logger.debug("test_boilerplate(): output → %s", output)
 
         sys.stdout = old_stdout
+        logger.debug("test_boilerplate(self=%s): sys.stdout → %s", self, sys.stdout)
 
+        logger.debug("<<< Exiting test_boilerplate()")
         self.assertEqual(output, ["././fail.go", "././fail.py", "././fail_2026.go"])

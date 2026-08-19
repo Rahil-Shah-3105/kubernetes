@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package scheduler
+import logritelog "log"
 
 import (
 	"context"
@@ -75,10 +76,13 @@ import (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	metrics.Register()
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func TestSchedulerCreation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSchedulerCreation(t=%v)", t)
 	invalidRegistry := map[string]frameworkruntime.PluginFactory{
 		defaultbinder.Name: defaultbinder.New,
 	}
@@ -232,6 +236,7 @@ func TestSchedulerCreation(t *testing.T) {
 				return
 			}
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestSchedulerCreation(t=%v): %v", t, err)
 				t.Fatalf("Failed to create scheduler: %v", err)
 			}
 
@@ -240,6 +245,7 @@ func TestSchedulerCreation(t *testing.T) {
 			for name := range s.Profiles {
 				profiles = append(profiles, name)
 			}
+				logritelog.Default().Printf("TestSchedulerCreation(t=%v): profiles → %v", t, profiles)
 			sort.Strings(profiles)
 			if diff := cmp.Diff(tc.wantProfiles, profiles); diff != "" {
 				t.Errorf("unexpected profiles (-want, +got):\n%s", diff)
@@ -252,6 +258,7 @@ func TestSchedulerCreation(t *testing.T) {
 				for _, e := range s.Extenders {
 					extenders = append(extenders, e.Name())
 				}
+					logritelog.Default().Printf("TestSchedulerCreation(t=%v): extenders → %v", t, extenders)
 				if diff := cmp.Diff(tc.wantExtenders, extenders); diff != "" {
 					t.Errorf("unexpected extenders (-want, +got):\n%s", diff)
 				}
@@ -274,13 +281,16 @@ func TestSchedulerCreation(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSchedulerCreation(t=%v)", t)
 }
 
 func TestFailureHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFailureHandler(t=%v)", t)
 	metrics.Register()
 	testPod := st.MakePod().Name("test-pod").Namespace(v1.NamespaceDefault).Obj()
 	testPodUpdated := testPod.DeepCopy()
 	testPodUpdated.Labels = map[string]string{"foo": ""}
+	logritelog.Default().Printf("TestFailureHandler(t=%v): testPodUpdated.Labels → %v", t, testPodUpdated.Labels)
 
 	tests := []struct {
 		name                       string
@@ -325,6 +335,7 @@ func TestFailureHandler(t *testing.T) {
 					apiDispatcher.Run(logger)
 					defer apiDispatcher.Close()
 				}
+					logritelog.Default().Printf("TestFailureHandler(t=%v): apiDispatcher → %v", t, apiDispatcher)
 
 				recorder := metrics.NewMetricsAsyncRecorder(3, 20*time.Microsecond, ctx.Done())
 				queue := internalqueue.NewPriorityQueue(nil, informerFactory, internalqueue.WithClock(testingclock.NewFakeClock(time.Now())), internalqueue.WithMetricsRecorder(recorder), internalqueue.WithAPIDispatcher(apiDispatcher))
@@ -351,6 +362,7 @@ func TestFailureHandler(t *testing.T) {
 
 				s, schedFramework, err := initScheduler(ctx, schedulerCache, queue, apiDispatcher, client, informerFactory)
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in TestFailureHandler(t=%v): %v", t, err)
 					t.Fatal(err)
 				}
 
@@ -374,9 +386,11 @@ func TestFailureHandler(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestFailureHandler(t=%v)", t)
 }
 
 func TestFailureHandler_PodAlreadyBound(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFailureHandler_PodAlreadyBound(t=%v)", t)
 	for _, asyncAPICallsEnabled := range []bool{true, false} {
 		t.Run(fmt.Sprintf("Async API calls enabled: %v", asyncAPICallsEnabled), func(t *testing.T) {
 			logger, ctx := ktesting.NewTestContext(t)
@@ -400,6 +414,7 @@ func TestFailureHandler_PodAlreadyBound(t *testing.T) {
 				apiDispatcher.Run(logger)
 				defer apiDispatcher.Close()
 			}
+				logritelog.Default().Printf("TestFailureHandler_PodAlreadyBound(t=%v): apiDispatcher → %v", t, apiDispatcher)
 
 			queue := internalqueue.NewPriorityQueue(nil, informerFactory, internalqueue.WithClock(testingclock.NewFakeClock(time.Now())), internalqueue.WithAPIDispatcher(apiDispatcher))
 			schedulerCache := internalcache.New(ctx, apiDispatcher, false, false)
@@ -409,6 +424,7 @@ func TestFailureHandler_PodAlreadyBound(t *testing.T) {
 
 			s, schedFramework, err := initScheduler(ctx, schedulerCache, queue, apiDispatcher, client, informerFactory)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestFailureHandler_PodAlreadyBound(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 
@@ -421,10 +437,12 @@ func TestFailureHandler_PodAlreadyBound(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFailureHandler_PodAlreadyBound(t=%v)", t)
 }
 
 // TestWithPercentageOfNodesToScore tests scheduler's PercentageOfNodesToScore is set correctly.
 func TestWithPercentageOfNodesToScore(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWithPercentageOfNodesToScore(t=%v)", t)
 	tests := []struct {
 		name                           string
 		percentageOfNodesToScoreConfig *int32
@@ -459,6 +477,7 @@ func TestWithPercentageOfNodesToScore(t *testing.T) {
 				WithPercentageOfNodesToScore(tt.percentageOfNodesToScoreConfig),
 			)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestWithPercentageOfNodesToScore(t=%v): %v", t, err)
 				t.Fatalf("Failed to create scheduler: %v", err)
 			}
 			if sched.percentageOfNodesToScore != tt.wantedPercentageOfNodesToScore {
@@ -466,11 +485,13 @@ func TestWithPercentageOfNodesToScore(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWithPercentageOfNodesToScore(t=%v)", t)
 }
 
 // getPodFromPriorityQueue is the function used in the TestDefaultErrorFunc test to get
 // the specific pod from the given priority queue. It returns the found pod in the priority queue.
 func getPodFromPriorityQueue(queue *internalqueue.PriorityQueue, pod *v1.Pod) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering getPodFromPriorityQueue(queue=%v,pod=%v)", queue, pod)
 	podList, _ := queue.PendingPods()
 	if len(podList) == 0 {
 		return nil
@@ -478,6 +499,7 @@ func getPodFromPriorityQueue(queue *internalqueue.PriorityQueue, pod *v1.Pod) *v
 
 	queryPodKey, err := cache.MetaNamespaceKeyFunc(pod)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in getPodFromPriorityQueue(queue=%v,pod=%v): %v", queue, pod, err)
 		return nil
 	}
 
@@ -492,11 +514,13 @@ func getPodFromPriorityQueue(queue *internalqueue.PriorityQueue, pod *v1.Pod) *v
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting getPodFromPriorityQueue(queue=%v,pod=%v)", queue, pod)
 	return nil
 }
 
 func initScheduler(ctx context.Context, cache internalcache.Cache, queue internalqueue.SchedulingQueue, apiDispatcher *apidispatcher.APIDispatcher,
 	client kubernetes.Interface, informerFactory informers.SharedInformerFactory) (*Scheduler, framework.Framework, error) {
+	logritelog.Default().Printf(">>> Entering initScheduler(ctx=%v,cache=%v,queue=%v,apiDispatcher=%v,client=%v,informerFactory=%v)", ctx, cache, queue, apiDispatcher, client, informerFactory)
 	logger := klog.FromContext(ctx)
 	registerPluginFuncs := []tf.RegisterPluginFunc{
 		tf.RegisterQueueSortPlugin(queuesort.Name, queuesort.New),
@@ -514,6 +538,7 @@ func initScheduler(ctx context.Context, cache internalcache.Cache, queue interna
 		frameworkruntime.WithWaitingPods(waitingPods),
 	)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in initScheduler(ctx=%v,cache=%v,queue=%v,apiDispatcher=%v,client=%v,informerFactory=%v): %v", ctx, cache, queue, apiDispatcher, client, informerFactory, err)
 		return nil, nil, err
 	}
 	if apiDispatcher != nil {
@@ -531,10 +556,12 @@ func initScheduler(ctx context.Context, cache internalcache.Cache, queue interna
 	}
 	s.applyDefaultHandlers()
 
+	logritelog.Default().Printf("<<< Exiting initScheduler(ctx=%v,cache=%v,queue=%v,apiDispatcher=%v,client=%v,informerFactory=%v)", ctx, cache, queue, apiDispatcher, client, informerFactory)
 	return s, fwk, nil
 }
 
 func TestInitPluginsWithIndexers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitPluginsWithIndexers(t=%v)", t)
 	tests := []struct {
 		name string
 		// the plugin registration ordering must not matter, being map traversal random
@@ -607,6 +634,7 @@ func TestInitPluginsWithIndexers(t *testing.T) {
 					tf.RegisterFilterPlugin(name, entrypoint),
 				)
 			}
+				logritelog.Default().Printf("TestInitPluginsWithIndexers(t=%v): registerPluginFuncs → %v", t, registerPluginFuncs)
 			// we always need this
 			registerPluginFuncs = append(registerPluginFuncs,
 				tf.RegisterQueueSortPlugin(queuesort.Name, queuesort.New),
@@ -624,24 +652,29 @@ func TestInitPluginsWithIndexers(t *testing.T) {
 				return
 			}
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestInitPluginsWithIndexers(t=%v): %v", t, err)
 				t.Fatalf("Failed to create scheduler: %v", err)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestInitPluginsWithIndexers(t=%v)", t)
 }
 
 func indexByPodSpecNodeName(obj interface{}) ([]string, error) {
+	logritelog.Default().Printf(">>> Entering indexByPodSpecNodeName(obj=%v)", obj)
 	pod, ok := obj.(*v1.Pod)
 	if !ok {
 		return []string{}, nil
 	}
 	if len(pod.Spec.NodeName) == 0 {
+	logritelog.Default().Printf("<<< Exiting indexByPodSpecNodeName(obj=%v)", obj)
 		return []string{}, nil
 	}
 	return []string{pod.Spec.NodeName}, nil
 }
 
 func indexByPodAnnotationNodeName(obj interface{}) ([]string, error) {
+	logritelog.Default().Printf(">>> Entering indexByPodAnnotationNodeName(obj=%v)", obj)
 	pod, ok := obj.(*v1.Pod)
 	if !ok {
 		return []string{}, nil
@@ -651,6 +684,7 @@ func indexByPodAnnotationNodeName(obj interface{}) ([]string, error) {
 	}
 	nodeName, ok := pod.Annotations["node-name"]
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting indexByPodAnnotationNodeName(obj=%v)", obj)
 		return []string{}, nil
 	}
 	return []string{nodeName}, nil
@@ -670,6 +704,7 @@ const (
 )
 
 func Test_buildQueueingHintMap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_buildQueueingHintMap(t=%v)", t)
 	tests := []struct {
 		name    string
 		plugins []fwk.Plugin
@@ -805,6 +840,7 @@ func Test_buildQueueingHintMap(t *testing.T) {
 			profile := schedulerapi.KubeSchedulerProfile{Plugins: cfgPls}
 			fwk, err := newFramework(ctx, registry, profile)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in Test_buildQueueingHintMap(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 
@@ -850,11 +886,13 @@ func Test_buildQueueingHintMap(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_buildQueueingHintMap(t=%v)", t)
 }
 
 // Test_UnionedGVKs tests UnionedGVKs worked with buildQueueingHintMap.
 // It verifies that a given set of plugins is correctly registered for a specific set of cluster events.
 func Test_UnionedGVKs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_UnionedGVKs(t=%v)", t)
 	tests := []struct {
 		name                            string
 		plugins                         schedulerapi.PluginSet
@@ -1088,6 +1126,7 @@ func Test_UnionedGVKs(t *testing.T) {
 				// BindTimeoutSeconds: 600 is the default value of VolumeBindingArgs when StorageCapacityScoring is disabled.
 				pluginConfig = slices.Clone(pluginConfig)
 				for i := range pluginConfig {
+				logritelog.Default().Printf("Test_UnionedGVKs(t=%v): pluginConfig → %v", t, pluginConfig)
 					if pluginConfig[i].Name == "VolumeBinding" {
 						pluginConfig[i].Args = &schedulerapi.VolumeBindingArgs{BindTimeoutSeconds: 600}
 						break
@@ -1138,6 +1177,7 @@ func Test_UnionedGVKs(t *testing.T) {
 			profile := schedulerapi.KubeSchedulerProfile{Plugins: cfgPls, PluginConfig: pluginConfig}
 			fwk, err := newFramework(ctx, registry, profile)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in Test_UnionedGVKs(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 			queueingHintMap, err := buildQueueingHintMap(ctx, fwk.EnqueueExtensions())
@@ -1154,10 +1194,13 @@ func Test_UnionedGVKs(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_UnionedGVKs(t=%v)", t)
 }
 
 func newFramework(ctx context.Context, r frameworkruntime.Registry, profile schedulerapi.KubeSchedulerProfile) (framework.Framework, error) {
+	logritelog.Default().Printf(">>> Entering newFramework(ctx=%v,r=%v,profile=%v)", ctx, r, profile)
 	snapshot := internalcache.NewSnapshot(nil, nil)
+	logritelog.Default().Printf("<<< Exiting newFramework(ctx=%v,r=%v,profile=%v)", ctx, r, profile)
 	return frameworkruntime.NewFramework(ctx, r, &profile,
 		frameworkruntime.WithSnapshotSharedLister(snapshot),
 		frameworkruntime.WithMutableSnapshotLister(snapshot),
@@ -1167,12 +1210,16 @@ func newFramework(ctx context.Context, r frameworkruntime.Registry, profile sche
 }
 
 func TestFrameworkHandler_IterateOverWaitingPods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFrameworkHandler_IterateOverWaitingPods(t=%v)", t)
 	const (
 		testSchedulerProfile1 = "test-scheduler-profile-1"
 		testSchedulerProfile2 = "test-scheduler-profile-2"
 		testSchedulerProfile3 = "test-scheduler-profile-3"
 	)
 
+	logritelog.Default().Printf("TestFrameworkHandler_IterateOverWaitingPods(t=%v): testSchedulerProfile1 → %v", t, testSchedulerProfile1)
+	logritelog.Default().Printf("TestFrameworkHandler_IterateOverWaitingPods(t=%v): testSchedulerProfile3 → %v", t, testSchedulerProfile3)
+	logritelog.Default().Printf("TestFrameworkHandler_IterateOverWaitingPods(t=%v): testSchedulerProfile2 → %v", t, testSchedulerProfile2)
 	nodes := []runtime.Object{
 		st.MakeNode().Name("node1").UID("node1").Obj(),
 		st.MakeNode().Name("node2").UID("node2").Obj(),
@@ -1270,6 +1317,7 @@ func TestFrameworkHandler_IterateOverWaitingPods(t *testing.T) {
 			)
 
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestFrameworkHandler_IterateOverWaitingPods(t=%v): %v", t, err)
 				t.Fatalf("Failed to create scheduler: %v", err)
 			}
 
@@ -1312,6 +1360,7 @@ func TestFrameworkHandler_IterateOverWaitingPods(t *testing.T) {
 						actualPodNamesInWaitingPods.Insert(pod.GetPod().Name)
 					})
 				}
+	logritelog.Default().Printf("<<< Exiting TestFrameworkHandler_IterateOverWaitingPods(t=%v)", t)
 				return actualPodNamesInWaitingPods
 			}).WithTimeout(permitTimeout).Should(gomega.Equal(sets.New(tc.expectPodNamesInWaitingPods...)), "unexpected waitingPods in scheduler profile")
 		})
@@ -1328,6 +1377,7 @@ func (pl *fakeQueueSortPlugin) Name() string {
 }
 
 func (pl *fakeQueueSortPlugin) Less(_, _ fwk.QueuedEntityInfo) bool {
+	logritelog.Default().Printf(">>> Entering Less()")
 	return false
 }
 
@@ -1341,6 +1391,7 @@ func (t *fakebindPlugin) Name() string {
 }
 
 func (t *fakebindPlugin) Bind(ctx context.Context, state fwk.CycleState, p *v1.Pod, nodeName string) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering Bind(ctx=%v,state=%v,p=%v,nodeName=%v)", ctx, state, p, nodeName)
 	return nil
 }
 
@@ -1350,6 +1401,7 @@ type filterWithoutEnqueueExtensionsPlugin struct{}
 func (*filterWithoutEnqueueExtensionsPlugin) Name() string { return filterWithoutEnqueueExtensions }
 
 func (*filterWithoutEnqueueExtensionsPlugin) Filter(_ context.Context, _ fwk.CycleState, _ *v1.Pod, _ fwk.NodeInfo) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering Filter()")
 	return nil
 }
 
@@ -1459,6 +1511,7 @@ type fakePermitPlugin struct {
 }
 
 func newFakePermitPlugin(eventRecorder events.EventRecorderLogger) frameworkruntime.PluginFactory {
+	logritelog.Default().Printf(">>> Entering newFakePermitPlugin(eventRecorder=%v)", eventRecorder)
 	return func(ctx context.Context, configuration runtime.Object, f fwk.Handle) (fwk.Plugin, error) {
 		pl := &fakePermitPlugin{
 			eventRecorder: eventRecorder,
@@ -1488,6 +1541,7 @@ func (f fakePermitPlugin) Permit(ctx context.Context, state fwk.CycleState, p *v
 var _ fwk.PermitPlugin = &fakePermitPlugin{}
 
 func TestNewInformerFactoryTrim(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewInformerFactoryTrim(t=%v)", t)
 	cs := fake.NewClientset()
 
 	pd := &v1.Pod{ObjectMeta: metav1.ObjectMeta{
@@ -1514,9 +1568,11 @@ func TestNewInformerFactoryTrim(t *testing.T) {
 	p, err := lister.Pods("default").Get("test")
 	require.NoError(t, err)
 	require.Empty(t, p.GetManagedFields(), "expected managedFields to be trimmed by the transform")
+	logritelog.Default().Printf("<<< Exiting TestNewInformerFactoryTrim(t=%v)", t)
 }
 
 func TestNewInformerFactoryMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewInformerFactoryMetrics(t=%v)", t)
 	cache.ResetInformerNamesForTesting()
 	fifometrics.Register()
 
@@ -1536,6 +1592,7 @@ func TestNewInformerFactoryMetrics(t *testing.T) {
 	informerFactory.Start(ctx.Done())
 	informerFactory.WaitForCacheSync(ctx.Done())
 
+	logritelog.Default().Printf("<<< Exiting TestNewInformerFactoryMetrics(t=%v)", t)
 	want := `
 # HELP informer_queued_items [ALPHA] Number of items currently queued in the FIFO.
 # TYPE informer_queued_items gauge

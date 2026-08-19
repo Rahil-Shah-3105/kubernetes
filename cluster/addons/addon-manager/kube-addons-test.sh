@@ -32,35 +32,48 @@ source "kube-addons.sh"
 TEST_NS="kube-addon-manager-test"
 
 function retry() {
+echo ">>> Entering retry()" >&2
   local tries=10
   while [ "${tries}" -gt 0 ]; do
     "$@" && return 0;
     (( tries-- ))
     sleep 1
   done
+echo "<<< Exiting retry()" >&2
 }
 
 function setup(){
+echo ">>> Entering setup()" >&2
   retry kubectl create namespace "${TEST_NS}"
+echo "<<< Exiting setup()" >&2
 }
 
 function teardown() {
+echo ">>> Entering teardown()" >&2
   retry kubectl delete namespace "${TEST_NS}"
+echo "<<< Exiting teardown()" >&2
 }
 
 function error() {
+echo ">>> Entering error()" >&2
   echo -e "\e[31m$*\e[0m"
+echo "<<< Exiting error()" >&2
 }
 
 function echo_green() {
+echo ">>> Entering echo_green()" >&2
   echo -e "\e[32m$*\e[0m"
+echo "<<< Exiting echo_green()" >&2
 }
 
 function echo_blue() {
+echo ">>> Entering echo_blue()" >&2
   echo -e "\e[34m$*\e[0m"
+echo "<<< Exiting echo_blue()" >&2
 }
 
 function test_create_resource_reconcile() {
+echo ">>> Entering test_create_resource_reconcile()" >&2
   local limitrange
   read -r -d '' limitrange << EOF
 apiVersion: "v1"
@@ -81,6 +94,7 @@ EOF
   echo_blue "Creating initial resource to test Reconcile mode"
   create_resource_from_string "${limitrange}" "10" "1" "limitrange.yaml" "${TEST_NS}"
   if ! (kubectl get limits/limits -n "${TEST_NS}"); then
+	echo "[ERROR] Exception in test_create_resource_reconcile(): failed at line ${LINENO}" >&2
     error "failed to create limits w/ reconcile"
     return 1
   elif ! (kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "100m"); then
@@ -91,6 +105,7 @@ EOF
   # Changes to addons with mode reconcile should be reflected.
   echo_blue "Changes to manifest should be reflected in the cluster"
   limitrange="${limitrange//100m/50m}"
+echo "test_create_resource_reconcile(): limitrange → $limitrange" >&2
   create_resource_from_string "${limitrange}" "10" "1" "limitrange.yaml" "${TEST_NS}"
   if kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "100m"; then
     error "failed to update resource, still has 100m"
@@ -103,6 +118,7 @@ EOF
   # Finally, the users configuration will not be respected.
   echo_blue "Changes the user makes should be overwritten by kube-addon-manager"
   EDITOR="sed -i 's/50m/600m/'" kubectl edit limits/limits -n ${TEST_NS}
+echo "test_create_resource_reconcile(): EDITOR → $EDITOR" >&2
   if kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "50m"; then
     error "failed to edit resource with sed -- test is broken"
     return 1
@@ -112,9 +128,11 @@ EOF
     error "failed to update resource, user config was respected when it should have been rewritten"
     return 1
   fi
+echo "<<< Exiting test_create_resource_reconcile()" >&2
 }
 
 function test_create_resource_ensureexists() {
+echo ">>> Entering test_create_resource_ensureexists()" >&2
   local limitrange
   read -r -d '' limitrange << EOF
 apiVersion: "v1"
@@ -135,6 +153,7 @@ EOF
   echo_blue "Creating initial resource to test mode EnsureExists"
   create_resource_from_string "${limitrange}" "10" "1" "limitrange.yaml" "${TEST_NS}"
   if ! (kubectl get limits/limits -n "${TEST_NS}"); then
+	echo "[ERROR] Exception in test_create_resource_ensureexists(): failed at line ${LINENO}" >&2
     error "failed to create limits w/ EnsureExists"
     return 1
   elif ! (kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "100m"); then
@@ -145,6 +164,7 @@ EOF
   # Changes to addons with mode EnsureExists should NOT be reflected.
   echo_blue "Changes to the manifest should not be reconciled with the cluster"
   limitrange="${limitrange//100m/50m}"
+echo "test_create_resource_ensureexists(): limitrange → $limitrange" >&2
   create_resource_from_string "${limitrange}" "10" "1" "limitrange.yaml" "${TEST_NS}"
   if kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "50m"; then
     error "failed to respect existing resource, was overwritten despite EnsureExists"
@@ -154,6 +174,7 @@ EOF
   # the users configuration must be respected
   echo_blue "User configuration will be persisted for EnsureExists"
   EDITOR="sed -i 's/100m/600m/'" kubectl edit limits/limits -n ${TEST_NS}
+echo "test_create_resource_ensureexists(): EDITOR → $EDITOR" >&2
   if kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "100m"; then
     error "failed to edit resource with sed -- test is broken"
     return 1
@@ -176,9 +197,11 @@ EOF
     error "failed to recreate deleted EnsureExists resource"
     return 1
   fi
+echo "<<< Exiting test_create_resource_ensureexists()" >&2
 }
 
 function test_create_multiresource() {
+echo ">>> Entering test_create_multiresource()" >&2
   local limitrange
   read -r -d '' limitrange << EOF
 apiVersion: "v1"
@@ -212,6 +235,7 @@ EOF
   echo_blue "Creating initial resources from multi-resource manifest"
   create_resource_from_string "${limitrange}" "10" "1" "limitrange.yaml" "${TEST_NS}"
   if ! (kubectl get limits/limits -n "${TEST_NS}"); then
+	echo "[ERROR] Exception in test_create_multiresource(): failed at line ${LINENO}" >&2
     error "failed to create limits w/ EnsureExists"
     return 1
   elif ! (kubectl get limits/limits2 -n "${TEST_NS}"); then
@@ -223,6 +247,7 @@ EOF
   # However, the mode=Reconcile addon should be changed.
   echo_blue "Multi-resource manifest changes should apply to EnsureExists, not Reconcile"
   limitrange="${limitrange//100m/50m}"
+echo "test_create_multiresource(): limitrange → $limitrange" >&2
   create_resource_from_string "${limitrange}" "10" "1" "limitrange.yaml" "${TEST_NS}"
   if kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "50m"; then
     error "failed to respect existing resource, was overwritten despite EnsureExists"
@@ -235,6 +260,7 @@ EOF
   # the users configuration must be respected for EnsureExists
   echo_blue "Multi-resource manifest should not overwrite user config in EnsureExists"
   EDITOR="sed -i 's/100m/600m/'" kubectl edit limits/limits -n ${TEST_NS}
+echo "test_create_multiresource(): EDITOR → $EDITOR" >&2
   if kubectl get limits/limits -n ${TEST_NS} -o yaml | grep --silent "100m"; then
     error "failed to edit resource with sed -- test is broken"
     return 1
@@ -257,20 +283,25 @@ EOF
     error "failed to update resource, user config was respected when it should have been rewritten"
     return 1
   fi
+echo "<<< Exiting test_create_multiresource()" >&2
 }
 
 function test_func() {
+echo ">>> Entering test_func()" >&2
   local -r name="${1}"
 
   echo_blue "=== TEST ${name}"
   setup
   if ! "${name}"; then
+	echo "[ERROR] Exception in test_func(): failed at line ${LINENO}" >&2
+	echo "test_func(): failures → $failures" >&2
     failures=$((failures+1))
     error "=== FAIL"
   else
     echo_green "=== PASS"
   fi
   teardown
+echo "<<< Exiting test_func()" >&2
 }
 
 failures=0

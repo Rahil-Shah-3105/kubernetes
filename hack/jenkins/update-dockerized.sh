@@ -20,6 +20,7 @@ set -o pipefail
 set -o xtrace
 
 retry() {
+echo ">>> Entering retry()" >&2
   for i in {1..5}; do
     if "$@"; then
       return 0
@@ -28,6 +29,7 @@ retry() {
     fi
   done
   "$@"
+echo "<<< Exiting retry()" >&2
 }
 
 # Set artifacts directory

@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"context"
@@ -51,6 +52,7 @@ import (
 )
 
 func makeExpectedConfig(_ *testing.T, tCtx context.Context, m *kubeGenericRuntimeManager, pod *v1.Pod, containerIndex int, enforceMemoryQoS bool) *runtimeapi.ContainerConfig {
+	logritelog.Default().Printf(">>> Entering makeExpectedConfig(tCtx=%v,m=%v,pod=%v,containerIndex=%v,enforceMemoryQoS=%v)", tCtx, m, pod, containerIndex, enforceMemoryQoS)
 	container := &pod.Spec.Containers[containerIndex]
 	podIP := ""
 	restartCount := 0
@@ -85,11 +87,14 @@ func makeExpectedConfig(_ *testing.T, tCtx context.Context, m *kubeGenericRuntim
 	}
 	if stopsignal != nil {
 		expectedConfig.StopSignal = *stopsignal
+		logritelog.Default().Printf("makeExpectedConfig(tCtx=%v,m=%v,pod=%v,containerIndex=%v,enforceMemoryQoS=%v): expectedConfig.StopSignal → %v", tCtx, m, pod, containerIndex, enforceMemoryQoS, expectedConfig.StopSignal)
 	}
+	logritelog.Default().Printf("<<< Exiting makeExpectedConfig(tCtx=%v,m=%v,pod=%v,containerIndex=%v,enforceMemoryQoS=%v)", tCtx, m, pod, containerIndex, enforceMemoryQoS)
 	return expectedConfig
 }
 
 func TestGenerateContainerConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateContainerConfig(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, imageService, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -166,12 +171,15 @@ func TestGenerateContainerConfig(t *testing.T) {
 
 	_, _, err = m.generateContainerConfig(tCtx, &podWithContainerSecurityContext.Spec.Containers[0], podWithContainerSecurityContext, 0, "", podWithContainerSecurityContext.Spec.Containers[0].Image, []string{}, nil, nil)
 	assert.Error(t, err, "RunAsNonRoot should fail for non-numeric username")
+	logritelog.Default().Printf("<<< Exiting TestGenerateContainerConfig(t=%v)", t)
 }
 
 func TestGenerateLinuxContainerConfigResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateLinuxContainerConfigResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	m.cpuCFSQuota = true
+	logritelog.Default().Printf("TestGenerateLinuxContainerConfigResources(t=%v): m.cpuCFSQuota → %v", t, m.cpuCFSQuota)
 
 	assert.NoError(t, err)
 
@@ -381,12 +389,15 @@ func TestGenerateLinuxContainerConfigResources(t *testing.T) {
 			assert.Equal(t, test.expected.MemoryLimitInBytes, linuxConfig.GetResources().MemoryLimitInBytes, test.name)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateLinuxContainerConfigResources(t=%v)", t)
 }
 
 func TestCalculateLinuxResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCalculateLinuxResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	m.cpuCFSQuota = true
+	logritelog.Default().Printf("TestCalculateLinuxResources(t=%v): m.cpuCFSQuota → %v", t, m.cpuCFSQuota)
 
 	assert.NoError(t, err)
 
@@ -531,13 +542,16 @@ func TestCalculateLinuxResources(t *testing.T) {
 		linuxContainerResources := m.calculateLinuxResources(test.cpuReq, test.cpuLim, test.memLim, false)
 		assert.Equal(t, test.expected, linuxContainerResources)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCalculateLinuxResources(t=%v)", t)
 }
 
 func TestGenerateContainerConfigWithMemoryQoSEnforced(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateContainerConfigWithMemoryQoSEnforced(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
 	m.memoryReservationPolicy = kubeletconfiginternal.TieredReservationMemoryReservationPolicy
+	logritelog.Default().Printf("TestGenerateContainerConfigWithMemoryQoSEnforced(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
 	m.memoryThrottlingFactor = new(float64(0.9))
 
 	pageSize := int64(os.Getpagesize())
@@ -813,13 +827,17 @@ func TestGenerateContainerConfigWithMemoryQoSEnforced(t *testing.T) {
 			assert.Equal(t, strconv.FormatInt(test.expected.memoryHigh, 10), unified["memory.high"], test.name)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateContainerConfigWithMemoryQoSEnforced(t=%v)", t)
 }
 
 func TestGenerateContainerConfigMemoryHighNotSetWhenThrottlingFactorNil(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateContainerConfigMemoryHighNotSetWhenThrottlingFactorNil(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
 	m.memoryReservationPolicy = kubeletconfiginternal.TieredReservationMemoryReservationPolicy
+	logritelog.Default().Printf("TestGenerateContainerConfigMemoryHighNotSetWhenThrottlingFactorNil(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
+	logritelog.Default().Printf("TestGenerateContainerConfigMemoryHighNotSetWhenThrottlingFactorNil(t=%v): m.memoryThrottlingFactor → %v", t, m.memoryThrottlingFactor)
 	m.memoryThrottlingFactor = nil
 
 	pod := &v1.Pod{
@@ -850,13 +868,16 @@ func TestGenerateContainerConfigMemoryHighNotSetWhenThrottlingFactorNil(t *testi
 		"memory.low should still be set for burstable pod with TieredReservation")
 	_, hasMemoryHigh := unified["memory.high"]
 	assert.False(t, hasMemoryHigh, "memory.high should not be set when memoryThrottlingFactor is nil")
+	logritelog.Default().Printf("<<< Exiting TestGenerateContainerConfigMemoryHighNotSetWhenThrottlingFactorNil(t=%v)", t)
 }
 
 func TestGenerateContainerConfigDefaultNilThrottlingFactor(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateContainerConfigDefaultNilThrottlingFactor(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
 	m.memoryReservationPolicy = kubeletconfiginternal.NoneMemoryReservationPolicy
+	logritelog.Default().Printf("TestGenerateContainerConfigDefaultNilThrottlingFactor(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
 
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -889,13 +910,16 @@ func TestGenerateContainerConfigDefaultNilThrottlingFactor(t *testing.T) {
 	_, hasMemoryHigh := unified["memory.high"]
 	assert.False(t, hasMemoryHigh,
 		"memory.high should not be set when memoryThrottlingFactor is nil")
+		logritelog.Default().Printf("<<< Exiting TestGenerateContainerConfigDefaultNilThrottlingFactor(t=%v)", t)
 }
 
 func TestGenerateContainerConfigMemoryQoSPolicyNone(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateContainerConfigMemoryQoSPolicyNone(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
 	m.memoryReservationPolicy = kubeletconfiginternal.NoneMemoryReservationPolicy
+	logritelog.Default().Printf("TestGenerateContainerConfigMemoryQoSPolicyNone(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
 	m.memoryThrottlingFactor = new(float64(0.9))
 
 	podRequestMemory := resource.MustParse("128Mi")
@@ -925,13 +949,16 @@ func TestGenerateContainerConfigMemoryQoSPolicyNone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "0", linuxConfig.GetResources().GetUnified()["memory.min"])
 	assert.NotEmpty(t, linuxConfig.GetResources().GetUnified()["memory.high"])
+	logritelog.Default().Printf("<<< Exiting TestGenerateContainerConfigMemoryQoSPolicyNone(t=%v)", t)
 }
 
 func TestMemoryHighClearedWhenMemoryQoSDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMemoryHighClearedWhenMemoryQoSDisabled(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
 	m.memoryReservationPolicy = kubeletconfiginternal.TieredReservationMemoryReservationPolicy
+	logritelog.Default().Printf("TestMemoryHighClearedWhenMemoryQoSDisabled(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
 	m.memoryThrottlingFactor = new(float64(0.9))
 
 	setCgroupVersionDuringTest(cgroupV2)
@@ -967,6 +994,7 @@ func TestMemoryHighClearedWhenMemoryQoSDisabled(t *testing.T) {
 	assert.NotEqual(t, "max", memoryHigh, "memory.high should not be 'max' when MemoryQoS is enabled and memoryThrottlingFactor is non-nil")
 
 	m.memoryThrottlingFactor = nil
+	logritelog.Default().Printf("TestMemoryHighClearedWhenMemoryQoSDisabled(t=%v): m.memoryThrottlingFactor → %v", t, m.memoryThrottlingFactor)
 	nilFactorResources := m.generateContainerResources(tCtx, pod, &pod.Spec.Containers[0])
 	require.NotNil(t, nilFactorResources)
 	_, hasMemoryHigh := nilFactorResources.GetLinux().GetUnified()["memory.high"]
@@ -978,9 +1006,11 @@ func TestMemoryHighClearedWhenMemoryQoSDisabled(t *testing.T) {
 	require.NotNil(t, disabledResources)
 	assert.Equal(t, "max", disabledResources.GetLinux().GetUnified()["memory.high"],
 		"memory.high should be 'max' when MemoryQoS is disabled on cgroup v2")
+		logritelog.Default().Printf("<<< Exiting TestMemoryHighClearedWhenMemoryQoSDisabled(t=%v)", t)
 }
 
 func TestGetHugepageLimitsFromResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetHugepageLimitsFromResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	var baseHugepage []*runtimeapi.HugepageLimit
 
@@ -1228,12 +1258,14 @@ func TestGetHugepageLimitsFromResources(t *testing.T) {
 			for _, pageSize := range libcontainercgroups.HugePageSizes() {
 				if pageSize == hugepageLimit.PageSize {
 					hugepageSupport = true
+					logritelog.Default().Printf("TestGetHugepageLimitsFromResources(t=%v): hugepageSupport → %v", t, hugepageSupport)
 					break
 				}
 			}
 
 			if !hugepageSupport {
 				machineHugepageSupport = false
+				logritelog.Default().Printf("TestGetHugepageLimitsFromResources(t=%v): machineHugepageSupport → %v", t, machineHugepageSupport)
 				break
 			}
 		}
@@ -1248,6 +1280,7 @@ func TestGetHugepageLimitsFromResources(t *testing.T) {
 			for _, expectedHugepage := range expectedHugepages {
 				if expectedHugepage.PageSize == hugepage.PageSize {
 					expectedHugepage.Limit = hugepage.Limit
+					logritelog.Default().Printf("TestGetHugepageLimitsFromResources(t=%v): expectedHugepage.Limit → %v", t, expectedHugepage.Limit)
 				}
 			}
 		}
@@ -1267,12 +1300,15 @@ func TestGetHugepageLimitsFromResources(t *testing.T) {
 			hugepage.Limit = uint64(0)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetHugepageLimitsFromResources(t=%v)", t)
 }
 
 func TestGenerateLinuxContainerConfigNamespaces(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateLinuxContainerConfigNamespaces(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestGenerateLinuxContainerConfigNamespaces(t=%v): %v", t, err)
 		t.Fatalf("error creating test RuntimeManager: %v", err)
 	}
 
@@ -1335,6 +1371,7 @@ func TestGenerateLinuxContainerConfigNamespaces(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateLinuxContainerConfigNamespaces(t=%v)", t)
 }
 
 var (
@@ -1344,9 +1381,11 @@ var (
 )
 
 func TestGenerateLinuxConfigSupplementalGroupsPolicy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateLinuxConfigSupplementalGroupsPolicy(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestGenerateLinuxConfigSupplementalGroupsPolicy(t=%v): %v", t, err)
 		t.Fatalf("error creating test RuntimeManager: %v", err)
 	}
 
@@ -1422,9 +1461,11 @@ func TestGenerateLinuxConfigSupplementalGroupsPolicy(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateLinuxConfigSupplementalGroupsPolicy(t=%v)", t)
 }
 
 func TestGenerateLinuxContainerResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateLinuxContainerResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -1516,16 +1557,20 @@ func TestGenerateLinuxContainerResources(t *testing.T) {
 			assert.Equal(t, tc.expected, resources)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateLinuxContainerResources(t=%v)", t)
 }
 
 func TestGenerateLinuxContainerResourcesWithDRA(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateLinuxContainerResourcesWithDRA(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	const Mi = int64(1024 * 1024)
 	const Gi = int64(1024 * 1024 * 1024)
 	m.machineInfo.MemoryCapacity = uint64(16 * Gi) // 16GB
 	m.cpuCFSQuota = true
+	logritelog.Default().Printf("TestGenerateLinuxContainerResourcesWithDRA(t=%v): m.cpuCFSQuota → %v", t, m.cpuCFSQuota)
 
 	tests := []struct {
 		name                        string
@@ -1862,6 +1907,7 @@ func TestGenerateLinuxContainerResourcesWithDRA(t *testing.T) {
 			if tc.actuatedContainerLimits != nil || tc.backfilledContainerRequests != nil {
 				containerArg = containerArg.DeepCopy()
 				if tc.actuatedContainerLimits != nil {
+				logritelog.Default().Printf("TestGenerateLinuxContainerResourcesWithDRA(t=%v): containerArg → %v", t, containerArg)
 					containerArg.Resources.Limits = tc.actuatedContainerLimits
 				}
 				if tc.backfilledContainerRequests != nil {
@@ -1889,6 +1935,8 @@ func TestGenerateLinuxContainerResourcesWithDRA(t *testing.T) {
 				for _, limit := range resources.HugepageLimits {
 					if limit.PageSize == pageSize {
 						actualLimit = limit.Limit
+						logritelog.Default().Printf("TestGenerateLinuxContainerResourcesWithDRA(t=%v): actualLimit → %v", t, actualLimit)
+						logritelog.Default().Printf("TestGenerateLinuxContainerResourcesWithDRA(t=%v): found → %v", t, found)
 						found = true
 						break
 					}
@@ -1898,9 +1946,11 @@ func TestGenerateLinuxContainerResourcesWithDRA(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateLinuxContainerResourcesWithDRA(t=%v)", t)
 }
 
 func TestGetContainerSwapBehavior(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetContainerSwapBehavior(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -2022,9 +2072,11 @@ func TestGetContainerSwapBehavior(t *testing.T) {
 			assert.Equal(t, tt.expected, m.GetContainerSwapBehavior(testpod, &testpod.Spec.Containers[0]))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetContainerSwapBehavior(t=%v)", t)
 }
 
 func TestGenerateLinuxContainerResourcesWithSwap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateLinuxContainerResourcesWithSwap(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -2316,14 +2368,17 @@ func TestGenerateLinuxContainerResourcesWithSwap(t *testing.T) {
 			if !tc.addContainerWithoutRequests && !tc.addGuaranteedContainer {
 				c2ExpectedSwap = calcSwapForBurstablePods(resourceReqsC2.Requests.Memory().Value())
 			}
+				logritelog.Default().Printf("TestGenerateLinuxContainerResourcesWithSwap(t=%v): c2ExpectedSwap → %v", t, c2ExpectedSwap)
 
 			expectSwap(tc.cgroupVersion, c1ExpectedSwap, resourcesC1)
 			expectSwap(tc.cgroupVersion, c2ExpectedSwap, resourcesC2)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateLinuxContainerResourcesWithSwap(t=%v)", t)
 }
 
 func TestGenerateUpdatePodSandboxResourcesRequest(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateUpdatePodSandboxResourcesRequest(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -2336,6 +2391,7 @@ func TestGenerateUpdatePodSandboxResourcesRequest(t *testing.T) {
 	podOverheadMemory := resource.MustParse("64Mi")
 	enforceCPULimits := true
 	m.cpuCFSQuota = true
+	logritelog.Default().Printf("TestGenerateUpdatePodSandboxResourcesRequest(t=%v): m.cpuCFSQuota → %v", t, m.cpuCFSQuota)
 
 	for _, tc := range []struct {
 		name             string
@@ -2718,6 +2774,7 @@ func TestGenerateUpdatePodSandboxResourcesRequest(t *testing.T) {
 
 			if podResourcesCfg.CPUPeriod == nil {
 				expectedLcr.CpuPeriod = 0
+				logritelog.Default().Printf("TestGenerateUpdatePodSandboxResourcesRequest(t=%v): expectedLcr.CpuPeriod → %v", t, expectedLcr.CpuPeriod)
 			}
 
 			updatePodSandboxRequest := m.generateUpdatePodSandboxResourcesRequest("123", tc.pod, podResourcesCfg)
@@ -2727,9 +2784,11 @@ func TestGenerateUpdatePodSandboxResourcesRequest(t *testing.T) {
 			assert.Equal(t, expectedLcrOverhead, updatePodSandboxRequest.Overhead, "expectedLcrOverhead need to be equal then updatePodSandboxRequest.Overhead")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateUpdatePodSandboxResourcesRequest(t=%v)", t)
 }
 
 func TestUpdatePodSandboxResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUpdatePodSandboxResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, errCreate := createTestRuntimeManager(tCtx)
 	require.NoError(t, errCreate)
@@ -2764,8 +2823,10 @@ func TestUpdatePodSandboxResources(t *testing.T) {
 	err = m.updatePodSandboxResources(tCtx, fakeSandbox.Id, pod, resourceConfig)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestUpdatePodSandboxResources(t=%v): err → %v", t, err)
 	// Verify sandbox is updated
 	assert.Contains(t, fakeRuntime.Called, "UpdatePodSandboxResources")
+	logritelog.Default().Printf("<<< Exiting TestUpdatePodSandboxResources(t=%v)", t)
 }
 
 type CgroupVersion string
@@ -2776,18 +2837,23 @@ const (
 )
 
 func setCgroupVersionDuringTest(version CgroupVersion) {
+	logritelog.Default().Printf(">>> Entering setCgroupVersionDuringTest(version=%v)", version)
+	logritelog.Default().Printf("setCgroupVersionDuringTest(version=%v): isCgroup2UnifiedMode → %v", version, isCgroup2UnifiedMode)
 	isCgroup2UnifiedMode = func() bool {
+	logritelog.Default().Printf("<<< Exiting setCgroupVersionDuringTest(version=%v)", version)
 		return version == cgroupV2
 	}
 }
 
 func TestContainerMemoryHighSkippedWithPodLevelResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContainerMemoryHighSkippedWithPodLevelResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
 	setCgroupVersionDuringTest(cgroupV2)
 	m.memoryThrottlingFactor = new(float64(0.9))
 	m.memoryReservationPolicy = kubeletconfiginternal.NoneMemoryReservationPolicy
+	logritelog.Default().Printf("TestContainerMemoryHighSkippedWithPodLevelResources(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
 
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.MemoryQoS, true)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodLevelResources, true)
@@ -2952,4 +3018,5 @@ func TestContainerMemoryHighSkippedWithPodLevelResources(t *testing.T) {
 		_, ok := lcr.Unified[cm.Cgroup2MemoryHigh]
 		assert.False(t, ok, "memory.high should NOT be set when container memory req==limit, even if pod is Burstable")
 	})
+	logritelog.Default().Printf("<<< Exiting TestContainerMemoryHighSkippedWithPodLevelResources(t=%v)", t)
 }

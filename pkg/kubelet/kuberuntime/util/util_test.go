@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package util
+import logritelog "log"
 
 import (
 	"testing"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestPodSandboxChanged(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodSandboxChanged(t=%v)", t)
 	for desc, test := range map[string]struct {
 		pod               *v1.Pod
 		status            *kubecontainer.PodStatus
@@ -174,15 +176,18 @@ func TestPodSandboxChanged(t *testing.T) {
 			require.Equal(t, test.expectedReason, reason)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodSandboxChanged(t=%v)", t)
 }
 
 type fakeRuntimeHandlerResolver struct{}
 
 func (*fakeRuntimeHandlerResolver) LookupRuntimeHandler(s *string) (string, error) {
+	logritelog.Default().Printf(">>> Entering LookupRuntimeHandler(s=%v)", s)
 	return "", nil
 }
 
 func TestNamespacesForPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNamespacesForPod(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	usernsIDs := &runtimeapi.IDMapping{
 		HostId:      65536,
@@ -332,7 +337,9 @@ func TestNamespacesForPod(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, test.expected, actual)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNamespacesForPod(t=%v)", t)
 }

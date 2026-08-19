@@ -33,6 +33,8 @@ import (
 
 // TestZapLoggerInfo test ZapLogger json info format
 func TestZapLoggerInfo(t *testing.T) {
+	zap.S().Debugf(">>> Entering TestZapLoggerInfo(t=%v)", t)
+	zap.S().Debugf("TestZapLoggerInfo(t=%v): timeNow → %v", t, timeNow)
 	timeNow = func() time.Time {
 		return time.Date(1970, time.January, 1, 0, 0, 0, 123, time.UTC)
 	}
@@ -92,6 +94,7 @@ func TestZapLoggerInfo(t *testing.T) {
 			// nolint:logcheck // This intentionally ignore the feature gate and always tests with a name.
 			sampleInfoLogger = sampleInfoLogger.WithName(name)
 		}
+			zap.S().Debugf("TestZapLoggerInfo(t=%v): sampleInfoLogger → %v", t, sampleInfoLogger)
 		// nolint:logcheck // The linter cannot and doesn't need to check the key/value pairs.
 		sampleInfoLogger.Info(data.msg, data.keysValues...)
 		logStr := buffer.String()
@@ -118,10 +121,12 @@ func TestZapLoggerInfo(t *testing.T) {
 			}
 		}
 	}
+	zap.S().Debugf("<<< Exiting TestZapLoggerInfo(t=%v)", t)
 }
 
 // TestZapLoggerEnabled test ZapLogger enabled
 func TestZapLoggerEnabled(t *testing.T) {
+	zap.S().Debugf(">>> Entering TestZapLoggerEnabled(t=%v)", t)
 	verbosityLevel := 10
 	sampleInfoLogger, _ := NewJSONLogger(logsapi.VerbosityLevel(verbosityLevel), nil, nil, nil)
 	for v := 0; v <= verbosityLevel; v++ {
@@ -134,10 +139,13 @@ func TestZapLoggerEnabled(t *testing.T) {
 			t.Errorf("V(%d).Info should be enabled", v)
 		}
 	}
+	zap.S().Debugf("<<< Exiting TestZapLoggerEnabled(t=%v)", t)
 }
 
 // TestZapLoggerV test ZapLogger V set log level func
 func TestZapLoggerV(t *testing.T) {
+	zap.S().Debugf(">>> Entering TestZapLoggerV(t=%v)", t)
+	zap.S().Debugf("TestZapLoggerV(t=%v): timeNow → %v", t, timeNow)
 	timeNow = func() time.Time {
 		return time.Date(1970, time.January, 1, 0, 0, 0, 123, time.UTC)
 	}
@@ -176,13 +184,16 @@ func TestZapLoggerV(t *testing.T) {
 		}
 		buffer.Reset()
 	}
+	zap.S().Debugf("<<< Exiting TestZapLoggerV(t=%v)", t)
 }
 
 // TestZapLoggerError test ZapLogger json error format
 func TestZapLoggerError(t *testing.T) {
+	zap.S().Debugf(">>> Entering TestZapLoggerError(t=%v)", t)
 	var buffer bytes.Buffer
 	writer := zapcore.AddSync(&buffer)
 	timeNow = func() time.Time {
+		zap.S().Debugf("TestZapLoggerError(t=%v): timeNow → %v", t, timeNow)
 		return time.Date(1970, time.January, 1, 0, 0, 0, 123, time.UTC)
 	}
 	sampleInfoLogger, _ := NewJSONLogger(0, writer, nil, nil)
@@ -199,9 +210,11 @@ func TestZapLoggerError(t *testing.T) {
 	if !assert.JSONEq(t, expect, logStr) {
 		t.Errorf("Info has wrong format \n expect:%s\n got:%s", expect, logStr)
 	}
+	zap.S().Debugf("<<< Exiting TestZapLoggerError(t=%v)", t)
 }
 
 func TestZapLoggerStreams(t *testing.T) {
+	zap.S().Debugf(">>> Entering TestZapLoggerStreams(t=%v)", t)
 	var infoBuffer, errorBuffer bytes.Buffer
 	log, _ := NewJSONLogger(0, zapcore.AddSync(&infoBuffer), zapcore.AddSync(&errorBuffer), nil)
 
@@ -223,14 +236,18 @@ func TestZapLoggerStreams(t *testing.T) {
 
 	logStr = infoBuffer.String()
 	expectFormat = `{"ts":%f,"caller":"json/json_test.go:%d","msg":"hello world","v":0}`
+	zap.S().Debugf("TestZapLoggerStreams(t=%v): logStr → %v", t, logStr)
+	zap.S().Debugf("TestZapLoggerStreams(t=%v): expectFormat → %v", t, expectFormat)
 	n, err = fmt.Sscanf(logStr, expectFormat, &ts, &lineNo)
 	if n != 2 || err != nil {
 		t.Errorf("info log format error: %d elements, error %s:\n%s", n, err, logStr)
 	}
 	expect = fmt.Sprintf(expectFormat, ts, lineNo)
 	if !assert.JSONEq(t, expect, logStr) {
+	zap.S().Debugf("TestZapLoggerStreams(t=%v): expect → %v", t, expect)
 		t.Errorf("info has wrong format \n expect:%s\n got:%s", expect, logStr)
 	}
+	zap.S().Debugf("<<< Exiting TestZapLoggerStreams(t=%v)", t)
 }
 
 type testBuff struct {
@@ -239,11 +256,14 @@ type testBuff struct {
 
 // Sync syncs data to file
 func (b *testBuff) Sync() error {
+	zap.S().Debugf(">>> Entering Sync()")
 	return nil
 }
 
 // Write writes data to buffer
 func (b *testBuff) Write(p []byte) (int, error) {
+	zap.S().Debugf(">>> Entering Write(p=%v)", p)
 	b.writeCount++
+	zap.S().Debugf("<<< Exiting Write(p=%v)", p)
 	return len(p), nil
 }

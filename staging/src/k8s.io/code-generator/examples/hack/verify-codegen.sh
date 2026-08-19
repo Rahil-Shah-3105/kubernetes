@@ -23,7 +23,9 @@ DIFFROOT="${SCRIPT_ROOT}"
 TMP_DIFFROOT="$(mktemp -d -t "$(basename "$0").XXXXXX")"
 
 cleanup() {
+echo ">>> Entering cleanup()" >&2
   rm -rf "${TMP_DIFFROOT}"
+echo "<<< Exiting cleanup()" >&2
 }
 trap "cleanup" EXIT SIGINT
 

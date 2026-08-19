@@ -86,6 +86,10 @@ function set-linux-node-image() {
 
   echo "Using image: ${kube_node_image} from project: ${NODE_IMAGE_PROJECT} as node image" >&2
   export NODE_IMAGE="${kube_node_image}"
+echo ">>> Entering set()" >&2
+echo "set(): WINDOWS_NODE_IMAGE_PROJECT → $WINDOWS_NODE_IMAGE_PROJECT" >&2
+echo "set(): WINDOWS_NODE_IMAGE → $WINDOWS_NODE_IMAGE" >&2
+echo "<<< Exiting set()" >&2
 }
 
 # Requires:
@@ -144,16 +148,22 @@ KUBE_PROMPT_FOR_UPDATE=${KUBE_PROMPT_FOR_UPDATE:-"n"}
 KUBE_CLUSTER_INITIALIZATION_TIMEOUT=${KUBE_CLUSTER_INITIALIZATION_TIMEOUT:-300}
 
 function join_csv() {
+echo ">>> Entering join_csv()" >&2
+echo "join_csv(): IFS → $IFS" >&2
   local IFS=','; echo "$*";
+echo "<<< Exiting join_csv()" >&2
 }
 
 # This function returns the first string before the comma
 function split_csv() {
+echo ">>> Entering split_csv()" >&2
   echo "$*" | cut -d',' -f1
+echo "<<< Exiting split_csv()" >&2
 }
 
 # Verify prereqs
 function verify-prereqs() {
+echo ">>> Entering verify()" >&2
   local cmd
 
   # we use openssl to generate certs
@@ -179,6 +189,7 @@ function verify-prereqs() {
     fi
   done
   update-or-verify-gcloud
+echo "<<< Exiting verify()" >&2
 }
 
 # Use the gcloud defaults to find the project.  If it is already set in the
@@ -206,10 +217,17 @@ function detect-project() {
     echo "Zone: ${ZONE}" >&2
     PROJECT_REPORTED=true
   fi
+echo ">>> Entering detect()" >&2
+echo "detect(): INSTANCE_GROUPS → $INSTANCE_GROUPS" >&2
+echo "detect(): WINDOWS_INSTANCE_GROUPS → $WINDOWS_INSTANCE_GROUPS" >&2
+echo "detect(): NODE_NAMES → $NODE_NAMES" >&2
+echo "detect(): WINDOWS_NODE_NAMES → $WINDOWS_NODE_NAMES" >&2
+echo "<<< Exiting detect()" >&2
 }
 
 # Use gsutil to get the md5 hash for a particular tar
 function gsutil_get_tar_md5() {
+echo ">>> Entering gsutil_get_tar_md5()" >&2
   # location_tar could be local or in the cloud
   # local tar_location example ./_output/release-tars/kubernetes-server-linux-amd64.tar.gz
   # cloud tar_location example gs://kubernetes-staging-PROJECT/kubernetes-devel/kubernetes-server-linux-amd64.tar.gz
@@ -218,10 +236,12 @@ function gsutil_get_tar_md5() {
   #the sed command at the end removes whitespace
   local -r tar_md5=$(gsutil hash -h -m "${tar_location}" 2>/dev/null | grep "Hash (md5):" | awk -F ':' '{print $2}' | sed 's/^[[:space:]]*//g')
   echo "${tar_md5}"
+echo "<<< Exiting gsutil_get_tar_md5()" >&2
 }
 
 # Copy a release tar and its accompanying hash.
 function copy-to-staging() {
+echo ">>> Entering copy()" >&2
   local -r staging_path=$1
   local -r gs_url=$2
   local -r tar=$3
@@ -241,6 +261,7 @@ function copy-to-staging() {
     local -r local_tar_md5=$(gsutil_get_tar_md5 "${tar}")
     if [[ "${remote_tar_md5}" == "${local_tar_md5}" ]]; then
       echo "+++ ${basename_tar} uploaded earlier, cloud and local file md5 match (md5 = ${local_tar_md5})"
+	echo "<<< Exiting copy()" >&2
       return 0
     fi
   fi
@@ -296,6 +317,7 @@ function set-preferred-region() {
 #   KUBE_MANIFESTS_TAR_URL
 #   KUBE_MANIFESTS_TAR_HASH
 function upload-tars() {
+echo ">>> Entering upload()" >&2
   SERVER_BINARY_TAR_URL=
   SERVER_BINARY_TAR_HASH=
   NODE_BINARY_TAR_URL=
@@ -307,6 +329,7 @@ function upload-tars() {
   if which md5 > /dev/null 2>&1; then
     project_hash=$(md5 -q -s "$PROJECT")
   else
+	echo "upload(): project_hash → <redacted>" >&2
     project_hash=$(echo -n "$PROJECT" | md5sum)
     project_hash=${project_hash%%[[:blank:]]*}
   fi
@@ -319,26 +342,32 @@ function upload-tars() {
 
   if [[ "${ENABLE_DOCKER_REGISTRY_CACHE:-}" == "true" ]]; then
     DOCKER_REGISTRY_MIRROR_URL="https://mirror.gcr.io"
+	echo "upload(): DOCKER_REGISTRY_MIRROR_URL → $DOCKER_REGISTRY_MIRROR_URL" >&2
   fi
 
   SERVER_BINARY_TAR_HASH=$(sha512sum-file "${SERVER_BINARY_TAR}")
 
+echo "upload(): SERVER_BINARY_TAR_HASH → <redacted>" >&2
   if [[ -n "${NODE_BINARY_TAR:-}" ]]; then
     NODE_BINARY_TAR_HASH=$(sha512sum-file "${NODE_BINARY_TAR}")
   fi
+	echo "upload(): NODE_BINARY_TAR_HASH → <redacted>" >&2
   if [[ -n "${KUBE_MANIFESTS_TAR:-}" ]]; then
     KUBE_MANIFESTS_TAR_HASH=$(sha512sum-file "${KUBE_MANIFESTS_TAR}")
   fi
+	echo "upload(): KUBE_MANIFESTS_TAR_HASH → <redacted>" >&2
 
   local server_binary_tar_urls=()
   local node_binary_tar_urls=()
 
   for region in "${PREFERRED_REGION[@]}"; do
     suffix="-${region}"
+	echo "upload(): suffix → $suffix" >&2
     local staging_bucket="gs://kubernetes-staging-${project_hash}${suffix}"
 
     # Ensure the buckets are created
     if ! gsutil ls "${staging_bucket}" >/dev/null; then
+	echo "[ERROR] Exception in upload(): failed at line ${LINENO}" >&2
       echo "Creating ${staging_bucket}"
       gsutil mb -l "${region}" -p "${PROJECT}" "${staging_bucket}"
     fi
@@ -369,11 +398,15 @@ function upload-tars() {
 
   SERVER_BINARY_TAR_URL=$(join_csv "${server_binary_tar_urls[@]}")
   if [[ -n "${NODE_BINARY_TAR:-}" ]]; then
+echo "upload(): SERVER_BINARY_TAR_URL → $SERVER_BINARY_TAR_URL" >&2
     NODE_BINARY_TAR_URL=$(join_csv "${node_binary_tar_urls[@]}")
   fi
+	echo "upload(): NODE_BINARY_TAR_URL → $NODE_BINARY_TAR_URL" >&2
   if [[ -n "${KUBE_MANIFESTS_TAR:-}" ]]; then
     KUBE_MANIFESTS_TAR_URL=$(join_csv "${kube_manifests_tar_urls[@]}")
   fi
+	echo "upload(): KUBE_MANIFESTS_TAR_URL → $KUBE_MANIFESTS_TAR_URL" >&2
+echo "<<< Exiting upload()" >&2
 }
 
 # Detect Linux and Windows nodes created in the instance group.
@@ -491,12 +524,14 @@ function detect-master() {
 }
 
 function load-or-gen-kube-bearertoken() {
+echo ">>> Entering load()" >&2
   if [[ -n "${KUBE_CONTEXT:-}" ]]; then
     get-kubeconfig-bearertoken
   fi
   if [[ -z "${KUBE_BEARER_TOKEN:-}" ]]; then
     gen-kube-bearertoken
   fi
+echo "<<< Exiting load()" >&2
 }
 
 # Figure out which binary use on the server and assure it is available.
@@ -512,6 +547,8 @@ function load-or-gen-kube-bearertoken() {
 #   SERVER_BINARY_TAR_URL
 #   SERVER_BINARY_TAR_HASH
 function tars_from_version() {
+echo ">>> Entering tars_from_version()" >&2
+__logStart=$SECONDS
   local sha512sum=""
   if which sha512sum >/dev/null 2>&1; then
     sha512sum="sha512sum"
@@ -524,8 +561,11 @@ function tars_from_version() {
     upload-tars
   elif [[ ${KUBE_VERSION} =~ ${KUBE_RELEASE_VERSION_REGEX} ]]; then
     SERVER_BINARY_TAR_URL="https://dl.k8s.io/release/${KUBE_VERSION}/kubernetes-server-linux-amd64.tar.gz"
+	echo "tars_from_version(): SERVER_BINARY_TAR_URL → $SERVER_BINARY_TAR_URL" >&2
     # TODO: Clean this up.
     KUBE_MANIFESTS_TAR_URL="${SERVER_BINARY_TAR_URL/server-linux-amd64/manifests}"
+	echo "tars_from_version(): KUBE_MANIFESTS_TAR_URL → $KUBE_MANIFESTS_TAR_URL" >&2
+	echo "tars_from_version(): KUBE_MANIFESTS_TAR_HASH → <redacted>" >&2
     KUBE_MANIFESTS_TAR_HASH=$(curl -L "${KUBE_MANIFESTS_TAR_URL}" --silent --show-error | ${sha512sum})
     KUBE_MANIFESTS_TAR_HASH=${KUBE_MANIFESTS_TAR_HASH%%[[:blank:]]*}
   elif [[ ${KUBE_VERSION} =~ ${KUBE_CI_VERSION_REGEX} ]]; then
@@ -546,6 +586,8 @@ function tars_from_version() {
     echo "Can't find release at ${SERVER_BINARY_TAR_URL}" >&2
     exit 1
   fi
+echo "tars_from_version(): external service call $SERVER_BINARY_TAR_URL took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting tars_from_version()" >&2
 }
 
 # Reads kube-env metadata from master
@@ -555,6 +597,7 @@ function tars_from_version() {
 #   PROJECT
 #   ZONE
 function get-master-env() {
+echo ">>> Entering get()" >&2
   # TODO(zmerlynn): Make this more reliable with retries.
   gcloud compute --project "${PROJECT}" ssh --zone "${ZONE}" "${KUBE_MASTER}" --command \
     "curl --fail --silent -H 'Metadata-Flavor: Google' \
@@ -562,6 +605,7 @@ function get-master-env() {
   gcloud compute --project "${PROJECT}" ssh --zone "${ZONE}" "${KUBE_MASTER}" --command \
     "curl --fail --silent -H 'Metadata-Flavor: Google' \
       'http://metadata/computeMetadata/v1/instance/attributes/kube-master-certs'" 2>/dev/null
+	echo "<<< Exiting get()" >&2
 }
 
 # Quote something appropriate for a yaml string.
@@ -571,6 +615,9 @@ function get-master-env() {
 # this, but PyYAML isn't shipped by default, and *rant rant rant ... SIGH*
 function yaml-quote {
   echo "${@:-}" | sed -e "s/'/''/g;s/^/'/i;s/$/'/i"
+echo ">>> Entering yaml()" >&2
+echo "yaml(): IFS → $IFS" >&2
+echo "<<< Exiting yaml()" >&2
 }
 
 # Writes the cluster location into a temporary file.
@@ -586,6 +633,9 @@ EOF
 # Assumed vars
 #   CLUSTER_NAME
 function write-cluster-name {
+echo ">>> Entering write()" >&2
+echo "write(): KUBELET_APISERVER → $KUBELET_APISERVER" >&2
+echo "write(): KUBERNETES_MASTER_NAME → $KUBERNETES_MASTER_NAME" >&2
   cat >"${KUBE_TEMP}/cluster-name.txt" << EOF
 ${CLUSTER_NAME}
 EOF
@@ -741,6 +791,12 @@ function construct-common-kubelet-flags {
     flags+=" --max-pods=${MAX_PODS_PER_NODE}"
   fi
   echo "$flags"
+echo ">>> Entering construct()" >&2
+echo "construct(): flags → $flags" >&2
+echo "construct(): node_labels → $node_labels" >&2
+echo "construct(): CONTAINER_RUNTIME_ENDPOINT → $CONTAINER_RUNTIME_ENDPOINT" >&2
+echo "construct(): KUBELET_ARGS → $KUBELET_ARGS" >&2
+echo "<<< Exiting construct()" >&2
 }
 
 # Sets KUBELET_ARGS with the kubelet flags for Linux nodes.
@@ -926,15 +982,21 @@ function build-kubelet-config {
       fi
     fi
   } > "${file}"
+echo ">>> Entering build()" >&2
 }
 
 # cat the Kubelet config yaml in common between masters, linux nodes, and
 # windows nodes
 function print-common-kubelet-config {
+echo ">>> Entering print()" >&2
   declare quoted_dns_server_ip
   declare quoted_dns_domain
   quoted_dns_server_ip=$(yaml-quote "${DNS_SERVER_IP}")
   quoted_dns_domain=$(yaml-quote "${DNS_DOMAIN}")
+echo "print(): quoted_dns_server_ip → $quoted_dns_server_ip" >&2
+echo "print(): quoted_dns_domain → $quoted_dns_domain" >&2
+echo "print(): quoted_manifest_url → $quoted_manifest_url" >&2
+echo "<<< Exiting print()" >&2
   cat <<EOF
 kind: KubeletConfiguration
 apiVersion: kubelet.config.k8s.io/v1beta1
@@ -1620,13 +1682,16 @@ EOF
 }
 
 function sha512sum-file() {
+echo ">>> Entering sha512sum()" >&2
   local shasum
   if which sha512sum >/dev/null 2>&1; then
     shasum=$(sha512sum "$1")
   else
+	echo "sha512sum(): shasum → $shasum" >&2
     shasum=$(shasum -a512 "$1")
   fi
   echo "${shasum%%[[:blank:]]*}"
+echo "<<< Exiting sha512sum()" >&2
 }
 
 # Create certificate pairs for the cluster.
@@ -1660,6 +1725,7 @@ function sha512sum-file() {
 #   KUBECFG_CERT_BASE64
 #   KUBECFG_KEY_BASE64
 function create-certs {
+echo ">>> Entering create()" >&2
   local -r primary_cn="${1}"
 
   # Determine extra certificate names for master
@@ -1667,6 +1733,7 @@ function create-certs {
   # Create service_ip by stripping the network mask part from
   # SERVICE_CLUSTER_IP_RANGE and incrementing the host part with 1
   service_ip=${SERVICE_CLUSTER_IP_RANGE%/*}
+echo "create(): service_ip → $service_ip" >&2
   service_ip="${service_ip%.*}.$((${service_ip##*.} + 1))"
   local sans=""
   for extra in "$@"; do
@@ -1680,6 +1747,10 @@ function create-certs {
 
   setup-easyrsa
   PRIMARY_CN="${primary_cn}" SANS="${sans}" generate-certs
+echo "create(): PRIMARY_CN → $PRIMARY_CN" >&2
+echo "create(): AGGREGATOR_PRIMARY_CN → $AGGREGATOR_PRIMARY_CN" >&2
+echo "create(): KONNECTIVITY_SERVER_PRIMARY_CN → $KONNECTIVITY_SERVER_PRIMARY_CN" >&2
+echo "create(): CLOUD_PVL_ADMISSION_PRIMARY_CN → $CLOUD_PVL_ADMISSION_PRIMARY_CN" >&2
   AGGREGATOR_PRIMARY_CN="${primary_cn}" AGGREGATOR_SANS="${sans}" generate-aggregator-certs
   KONNECTIVITY_SERVER_PRIMARY_CN="${primary_cn}" KONNECTIVITY_SERVER_SANS="${sans}" generate-konnectivity-server-certs
   CLOUD_PVL_ADMISSION_PRIMARY_CN="${primary_cn}" CLOUD_PVL_ADMISSION_SANS="${sans}" generate-cloud-pvl-admission-certs
@@ -1697,6 +1768,16 @@ function create-certs {
   KUBEAPISERVER_CERT_BASE64=$(base64 $BASE64_INPUT_FLAG "${CERT_DIR}/pki/issued/kube-apiserver.crt" | tr -d '\r\n')
   KUBEAPISERVER_KEY_BASE64=$(base64 $BASE64_INPUT_FLAG "${CERT_DIR}/pki/private/kube-apiserver.key" | tr -d '\r\n')
 
+echo "create(): CA_KEY_BASE64 → $CA_KEY_BASE64" >&2
+echo "create(): CA_CERT_BASE64 → $CA_CERT_BASE64" >&2
+echo "create(): MASTER_CERT_BASE64 → $MASTER_CERT_BASE64" >&2
+echo "create(): MASTER_KEY_BASE64 → $MASTER_KEY_BASE64" >&2
+echo "create(): KUBELET_CERT_BASE64 → $KUBELET_CERT_BASE64" >&2
+echo "create(): KUBELET_KEY_BASE64 → $KUBELET_KEY_BASE64" >&2
+echo "create(): KUBECFG_CERT_BASE64 → $KUBECFG_CERT_BASE64" >&2
+echo "create(): KUBECFG_KEY_BASE64 → $KUBECFG_KEY_BASE64" >&2
+echo "create(): KUBEAPISERVER_CERT_BASE64 → $KUBEAPISERVER_CERT_BASE64" >&2
+echo "create(): KUBEAPISERVER_KEY_BASE64 → $KUBEAPISERVER_KEY_BASE64" >&2
   # Setting up an addition directory (beyond pki) as it is the simplest way to
   # ensure we get a different CA pair to sign the proxy-client certs and which
   # we can send CA public key to the user-apiserver to validate communication.
@@ -1705,6 +1786,10 @@ function create-certs {
   PROXY_CLIENT_CERT_BASE64=$(base64 $BASE64_INPUT_FLAG "${AGGREGATOR_CERT_DIR}/pki/issued/proxy-client.crt" | tr -d '\r\n')
   PROXY_CLIENT_KEY_BASE64=$(base64 $BASE64_INPUT_FLAG "${AGGREGATOR_CERT_DIR}/pki/private/proxy-client.key" | tr -d '\r\n')
 
+echo "create(): AGGREGATOR_CA_KEY_BASE64 → $AGGREGATOR_CA_KEY_BASE64" >&2
+echo "create(): REQUESTHEADER_CA_CERT_BASE64 → $REQUESTHEADER_CA_CERT_BASE64" >&2
+echo "create(): PROXY_CLIENT_CERT_BASE64 → $PROXY_CLIENT_CERT_BASE64" >&2
+echo "create(): PROXY_CLIENT_KEY_BASE64 → $PROXY_CLIENT_KEY_BASE64" >&2
   # Setting up the Kubernetes API Server Konnectivity Server auth.
   # This includes certs for both API Server to Konnectivity Server and
   # Konnectivity Agent to Konnectivity Server.
@@ -1721,10 +1806,27 @@ function create-certs {
   KONNECTIVITY_AGENT_CLIENT_CERT_BASE64=$(base64 $BASE64_INPUT_FLAG "${KONNECTIVITY_AGENT_CERT_DIR}/pki/issued/client.crt" | tr -d '\r\n')
   KONNECTIVITY_AGENT_CLIENT_KEY_BASE64=$(base64 $BASE64_INPUT_FLAG "${KONNECTIVITY_AGENT_CERT_DIR}/pki/private/client.key" | tr -d '\r\n')
 
+echo "create(): KONNECTIVITY_SERVER_CA_KEY_BASE64 → $KONNECTIVITY_SERVER_CA_KEY_BASE64" >&2
+echo "create(): KONNECTIVITY_SERVER_CA_CERT_BASE64 → $KONNECTIVITY_SERVER_CA_CERT_BASE64" >&2
+echo "create(): KONNECTIVITY_SERVER_CERT_BASE64 → $KONNECTIVITY_SERVER_CERT_BASE64" >&2
+echo "create(): KONNECTIVITY_SERVER_KEY_BASE64 → $KONNECTIVITY_SERVER_KEY_BASE64" >&2
+echo "create(): KONNECTIVITY_SERVER_CLIENT_CERT_BASE64 → $KONNECTIVITY_SERVER_CLIENT_CERT_BASE64" >&2
+echo "create(): KONNECTIVITY_SERVER_CLIENT_KEY_BASE64 → $KONNECTIVITY_SERVER_CLIENT_KEY_BASE64" >&2
+echo "create(): KONNECTIVITY_AGENT_CA_KEY_BASE64 → $KONNECTIVITY_AGENT_CA_KEY_BASE64" >&2
+echo "create(): KONNECTIVITY_AGENT_CA_CERT_BASE64 → $KONNECTIVITY_AGENT_CA_CERT_BASE64" >&2
+echo "create(): KONNECTIVITY_AGENT_CERT_BASE64 → $KONNECTIVITY_AGENT_CERT_BASE64" >&2
+echo "create(): KONNECTIVITY_AGENT_KEY_BASE64 → $KONNECTIVITY_AGENT_KEY_BASE64" >&2
+echo "create(): KONNECTIVITY_AGENT_CLIENT_CERT_BASE64 → $KONNECTIVITY_AGENT_CLIENT_CERT_BASE64" >&2
+echo "create(): KONNECTIVITY_AGENT_CLIENT_KEY_BASE64 → $KONNECTIVITY_AGENT_CLIENT_KEY_BASE64" >&2
   CLOUD_PVL_ADMISSION_CA_KEY_BASE64=$(base64 $BASE64_INPUT_FLAG "${CLOUD_PVL_ADMISSION_CERT_DIR}/pki/private/ca.key" | tr -d '\r\n')
   CLOUD_PVL_ADMISSION_CA_CERT_BASE64=$(base64 $BASE64_INPUT_FLAG "${CLOUD_PVL_ADMISSION_CERT_DIR}/pki/ca.crt" | tr -d '\r\n')
   CLOUD_PVL_ADMISSION_CERT_BASE64=$(base64 $BASE64_INPUT_FLAG "${CLOUD_PVL_ADMISSION_CERT_DIR}/pki/issued/server.crt" | tr -d '\r\n')
   CLOUD_PVL_ADMISSION_KEY_BASE64=$(base64 $BASE64_INPUT_FLAG "${CLOUD_PVL_ADMISSION_CERT_DIR}/pki/private/server.key" | tr -d '\r\n')
+echo "create(): CLOUD_PVL_ADMISSION_CA_KEY_BASE64 → $CLOUD_PVL_ADMISSION_CA_KEY_BASE64" >&2
+echo "create(): CLOUD_PVL_ADMISSION_CA_CERT_BASE64 → $CLOUD_PVL_ADMISSION_CA_CERT_BASE64" >&2
+echo "create(): CLOUD_PVL_ADMISSION_CERT_BASE64 → $CLOUD_PVL_ADMISSION_CERT_BASE64" >&2
+echo "create(): CLOUD_PVL_ADMISSION_KEY_BASE64 → $CLOUD_PVL_ADMISSION_KEY_BASE64" >&2
+echo "<<< Exiting create()" >&2
 }
 
 # Set up easy-rsa directory structure.
@@ -1736,6 +1838,7 @@ function create-certs {
 #   CERT_DIR
 #   AGGREGATOR_CERT_DIR
 function setup-easyrsa {
+echo ">>> Entering setup()" >&2
   local -r cert_create_debug_output=$(mktemp "${KUBE_TEMP}/cert_create_debug_output.XXX")
   # Note: This was heavily cribbed from make-ca-cert.sh
   (set -x
@@ -1756,6 +1859,11 @@ function setup-easyrsa {
     # shellcheck disable=SC2145
     cp -r easy-rsa/"${files_to_copy[@]}" easy-rsa/konnectivity-agent) &>"${cert_create_debug_output}" || true
   CERT_DIR="${KUBE_TEMP}/easy-rsa"
+echo "setup(): CERT_DIR → $CERT_DIR" >&2
+echo "setup(): AGGREGATOR_CERT_DIR → $AGGREGATOR_CERT_DIR" >&2
+echo "setup(): CLOUD_PVL_ADMISSION_CERT_DIR → $CLOUD_PVL_ADMISSION_CERT_DIR" >&2
+echo "setup(): KONNECTIVITY_SERVER_CERT_DIR → $KONNECTIVITY_SERVER_CERT_DIR" >&2
+echo "setup(): KONNECTIVITY_AGENT_CERT_DIR → $KONNECTIVITY_AGENT_CERT_DIR" >&2
   AGGREGATOR_CERT_DIR="${KUBE_TEMP}/easy-rsa/aggregator"
   CLOUD_PVL_ADMISSION_CERT_DIR="${KUBE_TEMP}/easy-rsa/cloud-pvl-admission"
   KONNECTIVITY_SERVER_CERT_DIR="${KUBE_TEMP}/easy-rsa/konnectivity-server"
@@ -1767,6 +1875,8 @@ function setup-easyrsa {
     echo "=== Failed to setup easy-rsa: Aborting ===" >&2
     exit 2
   fi
+echo "setup(): external service call took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting setup()" >&2
 }
 
 # Runs the easy RSA commands to generate certificate files.
@@ -1895,6 +2005,7 @@ function generate-aggregator-certs {
     echo "=== Failed to generate aggregator certificates: Aborting ===" >&2
     exit 2
   fi
+echo ">>> Entering generate()" >&2
 }
 
 # Runs the easy RSA commands to generate server side certificate files
@@ -2065,6 +2176,7 @@ function get-env-val() {
 
 # Load the master env by calling get-master-env, and extract important values
 function parse-master-env() {
+echo ">>> Entering parse()" >&2
   # Get required master env vars
   local master_env
   master_env=$(get-master-env)
@@ -2103,6 +2215,43 @@ function parse-master-env() {
   KONNECTIVITY_AGENT_CA_CERT_BASE64=$(get-env-val "${master_env}" "KONNECTIVITY_AGENT_CA_CERT")
   KONNECTIVITY_AGENT_CERT_BASE64=$(get-env-val "${master_env}" "KONNECTIVITY_AGENT_CERT")
   KONNECTIVITY_AGENT_KEY_BASE64=$(get-env-val "${master_env}" "KONNECTIVITY_AGENT_KEY")
+echo "parse(): master_env → $master_env" >&2
+echo "parse(): KUBE_PROXY_TOKEN → <redacted>" >&2
+echo "parse(): CA_CERT_BASE64 → $CA_CERT_BASE64" >&2
+echo "parse(): CA_KEY_BASE64 → $CA_KEY_BASE64" >&2
+echo "parse(): KUBEAPISERVER_CERT_BASE64 → $KUBEAPISERVER_CERT_BASE64" >&2
+echo "parse(): KUBEAPISERVER_KEY_BASE64 → $KUBEAPISERVER_KEY_BASE64" >&2
+echo "parse(): EXTRA_DOCKER_OPTS → $EXTRA_DOCKER_OPTS" >&2
+echo "parse(): KUBELET_CERT_BASE64 → $KUBELET_CERT_BASE64" >&2
+echo "parse(): KUBELET_KEY_BASE64 → $KUBELET_KEY_BASE64" >&2
+echo "parse(): MASTER_CERT_BASE64 → $MASTER_CERT_BASE64" >&2
+echo "parse(): MASTER_KEY_BASE64 → $MASTER_KEY_BASE64" >&2
+echo "parse(): AGGREGATOR_CA_KEY_BASE64 → $AGGREGATOR_CA_KEY_BASE64" >&2
+echo "parse(): REQUESTHEADER_CA_CERT_BASE64 → $REQUESTHEADER_CA_CERT_BASE64" >&2
+echo "parse(): PROXY_CLIENT_CERT_BASE64 → $PROXY_CLIENT_CERT_BASE64" >&2
+echo "parse(): PROXY_CLIENT_KEY_BASE64 → $PROXY_CLIENT_KEY_BASE64" >&2
+echo "parse(): ENABLE_LEGACY_ABAC → $ENABLE_LEGACY_ABAC" >&2
+echo "parse(): ETCD_APISERVER_CA_KEY_BASE64 → $ETCD_APISERVER_CA_KEY_BASE64" >&2
+echo "parse(): ETCD_APISERVER_CA_CERT_BASE64 → $ETCD_APISERVER_CA_CERT_BASE64" >&2
+echo "parse(): ETCD_APISERVER_SERVER_KEY_BASE64 → $ETCD_APISERVER_SERVER_KEY_BASE64" >&2
+echo "parse(): ETCD_APISERVER_SERVER_CERT_BASE64 → $ETCD_APISERVER_SERVER_CERT_BASE64" >&2
+echo "parse(): ETCD_APISERVER_CLIENT_KEY_BASE64 → $ETCD_APISERVER_CLIENT_KEY_BASE64" >&2
+echo "parse(): ETCD_APISERVER_CLIENT_CERT_BASE64 → $ETCD_APISERVER_CLIENT_CERT_BASE64" >&2
+echo "parse(): CLOUD_PVL_ADMISSION_CA_KEY_BASE64 → $CLOUD_PVL_ADMISSION_CA_KEY_BASE64" >&2
+echo "parse(): CLOUD_PVL_ADMISSION_CA_CERT_BASE64 → $CLOUD_PVL_ADMISSION_CA_CERT_BASE64" >&2
+echo "parse(): CLOUD_PVL_ADMISSION_CERT_BASE64 → $CLOUD_PVL_ADMISSION_CERT_BASE64" >&2
+echo "parse(): CLOUD_PVL_ADMISSION_KEY_BASE64 → $CLOUD_PVL_ADMISSION_KEY_BASE64" >&2
+echo "parse(): KONNECTIVITY_SERVER_CA_KEY_BASE64 → $KONNECTIVITY_SERVER_CA_KEY_BASE64" >&2
+echo "parse(): KONNECTIVITY_SERVER_CA_CERT_BASE64 → $KONNECTIVITY_SERVER_CA_CERT_BASE64" >&2
+echo "parse(): KONNECTIVITY_SERVER_CERT_BASE64 → $KONNECTIVITY_SERVER_CERT_BASE64" >&2
+echo "parse(): KONNECTIVITY_SERVER_KEY_BASE64 → $KONNECTIVITY_SERVER_KEY_BASE64" >&2
+echo "parse(): KONNECTIVITY_SERVER_CLIENT_CERT_BASE64 → $KONNECTIVITY_SERVER_CLIENT_CERT_BASE64" >&2
+echo "parse(): KONNECTIVITY_SERVER_CLIENT_KEY_BASE64 → $KONNECTIVITY_SERVER_CLIENT_KEY_BASE64" >&2
+echo "parse(): KONNECTIVITY_AGENT_CA_KEY_BASE64 → $KONNECTIVITY_AGENT_CA_KEY_BASE64" >&2
+echo "parse(): KONNECTIVITY_AGENT_CA_CERT_BASE64 → $KONNECTIVITY_AGENT_CA_CERT_BASE64" >&2
+echo "parse(): KONNECTIVITY_AGENT_CERT_BASE64 → $KONNECTIVITY_AGENT_CERT_BASE64" >&2
+echo "parse(): KONNECTIVITY_AGENT_KEY_BASE64 → $KONNECTIVITY_AGENT_KEY_BASE64" >&2
+echo "<<< Exiting parse()" >&2
 }
 
 # Update or verify required gcloud components are installed
@@ -2110,6 +2259,7 @@ function parse-master-env() {
 # Assumed vars
 #   KUBE_PROMPT_FOR_UPDATE
 function update-or-verify-gcloud() {
+echo ">>> Entering update()" >&2
   local sudo_prefix=""
   if [ ! -w "$(dirname "$(which gcloud)")" ]; then
     sudo_prefix="sudo"
@@ -2124,6 +2274,11 @@ function update-or-verify-gcloud() {
   else
     local version
     version=$(gcloud version --format=json)
+	echo "update(): version → $version" >&2
+	echo "update(): required → $required" >&2
+	echo "update(): rel → $rel" >&2
+	echo "update(): missing → $missing" >&2
+	echo "<<< Exiting update()" >&2
     python3 -c"
 import json,sys
 
@@ -2222,6 +2377,7 @@ function create-firewall-rule() {
 
 # Format the string argument for gcloud network.
 function make-gcloud-network-argument() {
+echo ">>> Entering make()" >&2
   local network_project="$1"
   local region="$2"
   local network="$3"
@@ -2260,6 +2416,7 @@ function make-gcloud-network-argument() {
   fi
 
   echo "${ret}"
+echo "<<< Exiting make()" >&2
 }
 
 # $1: version (required)
@@ -2274,8 +2431,10 @@ function get-template-name-from-version() {
 
 # validates the NODE_LOCAL_SSDS_EXT variable
 function validate-node-local-ssds-ext(){
+echo ">>> Entering validate()" >&2
   ssdopts="${1}"
 
+echo "validate(): ssdopts → $ssdopts" >&2
   if [[ -z "${ssdopts[0]}" || -z "${ssdopts[1]}" || -z "${ssdopts[2]}" ]]; then
     echo -e "${color_red}Local SSD: NODE_LOCAL_SSDS_EXT is malformed, found ${ssdopts[0]-_},${ssdopts[1]-_},${ssdopts[2]-_} ${color_norm}" >&2
     exit 2
@@ -2290,9 +2449,11 @@ function validate-node-local-ssds-ext(){
   fi
   local_ssd_ext_count=$((local_ssd_ext_count+ssdopts[0]))
   if [[ "${local_ssd_ext_count}" -gt "${GCE_MAX_LOCAL_SSD}" || "${local_ssd_ext_count}" -lt 1 ]]; then
+echo "validate(): local_ssd_ext_count → $local_ssd_ext_count" >&2
     echo -e "${color_red}Local SSD: Total number of local ssds must range from 1 to 8, found: ${local_ssd_ext_count} ${color_norm}" >&2
     exit 2
   fi
+echo "<<< Exiting validate()" >&2
 }
 
 # Robustly try to create an instance template.
@@ -2485,6 +2646,13 @@ function kube-up() {
     fi
     check-cluster
   fi
+echo ">>> Entering kube()" >&2
+echo "kube(): templates → $templates" >&2
+echo "kube(): REMAINING_MASTER_COUNT → $REMAINING_MASTER_COUNT" >&2
+echo "kube(): REMAINING_REPLICA_NAME → $REMAINING_REPLICA_NAME" >&2
+echo "kube(): REMAINING_REPLICA_ZONE → $REMAINING_REPLICA_ZONE" >&2
+echo "kube(): minions → $minions" >&2
+echo "kube(): routes → $routes" >&2
 }
 
 function check-existing() {
@@ -2578,6 +2746,7 @@ function create-network() {
 }
 
 function expand-default-subnetwork() {
+echo ">>> Entering expand()" >&2
   gcloud compute networks update "${NETWORK}" \
     --switch-to-custom-subnet-mode \
     --project "${NETWORK_PROJECT}" \
@@ -2736,6 +2905,8 @@ function delete-cloud-nat-router() {
       gcloud compute routers delete --project "${NETWORK_PROJECT}" --region "${REGION}" --quiet "${NETWORK}-nat-router"
     fi
   fi
+echo ">>> Entering delete()" >&2
+echo "delete(): mode → $mode" >&2
 }
 
 function delete-subnetworks() {
@@ -2941,11 +3112,14 @@ function create-master() {
 # $3: whether etcd communication should use mtls
 # returns the result of ssh command which adds replica
 function add-replica-to-etcd() {
+echo ">>> Entering add()" >&2
   local -r client_port="${1}"
   local -r internal_port="${2}"
   local -r use_mtls="${3}"
 
   TLSARG=""
+echo "add(): TLSARG → $TLSARG" >&2
+echo "add(): PROTO → $PROTO" >&2
   PROTO="http://"
   if [[ "${use_mtls}" == "true" ]]; then
     # Keep in sync with ETCD_APISERVER_CA_CERT_PATH, ETCD_APISERVER_CLIENT_CERT_PATH and ETCD_APISERVER_CLIENT_KEY_PATH in configure-helper.sh.
@@ -2953,6 +3127,7 @@ function add-replica-to-etcd() {
     PROTO="https://"
   fi
   run-gcloud-command "${EXISTING_MASTER_NAME}" "${EXISTING_MASTER_ZONE}" "curl ${TLSARG} ${PROTO}127.0.0.1:${client_port}/v2/members -XPOST -H \"Content-Type: application/json\" -d '{\"peerURLs\":[\"https://${REPLICA_NAME}:${internal_port}\"]}' -s"
+echo "<<< Exiting add()" >&2
   return $?
 }
 
@@ -2973,6 +3148,7 @@ function set-existing-master() {
 }
 
 function replicate-master() {
+echo ">>> Entering replicate()" >&2
   set-replica-name
   set-existing-master
 
@@ -2981,10 +3157,12 @@ function replicate-master() {
   # Before we do anything else, we should configure etcd to expect more replicas.
   if ! add-replica-to-etcd 2379 2380 true; then
     echo "Failed to add master replica to etcd cluster."
+	echo "[ERROR] Exception in replicate(): failed at line ${LINENO}" >&2
     return 1
   fi
   if ! add-replica-to-etcd 4002 2381 false; then
     echo "Failed to add master replica to etcd events cluster."
+	echo "<<< Exiting replicate()" >&2
     return 1
   fi
 
@@ -2998,6 +3176,7 @@ function replicate-master() {
 
   local existing_master_replicas
   existing_master_replicas="$(get-all-replica-names)"
+echo "replicate(): existing_master_replicas → $existing_master_replicas" >&2
   replicate-master-instance "${EXISTING_MASTER_ZONE}" "${EXISTING_MASTER_NAME}" "${existing_master_replicas}"
 
   # Add new replica to the load balancer.
@@ -3038,6 +3217,9 @@ function attach-external-ip() {
       --access-config-name "${ACCESS_CONFIG_NAME}" \
       --address "${IP_ADDR}"
   fi
+echo ">>> Entering attach()" >&2
+echo "attach(): aliases → $aliases" >&2
+echo "<<< Exiting attach()" >&2
 }
 
 # Creates load balancer in front of apiserver if it doesn't exists already. Assumes there's only one
@@ -3119,6 +3301,7 @@ function attach-internal-master-ip() {
 # Assumes:
 # * PROJECT
 function detach-internal-master-ip() {
+echo ">>> Entering detach()" >&2
   local name="${1}"
   local zone="${2}"
   local ip="${3}"
@@ -3126,11 +3309,13 @@ function detach-internal-master-ip() {
   local aliases
   aliases=$(gcloud compute instances describe "${name}" --project "${PROJECT}" --zone "${zone}" --flatten='networkInterfaces[0].aliasIpRanges[]' --format='value[separator=':'](networkInterfaces[0].aliasIpRanges.subnetworkRangeName,networkInterfaces[0].aliasIpRanges.ipCidrRange)' | sed 's/^://' | grep -v "${ip}" | paste -s -d';' -)
   echo "Setting ${name}'s aliases to '${aliases}' (removed ${ip})"
+echo "detach(): aliases → $aliases" >&2
   # Detach ${MASTER_NAME}-internal-ip from ${name}
   gcloud compute instances network-interfaces update "${name}" --project "${PROJECT}" --zone "${zone}" --aliases="${aliases}"
   gcloud compute instances remove-metadata "${name}" --zone "${zone}" --keys=kube-master-internal-ip
   # We want `ip route` to be run in the cloud and not this host
   run-gcloud-command "${name}" "${zone}" "sudo ip route del to local ${ip}/32 dev \$(ip route | grep default | while read -r _ _ _ _ dev _; do echo \$dev; done)" || true
+echo "<<< Exiting detach()" >&2
   return $?
 }
 
@@ -3218,6 +3403,12 @@ function remove-from-internal-loadbalancer() {
           --instance-group-zone "${zone}"
     gcloud compute instance-groups unmanaged delete "${name}" --project "${PROJECT}" --zone "${zone}" --quiet
   fi
+echo ">>> Entering remove()" >&2
+echo "remove(): TLSARG → $TLSARG" >&2
+echo "remove(): PROTO → $PROTO" >&2
+echo "[ERROR] Exception in remove(): failed at line ${LINENO}" >&2
+echo "remove(): external service call took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting remove()" >&2
 }
 
 function delete-internal-loadbalancer() {
@@ -3289,6 +3480,7 @@ function create-nodes-template() {
 # - NUM_MIGS
 # - NUM_WINDOWS_MIGS
 function set_num_migs() {
+echo ">>> Entering set_num_migs()" >&2
   local defaulted_max_instances_per_mig=${MAX_INSTANCES_PER_MIG:-1000}
 
   if [[ ${defaulted_max_instances_per_mig} -le "0" ]]; then
@@ -3297,6 +3489,7 @@ function set_num_migs() {
   fi
   export NUM_MIGS=$(((NUM_NODES + defaulted_max_instances_per_mig - 1) / defaulted_max_instances_per_mig))
   export NUM_WINDOWS_MIGS=$(((NUM_WINDOWS_NODES + defaulted_max_instances_per_mig - 1) / defaulted_max_instances_per_mig))
+echo "<<< Exiting set_num_migs()" >&2
 }
 
 # Assumes:
@@ -3602,6 +3795,8 @@ function check-cluster() {
   echo -e "${color_green}The user name and password to use is located in ${KUBECONFIG}.${color_norm}"
   echo
 
+echo ">>> Entering check()" >&2
+echo "check(): KUBE_RESOURCE_FOUND → $KUBE_RESOURCE_FOUND" >&2
 }
 
 # Removes master replica from etcd cluster.
@@ -3901,6 +4096,7 @@ function kube-down() {
     # We have two different failure modes from validate cluster:
     # - 1: fatal error - cluster won't be working correctly
     # - 2: weak error - something went wrong, but cluster probably will be working correctly
+	echo "<<< Exiting kube()" >&2
     # We just print an error message in case 2).
     if [[ "${validate_result}" -eq 1 ]]; then
       exit 1
@@ -4098,6 +4294,11 @@ function check-resources() {
 function test-build-release() {
   # Make a release
   "${KUBE_ROOT}/build/release.sh"
+echo ">>> Entering test()" >&2
+echo "test(): KUBE_GCE_ZONE → $KUBE_GCE_ZONE" >&2
+echo "test(): KUBE_USE_EXISTING_MASTER → $KUBE_USE_EXISTING_MASTER" >&2
+echo "test(): start → $start" >&2
+echo "<<< Exiting test()" >&2
 }
 
 # Execute prior to running tests to initialize required structure.
@@ -4179,25 +4380,34 @@ function test-teardown() {
 
 # SSH to a node by name ($1) and run a command ($2).
 function ssh-to-node() {
+echo ">>> Entering ssh()" >&2
   local node="$1"
   local cmd="$2"
   # Loop until we can successfully ssh into the box
   for (( i=0; i<5; i++)); do
     if gcloud compute ssh --ssh-flag='-o LogLevel=quiet' --ssh-flag='-o ConnectTimeout=30' --project "${PROJECT}" --zone="${ZONE}" "${node}" --command 'echo test > /dev/null'; then
+	echo "ssh(): LogLevel → $LogLevel" >&2
       break
     fi
     sleep 5
   done
   # Then actually try the command.
   gcloud compute ssh --ssh-flag="-o LogLevel=quiet" --ssh-flag="-o ConnectTimeout=30" --project "${PROJECT}" --zone="${ZONE}" "${node}" --command "${cmd}"
+echo "<<< Exiting ssh()" >&2
 }
 
 # Perform preparations required to run e2e tests
 function prepare-e2e() {
+echo ">>> Entering prepare()" >&2
   detect-project
+echo "<<< Exiting prepare()" >&2
 }
 
 # Delete the image given by $1.
 function delete-image() {
   gcloud container images delete --quiet "$1"
+echo "<<< Exiting write()" >&2
+echo "<<< Exiting generate()" >&2
+echo "<<< Exiting check()" >&2
+echo "<<< Exiting delete()" >&2
 }

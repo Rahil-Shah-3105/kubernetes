@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"context"
@@ -80,18 +81,23 @@ type testRuntimeManagerOptions struct {
 type testRuntimeManagerOption func(*testRuntimeManagerOptions)
 
 func withErrors(errors map[string][]error) testRuntimeManagerOption {
+	logritelog.Default().Printf(">>> Entering withErrors(errors=%v)", errors)
+	logritelog.Default().Printf("withErrors(errors=%v): o.errors → %v", errors, o.errors)
 	return func(o *testRuntimeManagerOptions) {
 		o.errors = errors
 	}
 }
 
 func withRecorder(recorder *record.FakeRecorder) testRuntimeManagerOption {
+	logritelog.Default().Printf(">>> Entering withRecorder(recorder=%v)", recorder)
+	logritelog.Default().Printf("withRecorder(recorder=%v): o.recorder → %v", recorder, o.recorder)
 	return func(o *testRuntimeManagerOptions) {
 		o.recorder = recorder
 	}
 }
 
 func createTestRuntimeManager(ctx context.Context, opts ...testRuntimeManagerOption) (*apitest.FakeRuntimeService, *apitest.FakeImageService, *kubeGenericRuntimeManager, error) {
+	logritelog.Default().Printf(">>> Entering createTestRuntimeManager(ctx=%v,opts=%v)", ctx, opts)
 	options := &testRuntimeManagerOptions{}
 	for _, opt := range opts {
 		opt(options)
@@ -99,11 +105,13 @@ func createTestRuntimeManager(ctx context.Context, opts ...testRuntimeManagerOpt
 
 	if options.recorder == nil {
 		options.recorder = &record.FakeRecorder{}
+		logritelog.Default().Printf("createTestRuntimeManager(ctx=%v,opts=%v): options.recorder → %v", ctx, opts, options.recorder)
 	}
 
 	fakeRuntimeService := apitest.NewFakeRuntimeService()
 	if options.errors != nil {
 		fakeRuntimeService.Errors = options.errors
+		logritelog.Default().Printf("createTestRuntimeManager(ctx=%v,opts=%v): fakeRuntimeService.Errors → %v", ctx, opts, fakeRuntimeService.Errors)
 	}
 	fakeImageService := apitest.NewFakeImageService()
 	// Only an empty machineInfo is needed here, because in unit test all containers are besteffort,
@@ -115,6 +123,7 @@ func createTestRuntimeManager(ctx context.Context, opts ...testRuntimeManagerOpt
 	}
 	osInterface := &containertest.FakeOS{}
 	manager, err := newFakeKubeRuntimeManager(ctx, fakeRuntimeService, fakeImageService, machineInfo, osInterface, &containertest.FakeRuntimeHelper{}, noopoteltrace.NewTracerProvider().Tracer(""), options.recorder)
+	logritelog.Default().Printf("<<< Exiting createTestRuntimeManager(ctx=%v,opts=%v)", ctx, opts)
 	return fakeRuntimeService, fakeImageService, manager, err
 }
 
@@ -143,6 +152,7 @@ type containerTemplate struct {
 func makeAndSetFakePod(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, fakeRuntime *apitest.FakeRuntimeService,
 	pod *v1.Pod,
 ) (*apitest.FakePodSandbox, []*apitest.FakeContainer) {
+	logritelog.Default().Printf(">>> Entering makeAndSetFakePod(tCtx=%v,m=%v,fakeRuntime=%v,pod=%v)", tCtx, m, fakeRuntime, pod)
 	sandbox := makeFakePodSandbox(tCtx, m, sandboxTemplate{
 		pod:       pod,
 		createdAt: fakeCreatedAt,
@@ -160,16 +170,19 @@ func makeAndSetFakePod(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, fak
 	}
 	podutil.VisitContainers(&pod.Spec, podutil.AllFeatureEnabledContainers(), func(c *v1.Container, containerType podutil.ContainerType) bool {
 		containers = append(containers, makeFakeContainer(tCtx, m, newTemplate(c)))
+		logritelog.Default().Printf("makeAndSetFakePod(tCtx=%v,m=%v,fakeRuntime=%v,pod=%v): containers → %v", tCtx, m, fakeRuntime, pod, containers)
 		return true
 	})
 
 	fakeRuntime.SetFakeSandboxes([]*apitest.FakePodSandbox{sandbox})
 	fakeRuntime.SetFakeContainers(containers)
+	logritelog.Default().Printf("<<< Exiting makeAndSetFakePod(tCtx=%v,m=%v,fakeRuntime=%v,pod=%v)", tCtx, m, fakeRuntime, pod)
 	return sandbox, containers
 }
 
 // makeFakePodSandbox creates a fake pod sandbox based on a sandbox template.
 func makeFakePodSandbox(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, template sandboxTemplate) *apitest.FakePodSandbox {
+	logritelog.Default().Printf(">>> Entering makeFakePodSandbox(tCtx=%v,m=%v,template=%v)", tCtx, m, template)
 	t := tCtx.TB()
 	config, err := m.generatePodSandboxConfig(tCtx, template.pod, template.attempt)
 	assert.NoError(t, err, "generatePodSandboxConfig for sandbox template %+v", template)
@@ -198,21 +211,26 @@ func makeFakePodSandbox(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, te
 	if len(additionalPodIPs) > 0 {
 		podSandBoxStatus.Network.AdditionalIps = additionalPodIPs
 	}
+	logritelog.Default().Printf("<<< Exiting makeFakePodSandbox(tCtx=%v,m=%v,template=%v)", tCtx, m, template)
 	return podSandBoxStatus
 }
 
 // makeFakePodSandboxes creates a group of fake pod sandboxes based on the sandbox templates.
 // The function guarantees the order of the fake pod sandboxes is the same with the templates.
 func makeFakePodSandboxes(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, templates []sandboxTemplate) []*apitest.FakePodSandbox {
+	logritelog.Default().Printf(">>> Entering makeFakePodSandboxes(tCtx=%v,m=%v,templates=%v)", tCtx, m, templates)
 	var fakePodSandboxes []*apitest.FakePodSandbox
 	for _, template := range templates {
 		fakePodSandboxes = append(fakePodSandboxes, makeFakePodSandbox(tCtx, m, template))
 	}
+		logritelog.Default().Printf("makeFakePodSandboxes(tCtx=%v,m=%v,templates=%v): fakePodSandboxes → %v", tCtx, m, templates, fakePodSandboxes)
+	logritelog.Default().Printf("<<< Exiting makeFakePodSandboxes(tCtx=%v,m=%v,templates=%v)", tCtx, m, templates)
 	return fakePodSandboxes
 }
 
 // makeFakeContainer creates a fake container based on a container template.
 func makeFakeContainer(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, template containerTemplate) *apitest.FakeContainer {
+	logritelog.Default().Printf(">>> Entering makeFakeContainer(tCtx=%v,m=%v,template=%v)", tCtx, m, template)
 	t := tCtx.TB()
 	sandboxConfig, err := m.generatePodSandboxConfig(tCtx, template.pod, template.sandboxAttempt)
 	assert.NoError(t, err, "generatePodSandboxConfig for container template %+v", template)
@@ -223,6 +241,7 @@ func makeFakeContainer(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, tem
 	podSandboxID := apitest.BuildSandboxName(sandboxConfig.Metadata)
 	containerID := apitest.BuildContainerName(containerConfig.Metadata, podSandboxID)
 	imageRef := containerConfig.Image.Image
+	logritelog.Default().Printf("<<< Exiting makeFakeContainer(tCtx=%v,m=%v,template=%v)", tCtx, m, template)
 	return &apitest.FakeContainer{
 		ContainerStatus: runtimeapi.ContainerStatus{
 			Id:          containerID,
@@ -242,15 +261,19 @@ func makeFakeContainer(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, tem
 // makeFakeContainers creates a group of fake containers based on the container templates.
 // The function guarantees the order of the fake containers is the same with the templates.
 func makeFakeContainers(tCtx ktesting.TContext, m *kubeGenericRuntimeManager, templates []containerTemplate) []*apitest.FakeContainer {
+	logritelog.Default().Printf(">>> Entering makeFakeContainers(tCtx=%v,m=%v,templates=%v)", tCtx, m, templates)
 	var fakeContainers []*apitest.FakeContainer
 	for _, template := range templates {
 		fakeContainers = append(fakeContainers, makeFakeContainer(tCtx, m, template))
 	}
+		logritelog.Default().Printf("makeFakeContainers(tCtx=%v,m=%v,templates=%v): fakeContainers → %v", tCtx, m, templates, fakeContainers)
+	logritelog.Default().Printf("<<< Exiting makeFakeContainers(tCtx=%v,m=%v,templates=%v)", tCtx, m, templates)
 	return fakeContainers
 }
 
 // makeTestContainer creates a test api container.
 func makeTestContainer(name, image string) v1.Container {
+	logritelog.Default().Printf(">>> Entering makeTestContainer(name=%v,image=%v)", name, image)
 	return v1.Container{
 		Name:  name,
 		Image: image,
@@ -259,6 +282,7 @@ func makeTestContainer(name, image string) v1.Container {
 
 // makeTestPod creates a test api pod.
 func makeTestPod(podName, podNamespace, podUID string, containers []v1.Container) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makeTestPod(podName=%v,podNamespace=%v,podUID=%v,containers=%v)", podName, podNamespace, podUID, containers)
 	return &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			UID:       types.UID(podUID),
@@ -272,10 +296,12 @@ func makeTestPod(podName, podNamespace, podUID string, containers []v1.Container
 }
 
 func verifyFakeContainerList(fakeRuntime *apitest.FakeRuntimeService, expected sets.Set[string]) (sets.Set[string], bool) {
+	logritelog.Default().Printf(">>> Entering verifyFakeContainerList(fakeRuntime=%v,expected=%v)", fakeRuntime, expected)
 	actual := sets.New[string]()
 	for _, c := range fakeRuntime.Containers {
 		actual.Insert(c.Id)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyFakeContainerList(fakeRuntime=%v,expected=%v)", fakeRuntime, expected)
 	return actual, actual.Equal(expected)
 }
 
@@ -291,29 +317,37 @@ type cRecordList []*cRecord
 func (b cRecordList) Len() int      { return len(b) }
 func (b cRecordList) Swap(i, j int) { b[i], b[j] = b[j], b[i] }
 func (b cRecordList) Less(i, j int) bool {
+	logritelog.Default().Printf(">>> Entering Less(i=%v,j=%v)", i, j)
 	if b[i].name != b[j].name {
+	logritelog.Default().Printf("<<< Exiting Less(i=%v,j=%v)", i, j)
 		return b[i].name < b[j].name
 	}
 	return b[i].attempt < b[j].attempt
 }
 
 func verifyContainerStatuses(t *testing.T, runtime *apitest.FakeRuntimeService, expected []*cRecord, desc string) {
+	logritelog.Default().Printf(">>> Entering verifyContainerStatuses(t=%v,runtime=%v,expected=%v,desc=%v)", t, runtime, expected, desc)
 	actual := []*cRecord{}
 	for _, cStatus := range runtime.Containers {
 		actual = append(actual, &cRecord{name: cStatus.Metadata.Name, attempt: cStatus.Metadata.Attempt, state: cStatus.State})
 	}
+		logritelog.Default().Printf("verifyContainerStatuses(t=%v,runtime=%v,expected=%v,desc=%v): actual → %v", t, runtime, expected, desc, actual)
 	sort.Sort(cRecordList(expected))
 	sort.Sort(cRecordList(actual))
 	assert.Equal(t, expected, actual, desc)
+	logritelog.Default().Printf("<<< Exiting verifyContainerStatuses(t=%v,runtime=%v,expected=%v,desc=%v)", t, runtime, expected, desc)
 }
 
 func TestNewKubeRuntimeManager(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewKubeRuntimeManager(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, _, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestNewKubeRuntimeManager(t=%v)", t)
 }
 
 func TestVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVersion(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -321,18 +355,22 @@ func TestVersion(t *testing.T) {
 	version, err := m.Version(tCtx)
 	assert.NoError(t, err)
 	assert.Equal(t, kubeRuntimeAPIVersion, version.String())
+	logritelog.Default().Printf("<<< Exiting TestVersion(t=%v)", t)
 }
 
 func TestContainerRuntimeType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContainerRuntimeType(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
 
 	runtimeType := m.Type()
 	assert.Equal(t, apitest.FakeRuntimeName, runtimeType)
+	logritelog.Default().Printf("<<< Exiting TestContainerRuntimeType(t=%v)", t)
 }
 
 func TestGetPodStatus(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodStatus(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -371,9 +409,11 @@ func TestGetPodStatus(t *testing.T) {
 	assert.Equal(t, pod.Name, podStatus.Name)
 	assert.Equal(t, pod.Namespace, podStatus.Namespace)
 	assert.Equal(t, apitest.FakePodSandboxIPs, podStatus.IPs)
+	logritelog.Default().Printf("<<< Exiting TestGetPodStatus(t=%v)", t)
 }
 
 func TestStopContainerWithNotFoundError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStopContainerWithNotFoundError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -412,9 +452,12 @@ func TestStopContainerWithNotFoundError(t *testing.T) {
 	gracePeriod := int64(1)
 	err = m.KillPod(tCtx, pod, p, &gracePeriod)
 	require.NoError(t, err)
+	logritelog.Default().Printf("TestStopContainerWithNotFoundError(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestStopContainerWithNotFoundError(t=%v)", t)
 }
 
 func TestGetPodStatusWithNotFoundError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodStatusWithNotFoundError(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -453,14 +496,18 @@ func TestGetPodStatusWithNotFoundError(t *testing.T) {
 	require.Equal(t, pod.Name, podStatus.Name)
 	require.Equal(t, pod.Namespace, podStatus.Namespace)
 	require.Equal(t, apitest.FakePodSandboxIPs, podStatus.IPs)
+	logritelog.Default().Printf("<<< Exiting TestGetPodStatusWithNotFoundError(t=%v)", t)
 }
 
 func TestGetPods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPods(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	tCtx.SyncTest("", testGetPods)
+	logritelog.Default().Printf("<<< Exiting TestGetPods(t=%v)", t)
 }
 
 func testGetPods(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testGetPods(tCtx=%v)", tCtx)
 	t := tCtx.TB()
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -505,6 +552,7 @@ func testGetPods(tCtx ktesting.TContext) {
 			CreatedAt:    fakeCreatedAt,
 		})
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in testGetPods(tCtx=%v): %v", tCtx, err)
 			t.Fatalf("unexpected error %v", err)
 		}
 		containers[i] = c
@@ -544,9 +592,11 @@ func testGetPods(tCtx ktesting.TContext) {
 
 	_, err = m.GetPod(tCtx, "non-existent-uid")
 	assert.ErrorIs(t, err, kubecontainer.ErrPodNotFound)
+	logritelog.Default().Printf("<<< Exiting testGetPods(tCtx=%v)", tCtx)
 }
 
 func TestGetPodsSorted(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodsSorted(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -574,9 +624,11 @@ func TestGetPodsSorted(t *testing.T) {
 	assert.Equal(t, uint64(createdTimestamps[2]), actual[0].CreatedAt)
 	assert.Equal(t, uint64(createdTimestamps[0]), actual[1].CreatedAt)
 	assert.Equal(t, uint64(createdTimestamps[1]), actual[2].CreatedAt)
+	logritelog.Default().Printf("<<< Exiting TestGetPodsSorted(t=%v)", t)
 }
 
 func TestKillPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestKillPod(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -625,6 +677,7 @@ func TestKillPod(t *testing.T) {
 			Labels:   fakeContainer.Labels,
 		})
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestKillPod(t=%v): %v", t, err)
 			t.Fatalf("unexpected error %v", err)
 		}
 		containers[i] = c
@@ -649,14 +702,17 @@ func TestKillPod(t *testing.T) {
 	assert.Len(t, fakeRuntime.Containers, 3)
 	assert.Len(t, fakeRuntime.Sandboxes, 1)
 	for _, sandbox := range fakeRuntime.Sandboxes {
+	logritelog.Default().Printf("TestKillPod(t=%v): err → %v", t, err)
 		assert.Equal(t, runtimeapi.PodSandboxState_SANDBOX_NOTREADY, sandbox.State)
 	}
 	for _, c := range fakeRuntime.Containers {
 		assert.Equal(t, runtimeapi.ContainerState_CONTAINER_EXITED, c.State)
 	}
+	logritelog.Default().Printf("<<< Exiting TestKillPod(t=%v)", t)
 }
 
 func TestSyncPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncPod(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, fakeImage, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -696,9 +752,11 @@ func TestSyncPod(t *testing.T) {
 	for _, c := range fakeRuntime.Containers {
 		assert.Equal(t, runtimeapi.ContainerState_CONTAINER_RUNNING, c.State)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncPod(t=%v)", t)
 }
 
 func TestSyncPodWithConvertedPodSysctls(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncPodWithConvertedPodSysctls(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -755,9 +813,11 @@ func TestSyncPodWithConvertedPodSysctls(t *testing.T) {
 	for _, c := range fakeRuntime.Containers {
 		assert.Equal(t, runtimeapi.ContainerState_CONTAINER_RUNNING, c.State)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncPodWithConvertedPodSysctls(t=%v)", t)
 }
 
 func TestPruneInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPruneInitContainers(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -795,9 +855,11 @@ func TestPruneInitContainers(t *testing.T) {
 	if actual, ok := verifyFakeContainerList(fakeRuntime, expectedContainers); !ok {
 		t.Errorf("expected %v, got %v", expectedContainers, actual)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPruneInitContainers(t=%v)", t)
 }
 
 func TestSyncPodWithInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncPodWithInitContainers(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
@@ -838,6 +900,8 @@ func TestSyncPodWithInitContainers(t *testing.T) {
 	// 1. should only create the init container.
 	runtimePod, err := m.GetPod(tCtx, pod.UID)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestSyncPodWithInitContainers(t=%v): %v", t, err)
+		logritelog.Default().Printf("TestSyncPodWithInitContainers(t=%v): runtimePod → %v", t, runtimePod)
 		runtimePod = &kubecontainer.Pod{
 			ID:        pod.UID,
 			Name:      pod.Name,
@@ -872,6 +936,7 @@ func TestSyncPodWithInitContainers(t *testing.T) {
 	err = fakeRuntime.StopContainer(tCtx, initID0, 0)
 	require.NoError(t, err)
 	// Sync again.
+	logritelog.Default().Printf("TestSyncPodWithInitContainers(t=%v): err → %v", t, err)
 	runtimePod, err = m.GetPod(tCtx, pod.UID)
 	require.NoError(t, err)
 	podStatus, err = m.GetPodStatus(tCtx, runtimePod)
@@ -905,9 +970,11 @@ func TestSyncPodWithInitContainers(t *testing.T) {
 		{name: containers[1].Name, attempt: 0, state: runtimeapi.ContainerState_CONTAINER_EXITED},
 	}
 	verifyContainerStatuses(t, fakeRuntime, expected, "kill all app containers, purge the existing init container, and restart a new one")
+	logritelog.Default().Printf("<<< Exiting TestSyncPodWithInitContainers(t=%v)", t)
 }
 
 func TestSyncPodWithRestartAllContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncPodWithRestartAllContainers(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.ContainerRestartRules:                true,
@@ -964,6 +1031,8 @@ func TestSyncPodWithRestartAllContainers(t *testing.T) {
 	// 1. Run the pod first. First SyncPod should execute the init container.
 	runtimePod, err := m.GetPod(tCtx, pod.UID)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestSyncPodWithRestartAllContainers(t=%v): %v", t, err)
+		logritelog.Default().Printf("TestSyncPodWithRestartAllContainers(t=%v): runtimePod → %v", t, runtimePod)
 		runtimePod = &kubecontainer.Pod{
 			ID:        pod.UID,
 			Name:      pod.Name,
@@ -989,6 +1058,7 @@ func TestSyncPodWithRestartAllContainers(t *testing.T) {
 	err = fakeRuntime.StopContainer(tCtx, initID0, 0)
 	require.NoError(t, err)
 	// Sync again.
+	logritelog.Default().Printf("TestSyncPodWithRestartAllContainers(t=%v): err → %v", t, err)
 	runtimePod, err = m.GetPod(tCtx, pod.UID)
 	require.NoError(t, err)
 	podStatus, err = m.GetPodStatus(tCtx, runtimePod)
@@ -1007,10 +1077,13 @@ func TestSyncPodWithRestartAllContainers(t *testing.T) {
 	sandboxIDs, err = m.getSandboxIDByPodUID(tCtx, pod.UID)
 	require.NoError(t, err)
 	sandboxID = sandboxIDs[0]
+	logritelog.Default().Printf("TestSyncPodWithRestartAllContainers(t=%v): sandboxID → %v", t, sandboxID)
 	foo2ID, err := fakeRuntime.GetContainerID(sandboxID, containers[1].Name, 0)
 	require.NoError(t, err)
 	failedFoo2 := fakeRuntime.Containers[foo2ID]
 	failedFoo2.State = runtimeapi.ContainerState_CONTAINER_EXITED
+	logritelog.Default().Printf("TestSyncPodWithRestartAllContainers(t=%v): failedFoo2.State → %v", t, failedFoo2.State)
+	logritelog.Default().Printf("TestSyncPodWithRestartAllContainers(t=%v): failedFoo2.ExitCode → %v", t, failedFoo2.ExitCode)
 	failedFoo2.ExitCode = 42
 	fakeRuntime.Containers[foo2ID] = failedFoo2
 
@@ -1034,9 +1107,11 @@ func TestSyncPodWithRestartAllContainers(t *testing.T) {
 		{name: initContainers[0].Name, attempt: 0, state: runtimeapi.ContainerState_CONTAINER_RUNNING},
 	}
 	verifyContainerStatuses(t, fakeRuntime, expected, "start only the init container")
+	logritelog.Default().Printf("<<< Exiting TestSyncPodWithRestartAllContainers(t=%v)", t)
 }
 
 func TestSyncPodNoEventsInSteadyState(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncPodNoEventsInSteadyState(t=%v)", t)
 	simplecontainer := v1.Container{
 		Name:            "foo1",
 		Image:           "busybox",
@@ -1078,6 +1153,7 @@ func TestSyncPodNoEventsInSteadyState(t *testing.T) {
 			case ev := <-recorder.Events:
 				events = append(events, ev)
 			default:
+				logritelog.Default().Printf("TestSyncPodNoEventsInSteadyState(t=%v): events → %v", t, events)
 				return events
 			}
 		}
@@ -1123,11 +1199,13 @@ func TestSyncPodNoEventsInSteadyState(t *testing.T) {
 			assert.Empty(t, events, "no events expected during steady state")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncPodNoEventsInSteadyState(t=%v)", t)
 }
 
 // A helper function to get a basic pod and its status assuming all sandbox and
 // containers are running and ready.
 func makeBasePodAndStatus() (*v1.Pod, *kubecontainer.PodStatus) {
+	logritelog.Default().Printf(">>> Entering makeBasePodAndStatus()")
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			UID:       "12345678",
@@ -1203,10 +1281,12 @@ func makeBasePodAndStatus() (*v1.Pod, *kubecontainer.PodStatus) {
 			},
 		},
 	}
+	logritelog.Default().Printf("<<< Exiting makeBasePodAndStatus()")
 	return pod, status
 }
 
 func TestComputePodActions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActions(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -1233,6 +1313,8 @@ func TestComputePodActions(t *testing.T) {
 			mutateStatusFn: func(status *kubecontainer.PodStatus) {
 				// No container or sandbox exists.
 				status.SandboxStatuses = []*runtimeapi.PodSandboxStatus{}
+				logritelog.Default().Printf("TestComputePodActions(t=%v): status.SandboxStatuses → %v", t, status.SandboxStatuses)
+				logritelog.Default().Printf("TestComputePodActions(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
 				status.ContainerStatuses = []*kubecontainer.Status{}
 			},
 			actions: podActions{
@@ -1253,6 +1335,7 @@ func TestComputePodActions(t *testing.T) {
 				// The second container exited with failure, restart it,
 				status.ContainerStatuses[1].State = kubecontainer.ContainerStateExited
 				status.ContainerStatuses[1].ExitCode = 111
+				logritelog.Default().Printf("<<< Exiting getKillMap(pod=%v,status=%v,cIndexes=%v)", pod, status, cIndexes)
 			},
 			actions: podActions{
 				SandboxID:         baseStatus.SandboxStatuses[0].Id,
@@ -1495,9 +1578,11 @@ func TestComputePodActions(t *testing.T) {
 			test.resetStatusFn(status)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActions(t=%v)", t)
 }
 
 func TestComputePodActionsForRestartAllContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActionsForRestartAllContainers(t=%v)", t)
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.ContainerRestartRules:                true,
 		features.NodeDeclaredFeatures:                 true,
@@ -1608,9 +1693,12 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 				pod, _ := makeBasePodAndStatusWithInitContainers()
 				sidecar := pod.Spec.InitContainers[1]
 				sidecar.RestartPolicy = &restartPolicyAlways
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): sidecar.RestartPolicy → %v", t, sidecar.RestartPolicy)
 				pod.Spec.InitContainers[1] = sidecar
 				source := pod.Spec.InitContainers[2]
 				source.RestartPolicy = &restartPolicyNever
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): source.RestartPolicy → %v", t, source.RestartPolicy)
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): source.RestartPolicyRules → %v", t, source.RestartPolicyRules)
 				source.RestartPolicyRules = restartAllContainersRules
 				pod.Spec.InitContainers[2] = source
 				pod.Status.Conditions = allContainersRestartingTrue
@@ -1620,9 +1708,11 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 				_, status := makeBasePodAndStatusWithInitContainers()
 				sidecarStatus := status.ContainerStatuses[1]
 				sidecarStatus.State = kubecontainer.ContainerStateRunning
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): sidecarStatus.State → %v", t, sidecarStatus.State)
 				status.ContainerStatuses[1] = sidecarStatus
 				sourceStatus := status.ContainerStatuses[2]
 				sourceStatus.ExitCode = 1
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): sourceStatus.ExitCode → %v", t, sourceStatus.ExitCode)
 				status.ContainerStatuses[2] = sourceStatus
 				return status
 			},
@@ -1651,6 +1741,7 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 				sourceStatus := status.ContainerStatuses[2]
 				sourceStatus.ExitCode = 1
 				sourceStatus.State = kubecontainer.ContainerStateExited
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): sourceStatus.State → %v", t, sourceStatus.State)
 				status.ContainerStatuses[2] = sourceStatus
 				status.ContainerStatuses = append(status.ContainerStatuses, &kubecontainer.Status{
 					Name:  "foo1",
@@ -1696,6 +1787,10 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 					ExitCode: 1,
 					ID:       kubecontainer.ContainerID{ID: "id3"},
 				})
+				logritelog.Default().Printf(">>> Entering makeBasePodAndStatusWithRestartableInitContainers()")
+				logritelog.Default().Printf("makeBasePodAndStatusWithRestartableInitContainers(): status.ContainerStatuses → %v", status.ContainerStatuses)
+				logritelog.Default().Printf("makeBasePodAndStatusWithRestartableInitContainers(): status.ActiveContainerStatuses → %v", status.ActiveContainerStatuses)
+	logritelog.Default().Printf("<<< Exiting makeBasePodAndStatusWithRestartableInitContainers()")
 				return status
 			},
 			restartAllContainers: true,
@@ -1777,6 +1872,7 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 				_, status := makeBasePodAndStatus()
 				// Remove all containers from PodStatus to simulate cleanup
 				status.ContainerStatuses = []*kubecontainer.Status{}
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
 				return status
 			},
 			initContainersToStart: []int{0},
@@ -1817,9 +1913,11 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 			}
 			if test.containersToStart != nil {
 				expected.ContainersToStart = test.containersToStart
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): expected.ContainersToStart → %v", t, expected.ContainersToStart)
 			}
 			if test.initContainersToStart != nil {
 				expected.InitContainersToStart = test.initContainersToStart
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): expected.InitContainersToStart → %v", t, expected.InitContainersToStart)
 			}
 
 			containerSpecByName := make(map[string]*v1.Container)
@@ -1832,15 +1930,18 @@ func TestComputePodActionsForRestartAllContainers(t *testing.T) {
 			for _, info := range test.containersToRemove {
 				cName := info.container.Name
 				info.container = containerSpecByName[cName]
+				logritelog.Default().Printf("TestComputePodActionsForRestartAllContainers(t=%v): info.container → %v", t, info.container)
 				expected.ContainersToReset = append(expected.ContainersToReset, info)
 			}
 
 			verifyActions(t, expected, &actions, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActionsForRestartAllContainers(t=%v)", t)
 }
 
 func getKillMap(pod *v1.Pod, status *kubecontainer.PodStatus, cIndexes []int) map[kubecontainer.ContainerID]containerToKillInfo {
+	logritelog.Default().Printf(">>> Entering getKillMap(pod=%v,status=%v,cIndexes=%v)", pod, status, cIndexes)
 	m := map[kubecontainer.ContainerID]containerToKillInfo{}
 	for _, i := range cIndexes {
 		m[status.ContainerStatuses[i].ID] = containerToKillInfo{
@@ -1848,10 +1949,12 @@ func getKillMap(pod *v1.Pod, status *kubecontainer.PodStatus, cIndexes []int) ma
 			name:      pod.Spec.Containers[i].Name,
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting getKillMap(pod=%v,status=%v,cIndexes=%v)", pod, status, cIndexes)
 	return m
 }
 
 func getKillMapWithInitContainers(pod *v1.Pod, status *kubecontainer.PodStatus, cIndexes []int) map[kubecontainer.ContainerID]containerToKillInfo {
+	logritelog.Default().Printf(">>> Entering getKillMapWithInitContainers(pod=%v,status=%v,cIndexes=%v)", pod, status, cIndexes)
 	m := map[kubecontainer.ContainerID]containerToKillInfo{}
 	for _, i := range cIndexes {
 		m[status.ContainerStatuses[i].ID] = containerToKillInfo{
@@ -1859,27 +1962,34 @@ func getKillMapWithInitContainers(pod *v1.Pod, status *kubecontainer.PodStatus, 
 			name:      pod.Spec.InitContainers[i].Name,
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting getKillMapWithInitContainers(pod=%v,status=%v,cIndexes=%v)", pod, status, cIndexes)
 	return m
 }
 
 func modifyKillMapContainerImage(containersToKill map[kubecontainer.ContainerID]containerToKillInfo, status *kubecontainer.PodStatus, cIndexes []int, imageNames []string) map[kubecontainer.ContainerID]containerToKillInfo {
+	logritelog.Default().Printf(">>> Entering modifyKillMapContainerImage(containersToKill=%v,status=%v,cIndexes=%v,imageNames=%v)", containersToKill, status, cIndexes, imageNames)
 	for idx, i := range cIndexes {
 		containerKillInfo := containersToKill[status.ContainerStatuses[i].ID]
 		updatedContainer := containerKillInfo.container.DeepCopy()
 		updatedContainer.Image = imageNames[idx]
+		logritelog.Default().Printf("modifyKillMapContainerImage(containersToKill=%v,status=%v,cIndexes=%v,imageNames=%v): updatedContainer.Image → %v", containersToKill, status, cIndexes, imageNames, updatedContainer.Image)
 		containersToKill[status.ContainerStatuses[i].ID] = containerToKillInfo{
 			container: updatedContainer,
 			name:      containerKillInfo.name,
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting modifyKillMapContainerImage(containersToKill=%v,status=%v,cIndexes=%v,imageNames=%v)", containersToKill, status, cIndexes, imageNames)
 	return containersToKill
 }
 
 func verifyActions(t *testing.T, expected, actual *podActions, desc string) {
+	logritelog.Default().Printf(">>> Entering verifyActions(t=%v,expected=%v,actual=%v,desc=%v)", t, expected, actual, desc)
 	if actual.ContainersToKill != nil {
 		// Clear the message and reason fields since we don't need to verify them.
 		for k, info := range actual.ContainersToKill {
 			info.message = ""
+			logritelog.Default().Printf("verifyActions(t=%v,expected=%v,actual=%v,desc=%v): info.message → %v", t, expected, actual, desc, info.message)
+			logritelog.Default().Printf("verifyActions(t=%v,expected=%v,actual=%v,desc=%v): info.reason → %v", t, expected, actual, desc, info.reason)
 			info.reason = ""
 			actual.ContainersToKill[k] = info
 		}
@@ -1887,11 +1997,14 @@ func verifyActions(t *testing.T, expected, actual *podActions, desc string) {
 	if expected.ContainersToUpdate == nil && actual.ContainersToUpdate != nil {
 		// No need to distinguish empty and nil maps for the test.
 		expected.ContainersToUpdate = map[v1.ResourceName][]containerToUpdateInfo{}
+		logritelog.Default().Printf("verifyActions(t=%v,expected=%v,actual=%v,desc=%v): expected.ContainersToUpdate → %v", t, expected, actual, desc, expected.ContainersToUpdate)
 	}
 	assert.Equal(t, expected, actual, desc)
+	logritelog.Default().Printf("<<< Exiting verifyActions(t=%v,expected=%v,actual=%v,desc=%v)", t, expected, actual, desc)
 }
 
 func TestComputePodActionsWithInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActionsWithInitContainers(t=%v)", t)
 	cpu400m := resource.MustParse("400m")
 	memory400Mi := resource.MustParse("400Mi")
 	cpu800m := resource.MustParse("800m")
@@ -1923,6 +2036,8 @@ func TestComputePodActionsWithInitContainers(t *testing.T) {
 		"no init containers have been started; start the first one": {
 			mutateStatusFn: func(status *kubecontainer.PodStatus) {
 				status.ContainerStatuses = nil
+				logritelog.Default().Printf("TestComputePodActionsWithInitContainers(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
+				logritelog.Default().Printf("TestComputePodActionsWithInitContainers(t=%v): status.ActiveContainerStatuses → %v", t, status.ActiveContainerStatuses)
 				status.ActiveContainerStatuses = status.ContainerStatuses
 			},
 			actions: podActions{
@@ -2249,9 +2364,11 @@ func TestComputePodActionsWithInitContainers(t *testing.T) {
 			verifyActions(t, &test.actions, &actions, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActionsWithInitContainers(t=%v)", t)
 }
 
 func makeBasePodAndStatusWithInitContainers() (*v1.Pod, *kubecontainer.PodStatus) {
+	logritelog.Default().Printf(">>> Entering makeBasePodAndStatusWithInitContainers()")
 	pod, status := makeBasePodAndStatus()
 	pod.Spec.InitContainers = []v1.Container{
 		{
@@ -2293,10 +2410,13 @@ func makeBasePodAndStatusWithInitContainers() (*v1.Pod, *kubecontainer.PodStatus
 		},
 	}
 	status.ActiveContainerStatuses = status.ContainerStatuses
+	logritelog.Default().Printf("makeBasePodAndStatusWithInitContainers(): status.ActiveContainerStatuses → %v", status.ActiveContainerStatuses)
+	logritelog.Default().Printf("<<< Exiting makeBasePodAndStatusWithInitContainers()")
 	return pod, status
 }
 
 func TestComputePodActionsWithRestartableInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActionsWithRestartableInitContainers(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -2326,6 +2446,8 @@ func TestComputePodActionsWithRestartableInitContainers(t *testing.T) {
 		"no init containers have been started; start the first one": {
 			mutateStatusFn: func(pod *v1.Pod, status *kubecontainer.PodStatus) {
 				status.ContainerStatuses = nil
+				logritelog.Default().Printf("TestComputePodActionsWithRestartableInitContainers(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
+				logritelog.Default().Printf("TestComputePodActionsWithRestartableInitContainers(t=%v): status.ActiveContainerStatuses → %v", t, status.ActiveContainerStatuses)
 				status.ActiveContainerStatuses = status.ContainerStatuses
 			},
 			actions: podActions{
@@ -2698,6 +2820,7 @@ func TestComputePodActionsWithRestartableInitContainers(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActionsWithRestartableInitContainers(t=%v)", t)
 }
 
 func makeBasePodAndStatusWithRestartableInitContainers() (*v1.Pod, *kubecontainer.PodStatus) {
@@ -2747,6 +2870,7 @@ func makeBasePodAndStatusWithRestartableInitContainers() (*v1.Pod, *kubecontaine
 }
 
 func TestComputePodActionsWithInitAndEphemeralContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActionsWithInitAndEphemeralContainers(t=%v)", t)
 	// Make sure existing test cases pass with feature enabled
 	TestComputePodActions(t)
 	TestComputePodActionsWithInitContainers(t)
@@ -2773,6 +2897,7 @@ func TestComputePodActionsWithInitAndEphemeralContainers(t *testing.T) {
 		"No ephemeral containers running; start one": {
 			mutateStatusFn: func(status *kubecontainer.PodStatus) {
 				status.ContainerStatuses = status.ContainerStatuses[:4]
+				logritelog.Default().Printf("TestComputePodActionsWithInitAndEphemeralContainers(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
 			},
 			actions: podActions{
 				SandboxID:                  baseStatus.SandboxStatuses[0].Id,
@@ -2892,9 +3017,11 @@ func TestComputePodActionsWithInitAndEphemeralContainers(t *testing.T) {
 			verifyActions(t, &test.actions, &actions, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActionsWithInitAndEphemeralContainers(t=%v)", t)
 }
 
 func TestComputePodActionsWithContainerRestartRules(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActionsWithContainerRestartRules(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	// Make sure existing test cases pass with feature enabled
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ContainerRestartRules, true)
@@ -2907,6 +3034,9 @@ func TestComputePodActionsWithContainerRestartRules(t *testing.T) {
 		containerRestartPolicyNever     = v1.ContainerRestartPolicyNever
 	)
 
+	logritelog.Default().Printf("TestComputePodActionsWithContainerRestartRules(t=%v): containerRestartPolicyNever → %v", t, containerRestartPolicyNever)
+	logritelog.Default().Printf("TestComputePodActionsWithContainerRestartRules(t=%v): containerRestartPolicyOnFailure → %v", t, containerRestartPolicyOnFailure)
+	logritelog.Default().Printf("TestComputePodActionsWithContainerRestartRules(t=%v): containerRestartPolicyAlways → %v", t, containerRestartPolicyAlways)
 	// Creating a pair reference pod and status for the test cases to refer
 	// the specific fields.
 	basePod, baseStatus := makeBasePodAndStatus()
@@ -3034,13 +3164,16 @@ func TestComputePodActionsWithContainerRestartRules(t *testing.T) {
 			test.resetStatusFn(status)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActionsWithContainerRestartRules(t=%v)", t)
 }
 
 func TestSyncPodWithSandboxAndDeletedPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncPodWithSandboxAndDeletedPod(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
 	assert.NoError(t, err)
 	fakeRuntime.ErrorOnSandboxCreate = true
+	logritelog.Default().Printf("TestSyncPodWithSandboxAndDeletedPod(t=%v): fakeRuntime.ErrorOnSandboxCreate → %v", t, fakeRuntime.ErrorOnSandboxCreate)
 
 	containers := []v1.Container{
 		{
@@ -3068,6 +3201,8 @@ func TestSyncPodWithSandboxAndDeletedPod(t *testing.T) {
 	// the fakePodProvider so they are 'deleted'.
 	runtimePod, err := m.GetPod(tCtx, pod.UID)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestSyncPodWithSandboxAndDeletedPod(t=%v): %v", t, err)
+		logritelog.Default().Printf("TestSyncPodWithSandboxAndDeletedPod(t=%v): runtimePod → %v", t, runtimePod)
 		runtimePod = &kubecontainer.Pod{
 			ID:        pod.UID,
 			Name:      pod.Name,
@@ -3079,9 +3214,11 @@ func TestSyncPodWithSandboxAndDeletedPod(t *testing.T) {
 	result := m.SyncPod(tCtx, pod, podStatus, []v1.Secret{}, backOff, false)
 	// This will return an error if the pod has _not_ been deleted.
 	require.NoError(t, result.Error())
+	logritelog.Default().Printf("<<< Exiting TestSyncPodWithSandboxAndDeletedPod(t=%v)", t)
 }
 
 func makeBasePodAndStatusWithInitAndEphemeralContainers() (*v1.Pod, *kubecontainer.PodStatus) {
+	logritelog.Default().Printf(">>> Entering makeBasePodAndStatusWithInitAndEphemeralContainers()")
 	pod, status := makeBasePodAndStatus()
 	pod.Spec.InitContainers = []v1.Container{
 		{
@@ -3107,10 +3244,13 @@ func makeBasePodAndStatusWithInitAndEphemeralContainers() (*v1.Pod, *kubecontain
 		Hash: kubecontainer.HashContainer((*v1.Container)(&pod.Spec.EphemeralContainers[0].EphemeralContainerCommon)),
 	})
 	status.ActiveContainerStatuses = status.ContainerStatuses
+	logritelog.Default().Printf("makeBasePodAndStatusWithInitAndEphemeralContainers(): status.ActiveContainerStatuses → %v", status.ActiveContainerStatuses)
+	logritelog.Default().Printf("<<< Exiting makeBasePodAndStatusWithInitAndEphemeralContainers()")
 	return pod, status
 }
 
 func TestComputePodActionsForPodResize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodActionsForPodResize(t=%v)", t)
 	if goruntime.GOOS == "windows" {
 		t.Skip("InPlacePodVerticalScaling is currently not supported on Windows")
 	}
@@ -3137,6 +3277,7 @@ func TestComputePodActionsForPodResize(t *testing.T) {
 	setupActuatedResources := func(pod *v1.Pod, container *v1.Container, actuatedResources v1.ResourceRequirements) {
 		actuatedContainer := container.DeepCopy()
 		actuatedContainer.Resources = actuatedResources
+		logritelog.Default().Printf("TestComputePodActionsForPodResize(t=%v): actuatedContainer.Resources → %v", t, actuatedContainer.Resources)
 		require.NoError(t, m.actuatedState.SetContainerResources(logger, pod.UID, actuatedContainer.Name, actuatedContainer.Resources))
 	}
 
@@ -3445,6 +3586,7 @@ func TestComputePodActionsForPodResize(t *testing.T) {
 				c1 := &pod.Spec.Containers[1]
 				setupActuatedResources(pod, c1, v1.ResourceRequirements{})
 				c1.ResizePolicy = []v1.ContainerResizePolicy{cpuPolicyRestartRequired, memPolicyRestartNotRequired}
+				logritelog.Default().Printf("TestComputePodActionsForPodResize(t=%v): c1.ResizePolicy → %v", t, c1.ResizePolicy)
 				c2 := &pod.Spec.Containers[2]
 				c2.Resources = v1.ResourceRequirements{
 					Limits: v1.ResourceList{v1.ResourceCPU: cpu100m, v1.ResourceMemory: mem100M},
@@ -3743,6 +3885,7 @@ func TestComputePodActionsForPodResize(t *testing.T) {
 			setupFn: func(pod *v1.Pod) {
 				c := &pod.Spec.Containers[0]
 				c.ResizePolicy = []v1.ContainerResizePolicy{cpuPolicyRestartRequired, memPolicyRestartNotRequired}
+				logritelog.Default().Printf("TestComputePodActionsForPodResize(t=%v): c.ResizePolicy → %v", t, c.ResizePolicy)
 				c.Resources = v1.ResourceRequirements{
 					Limits: v1.ResourceList{v1.ResourceCPU: cpu200m, v1.ResourceMemory: mem200M},
 				}
@@ -3982,6 +4125,7 @@ func TestComputePodActionsForPodResize(t *testing.T) {
 			if test.setupFn != nil {
 				test.setupFn(pod)
 			}
+				logritelog.Default().Printf("TestComputePodActionsForPodResize(t=%v): test → %v", t, test)
 			t.Cleanup(func() { _ = m.actuatedState.RemovePod(logger, pod.UID) })
 
 			for idx := range pod.Spec.Containers {
@@ -4012,9 +4156,11 @@ func TestComputePodActionsForPodResize(t *testing.T) {
 			verifyActions(t, expectedActions, &actions, desc)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputePodActionsForPodResize(t=%v)", t)
 }
 
 func TestComputePodResizeActionForOOMKilledContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodResizeActionForOOMKilledContainer(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("in-place resize is only supported on Linux")
 	}
@@ -4031,6 +4177,7 @@ func TestComputePodResizeActionForOOMKilledContainer(t *testing.T) {
 	pod, status := makeBasePodAndStatus()
 	pod.Spec.Containers = pod.Spec.Containers[:1]
 	status.ContainerStatuses = status.ContainerStatuses[:1]
+	logritelog.Default().Printf("TestComputePodResizeActionForOOMKilledContainer(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
 
 	pod.Spec.Containers[0].Resources = v1.ResourceRequirements{
 		Limits:   v1.ResourceList{v1.ResourceCPU: cpu100m, v1.ResourceMemory: mem100M},
@@ -4059,9 +4206,11 @@ func TestComputePodResizeActionForOOMKilledContainer(t *testing.T) {
 	assert.Empty(t, actions.ContainersToUpdate, "OOMKilled container must not be in ContainersToUpdate")
 	// UpdatePodResources must be true so doPodResizeAction updates the pod-level cgroup.
 	assert.True(t, actions.UpdatePodResources, "UpdatePodResources must be true for OOMKilled container with pending resize")
+	logritelog.Default().Printf("<<< Exiting TestComputePodResizeActionForOOMKilledContainer(t=%v)", t)
 }
 
 func TestComputePodResizeActionForOOMKilledInitContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodResizeActionForOOMKilledInitContainer(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("in-place resize is only supported on Linux")
 	}
@@ -4120,9 +4269,11 @@ func TestComputePodResizeActionForOOMKilledInitContainer(t *testing.T) {
 	assert.Empty(t, actions.ContainersToUpdate, "OOMKilled init container must not be in ContainersToUpdate")
 	// UpdatePodResources must be true so doPodResizeAction updates the pod-level cgroup.
 	assert.True(t, actions.UpdatePodResources, "UpdatePodResources must be true for OOMKilled init container with pending resize")
+	logritelog.Default().Printf("<<< Exiting TestComputePodResizeActionForOOMKilledInitContainer(t=%v)", t)
 }
 
 func TestComputePodResizeActionForOOMKilledSidecarContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputePodResizeActionForOOMKilledSidecarContainer(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("in-place resize is only supported on Linux")
 	}
@@ -4140,6 +4291,7 @@ func TestComputePodResizeActionForOOMKilledSidecarContainer(t *testing.T) {
 	pod.Spec.Containers = nil
 	pod.Status.ContainerStatuses = nil
 	status.ContainerStatuses = nil
+	logritelog.Default().Printf("TestComputePodResizeActionForOOMKilledSidecarContainer(t=%v): status.ContainerStatuses → %v", t, status.ContainerStatuses)
 
 	// one running regular container so the pod is considered initialized.
 	regularContainer := v1.Container{
@@ -4193,9 +4345,11 @@ func TestComputePodResizeActionForOOMKilledSidecarContainer(t *testing.T) {
 	assert.Empty(t, actions.ContainersToUpdate, "OOMKilled sidecar must not be in ContainersToUpdate")
 	// UpdatePodResources must be true so doPodResizeAction updates the pod-level cgroup.
 	assert.True(t, actions.UpdatePodResources, "UpdatePodResources must be true for OOMKilled sidecar with pending resize")
+	logritelog.Default().Printf("<<< Exiting TestComputePodResizeActionForOOMKilledSidecarContainer(t=%v)", t)
 }
 
 func TestUpdatePodContainerResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUpdatePodContainerResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.InPlacePodVerticalScaling, true)
 	fakeRuntime, _, m, err := createTestRuntimeManager(tCtx)
@@ -4314,6 +4468,7 @@ func TestUpdatePodContainerResources(t *testing.T) {
 			}
 
 			fakeRuntime.Called = []string{}
+			logritelog.Default().Printf("TestUpdatePodContainerResources(t=%v): fakeRuntime.Called → %v", t, fakeRuntime.Called)
 			err := m.updatePodContainerResources(tCtx, pod, tc.resourceName, containersToUpdate)
 			require.NoError(t, err, dsc)
 
@@ -4328,18 +4483,23 @@ func TestUpdatePodContainerResources(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestUpdatePodContainerResources(t=%v)", t)
 }
 
 func TestToKubeContainerImageVolumes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestToKubeContainerImageVolumes(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, manager, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	const (
 		volume1 = "volume-1"
 		volume2 = "volume-2"
 	)
 	imageSpec1 := runtimeapi.ImageSpec{Image: "image-1"}
+	logritelog.Default().Printf("TestToKubeContainerImageVolumes(t=%v): volume1 → %v", t, volume1)
+	logritelog.Default().Printf("TestToKubeContainerImageVolumes(t=%v): volume2 → %v", t, volume2)
 	imageSpec2 := runtimeapi.ImageSpec{Image: "image-2"}
 	errTest := errors.New("pull failed")
 	syncResult := kubecontainer.NewSyncResult(kubecontainer.StartContainer, "test")
@@ -4396,9 +4556,11 @@ func TestToKubeContainerImageVolumes(t *testing.T) {
 		}
 		assert.Equal(t, tc.expectedImageVolumes, imageVolumes)
 	}
+	logritelog.Default().Printf("<<< Exiting TestToKubeContainerImageVolumes(t=%v)", t)
 }
 
 func TestGetImageVolumes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetImageVolumes(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	_, _, manager, err := createTestRuntimeManager(tCtx)
@@ -4411,6 +4573,10 @@ func TestGetImageVolumes(t *testing.T) {
 		image2  = "image-2:latest"
 	)
 	imageSpec1 := runtimeapi.ImageSpec{Image: image1, UserSpecifiedImage: image1}
+	logritelog.Default().Printf("TestGetImageVolumes(t=%v): image1 → %v", t, image1)
+	logritelog.Default().Printf("TestGetImageVolumes(t=%v): volume1 → %v", t, volume1)
+	logritelog.Default().Printf("TestGetImageVolumes(t=%v): volume2 → %v", t, volume2)
+	logritelog.Default().Printf("TestGetImageVolumes(t=%v): image2 → %v", t, image2)
 	imageSpec2 := runtimeapi.ImageSpec{Image: image2, UserSpecifiedImage: image2}
 
 	podSandboxConfig := &runtimeapi.PodSandboxConfig{
@@ -4466,9 +4632,11 @@ func TestGetImageVolumes(t *testing.T) {
 		}
 		assert.Equal(t, tc.expectedImageVolumePulls, imageVolumePulls)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetImageVolumes(t=%v)", t)
 }
 
 func TestDoPodResizeAction(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoPodResizeAction(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("unsupported OS")
 	}
@@ -4836,6 +5004,7 @@ func TestDoPodResizeAction(t *testing.T) {
 			_, _, m, err := createTestRuntimeManager(tCtx, withErrors(tc.runtimeErrors))
 			require.NoError(t, err)
 			m.cpuCFSQuota = true // Enforce CPU Limits
+			logritelog.Default().Printf("TestDoPodResizeAction(t=%v): m.cpuCFSQuota → %v", t, m.cpuCFSQuota)
 
 			featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.InPlacePodLevelResourcesVerticalScaling, tc.enablePLR)
 
@@ -4843,6 +5012,7 @@ func TestDoPodResizeAction(t *testing.T) {
 			mockCM.EXPECT().PodHasExclusiveCPUs(logger, mock.Anything).Return(false).Maybe()
 			mockCM.EXPECT().ContainerHasExclusiveCPUs(logger, mock.Anything, mock.Anything).Return(false).Maybe()
 			m.containerManager = mockCM
+			logritelog.Default().Printf("TestDoPodResizeAction(t=%v): m.containerManager → %v", t, m.containerManager)
 			mockPCM := cmtesting.NewMockPodContainerManager(t)
 			mockCM.EXPECT().NewPodContainerManager().Return(mockPCM)
 
@@ -4987,6 +5157,7 @@ func TestDoPodResizeAction(t *testing.T) {
 		})
 	}
 	metrics.PodResizeDurationMilliseconds.Reset()
+	logritelog.Default().Printf("<<< Exiting TestDoPodResizeAction(t=%v)", t)
 }
 
 type mockVolumeResizeRuntimeHelper struct {
@@ -5001,11 +5172,14 @@ type mockResizeCall struct {
 }
 
 func (f *mockVolumeResizeRuntimeHelper) ResizeEphemeralVolume(_ *v1.Pod, volumeName string, newSize *resource.Quantity) error {
+	logritelog.Default().Printf(">>> Entering ResizeEphemeralVolume(volumeName=%v,newSize=%v)", volumeName, newSize)
 	f.resizeCalls = append(f.resizeCalls, mockResizeCall{volumeName: volumeName, newSize: newSize})
+	logritelog.Default().Printf("<<< Exiting ResizeEphemeralVolume(volumeName=%v,newSize=%v)", volumeName, newSize)
 	return f.resizeErr
 }
 
 func TestComputeVolumeResizeAction(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputeVolumeResizeAction(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	for _, tc := range []struct {
@@ -5150,9 +5324,11 @@ func TestComputeVolumeResizeAction(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputeVolumeResizeAction(t=%v)", t)
 }
 
 func TestDoPodResizeAction_Volumes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoPodResizeAction_Volumes(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("unsupported OS")
 	}
@@ -5202,6 +5378,7 @@ func TestDoPodResizeAction_Volumes(t *testing.T) {
 			mockCM.EXPECT().PodHasExclusiveCPUs(mock.Anything, mock.Anything).Return(false).Maybe()
 			mockCM.EXPECT().ContainerHasExclusiveCPUs(mock.Anything, mock.Anything, mock.Anything).Return(false).Maybe()
 			m.containerManager = mockCM
+			logritelog.Default().Printf("TestDoPodResizeAction_Volumes(t=%v): m.containerManager → %v", t, m.containerManager)
 			mockPCM := cmtesting.NewMockPodContainerManager(t)
 			mockCM.EXPECT().NewPodContainerManager().Return(mockPCM)
 
@@ -5249,6 +5426,7 @@ func TestDoPodResizeAction_Volumes(t *testing.T) {
 				resizeErr: tc.injectResizeError,
 			}
 			m.runtimeHelper = helper
+			logritelog.Default().Printf("TestDoPodResizeAction_Volumes(t=%v): m.runtimeHelper → %v", t, m.runtimeHelper)
 
 			var volumesToDownsize []v1.Volume
 			for _, name := range tc.volumesToDownsize {
@@ -5256,6 +5434,7 @@ func TestDoPodResizeAction_Volumes(t *testing.T) {
 					if vol.Name == name {
 						volumesToDownsize = append(volumesToDownsize, vol)
 					}
+						logritelog.Default().Printf("TestDoPodResizeAction_Volumes(t=%v): volumesToDownsize → %v", t, volumesToDownsize)
 				}
 			}
 			var volumesToUpsize []v1.Volume
@@ -5264,6 +5443,7 @@ func TestDoPodResizeAction_Volumes(t *testing.T) {
 					if vol.Name == name {
 						volumesToUpsize = append(volumesToUpsize, vol)
 					}
+						logritelog.Default().Printf("TestDoPodResizeAction_Volumes(t=%v): volumesToUpsize → %v", t, volumesToUpsize)
 				}
 			}
 
@@ -5308,9 +5488,11 @@ func TestDoPodResizeAction_Volumes(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDoPodResizeAction_Volumes(t=%v)", t)
 }
 
 func TestIsPodResizeInProgress_Volumes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsPodResizeInProgress_Volumes(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	for _, tc := range []struct {
@@ -5391,9 +5573,11 @@ func TestIsPodResizeInProgress_Volumes(t *testing.T) {
 			assert.Equal(t, tc.expectHasResize, hasResize)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsPodResizeInProgress_Volumes(t=%v)", t)
 }
 
 func TestValidatePodResizeAction(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestValidatePodResizeAction(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("unsupported OS")
 	}
@@ -5639,6 +5823,7 @@ func TestValidatePodResizeAction(t *testing.T) {
 
 			err = m.validatePodResizeAction(tCtx, pod, kps, currentPodResources, desiredPodResources, actions)
 
+			logritelog.Default().Printf("TestValidatePodResizeAction(t=%v): err → %v", t, err)
 			if tc.expectedError {
 				require.Error(t, err)
 			} else {
@@ -5646,9 +5831,11 @@ func TestValidatePodResizeAction(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestValidatePodResizeAction(t=%v)", t)
 }
 
 func TestIncrementImageVolumeMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIncrementImageVolumeMetrics(t=%v)", t)
 	legacyregistry.Register(metrics.ImageVolumeRequestedTotal)      //nolint:errcheck
 	legacyregistry.Register(metrics.ImageVolumeMountedSucceedTotal) //nolint:errcheck
 	legacyregistry.Register(metrics.ImageVolumeMountedErrorsTotal)  //nolint:errcheck
@@ -5768,9 +5955,11 @@ func TestIncrementImageVolumeMetrics(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIncrementImageVolumeMetrics(t=%v)", t)
 }
 
 func TestIsPodResizeInProgress(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsPodResizeInProgress(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	type testResources struct {
 		cpuReq, cpuLim, memReq, memLim int64
@@ -6151,6 +6340,7 @@ func TestIsPodResizeInProgress(t *testing.T) {
 }
 
 func TestDoBackOff(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoBackOff(t=%v)", t)
 	fakeClock := testingclock.NewFakeClock(time.Now())
 	tests := []struct {
 		name              string
@@ -6245,9 +6435,11 @@ func TestDoBackOff(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDoBackOff(t=%v)", t)
 }
 
 func TestCmpActuatedAllocated(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCmpActuatedAllocated(t=%v)", t)
 	tests := []struct {
 		name               string
 		actuatedResources  *v1.ResourceRequirements
@@ -6426,6 +6618,7 @@ func TestCmpActuatedAllocated(t *testing.T) {
 			assert.Equal(t, test.cpuMemoryequal, gotEqual)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCmpActuatedAllocated(t=%v)", t)
 }
 
 // testRuntimeHelper implements the RuntimeHelper interface for testing OnPodSandboxReady invocation.
@@ -6441,16 +6634,24 @@ type testRuntimeHelper struct {
 }
 
 func (t *testRuntimeHelper) OnPodSandboxReady(ctx context.Context, pod *v1.Pod) error {
+	logritelog.Default().Printf(">>> Entering OnPodSandboxReady(ctx=%v,pod=%v)", ctx, pod)
 	t.onPodSandboxReadyCalled = true
 	t.onPodSandboxReadyPod = pod
+	logritelog.Default().Printf("OnPodSandboxReady(ctx=%v,pod=%v): t.onPodSandboxReadyPod → %v", ctx, pod, t.onPodSandboxReadyPod)
+	logritelog.Default().Printf("OnPodSandboxReady(ctx=%v,pod=%v): t.onPodSandboxReadyCtx → %v", ctx, pod, t.onPodSandboxReadyCtx)
+	logritelog.Default().Printf("OnPodSandboxReady(ctx=%v,pod=%v): t.onPodSandboxReadyCalled → %v", ctx, pod, t.onPodSandboxReadyCalled)
 	t.onPodSandboxReadyCtx = ctx
 	if t.captureStateFunc != nil {
 		t.captureStateFunc()
 	}
+	logritelog.Default().Printf("<<< Exiting OnPodSandboxReady(ctx=%v,pod=%v)", ctx, pod)
 	return t.onPodSandboxReadyError
 }
 
 func (t *testRuntimeHelper) PrepareDynamicResources(ctx context.Context, pod *v1.Pod) error {
+	logritelog.Default().Printf(">>> Entering PrepareDynamicResources(ctx=%v,pod=%v)", ctx, pod)
+	logritelog.Default().Printf("PrepareDynamicResources(ctx=%v,pod=%v): t.prepareDynamicResourcesCalled → %v", ctx, pod, t.prepareDynamicResourcesCalled)
+	logritelog.Default().Printf("<<< Exiting PrepareDynamicResources(ctx=%v,pod=%v)", ctx, pod)
 	t.prepareDynamicResourcesCalled = true
 	return t.prepareDynamicResourcesError
 }
@@ -6465,6 +6666,7 @@ func (t *testRuntimeHelper) PrepareDynamicResources(ctx context.Context, pod *v1
 // 5. verify OnPodSandboxReady invocation
 // 6. verify final pod state
 func TestOnPodSandboxReadyInvocation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOnPodSandboxReadyInvocation(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	tests := []struct {
@@ -6530,6 +6732,7 @@ func TestOnPodSandboxReadyInvocation(t *testing.T) {
 				testHelper.prepareDynamicResourcesError = fmt.Errorf("PrepareDynamicResources intentionally failed for testing")
 			}
 			m.runtimeHelper = testHelper
+			logritelog.Default().Printf("TestOnPodSandboxReadyInvocation(t=%v): m.runtimeHelper → %v", t, m.runtimeHelper)
 
 			// step 2 - create pod (with/without devices)
 			pod := &v1.Pod{
@@ -6608,11 +6811,13 @@ func TestOnPodSandboxReadyInvocation(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOnPodSandboxReadyInvocation(t=%v)", t)
 }
 
 // TestOnPodSandboxReadyTiming tests that OnPodSandboxReady is invoked after sandbox
 // creation and network setup but before image pulling.
 func TestOnPodSandboxReadyTiming(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOnPodSandboxReadyTiming(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	fakeRuntime, fakeImage, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -6630,8 +6835,12 @@ func TestOnPodSandboxReadyTiming(t *testing.T) {
 			imageCount = len(fakeImage.Images)
 		},
 	}
+			logritelog.Default().Printf("TestOnPodSandboxReadyTiming(t=%v): sandboxCount → %v", t, sandboxCount)
+			logritelog.Default().Printf("TestOnPodSandboxReadyTiming(t=%v): containerCount → %v", t, containerCount)
+			logritelog.Default().Printf("TestOnPodSandboxReadyTiming(t=%v): imageCount → %v", t, imageCount)
 
 	m.runtimeHelper = testHelper
+	logritelog.Default().Printf("TestOnPodSandboxReadyTiming(t=%v): m.runtimeHelper → %v", t, m.runtimeHelper)
 
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -6663,9 +6872,11 @@ func TestOnPodSandboxReadyTiming(t *testing.T) {
 	// verify the final state of pod
 	assert.Len(t, fakeRuntime.Sandboxes, 1, "final sandbox count")
 	assert.Len(t, fakeRuntime.Containers, 1, "final container count")
+	logritelog.Default().Printf("<<< Exiting TestOnPodSandboxReadyTiming(t=%v)", t)
 }
 
 func TestSysctlFiltering(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSysctlFiltering(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.DefaultPodSysctls, true)
 	_, _, m, err := createTestRuntimeManager(tCtx)
@@ -6680,6 +6891,7 @@ func TestSysctlFiltering(t *testing.T) {
 		"kernel/sem":               "250 32000 32 128",
 		"user.max_user_namespaces": "1000",
 	}
+	logritelog.Default().Printf("TestSysctlFiltering(t=%v): m.defaultPodSysctls → %v", t, m.defaultPodSysctls)
 
 	createTestPodFunc := func(hostNetwork, hostIPC bool, hostUsers *bool) *v1.Pod {
 		return &v1.Pod{
@@ -6783,4 +6995,5 @@ func TestSysctlFiltering(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSysctlFiltering(t=%v)", t)
 }

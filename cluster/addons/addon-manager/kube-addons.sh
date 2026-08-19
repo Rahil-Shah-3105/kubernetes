@@ -86,10 +86,12 @@ ADDON_MANAGER_LEADER_ELECTION=${ADDON_MANAGER_LEADER_ELECTION:-true}
 # $1 level
 # $2 message
 function log() {
+echo ">>> Entering log()" >&2
   # manage log levels manually here
 
   # add the timestamp if you find it useful
   case $1 in
+	echo "<<< Exiting log()" >&2
     DB3 )
 #        echo "$1: $2"
         ;;
@@ -116,6 +118,7 @@ function log() {
 
 # Generate kubectl prune-allowlist flags from provided resource list.
 function generate_prune_allowlist_flags() {
+echo ">>> Entering generate_prune_allowlist_flags()" >&2
   local -r resources=( "$@" )
   for resource in "${resources[@]}"; do
     # Check if $resource isn't composed just of whitespaces by replacing ' '
@@ -124,6 +127,7 @@ function generate_prune_allowlist_flags() {
       printf "%s" "--prune-allowlist ${resource} "
     fi
   done
+echo "<<< Exiting generate_prune_allowlist_flags()" >&2
 }
 
 # KUBECTL_EXTRA_PRUNE_WHITELIST is a list of extra allowed resources
@@ -142,12 +146,14 @@ log INFO "== Generated kubectl prune allowlist flags: $prune_allowlist_flags =="
 # $3 delay in seconds between two consecutive tries
 # $4 namespace
 function start_addon() {
+echo ">>> Entering start_addon()" >&2
   local -r addon_filename=$1;
   local -r tries=$2;
   local -r delay=$3;
   local -r namespace=$4
 
   create_resource_from_string "$(cat "${addon_filename}")" "${tries}" "${delay}" "${addon_filename}" "${namespace}"
+echo "<<< Exiting start_addon()" >&2
 }
 
 # $1 string with json or yaml.
@@ -156,6 +162,7 @@ function start_addon() {
 # $4 name of this object to use when logging about it.
 # $5 namespace for this object
 function create_resource_from_string() {
+echo ">>> Entering create_resource_from_string()" >&2
   local -r config_string=$1;
   local tries=$2;
   local -r delay=$3;
@@ -169,6 +176,7 @@ function create_resource_from_string() {
     log WRN "== Failed to start ${config_name} in namespace ${namespace} at $(date -Is). ${tries} tries remaining. =="
     sleep "${delay}";
   done
+echo "<<< Exiting create_resource_from_string()" >&2
   return 1;
 }
 
@@ -178,6 +186,7 @@ function create_resource_from_string() {
 # $2 name of this object for logging
 # $3 namespace for the object
 function reconcile_resource_from_string() {
+echo ">>> Entering reconcile_resource_from_string()" >&2
   local -r config_string=$1;
   local -r config_name=$2;
   local -r namespace=$3;
@@ -189,12 +198,14 @@ function reconcile_resource_from_string() {
   kubectl_output=$(echo "${config_string}" | ${KUBECTL} ${KUBECTL_OPTS} apply -f - \
     --namespace="${namespace}" -l ${ADDON_MANAGER_LABEL}=Reconcile 2>&1) && \
       log INFO "== Successfully reconciled ${config_name} in namespace ${namespace} at $(date -Is)" && \
+	echo "reconcile_resource_from_string(): kubectl_output → $kubectl_output" >&2
       return 0;
   if echo "${kubectl_output}" | grep --silent "no objects"; then
     # Nothing to do.
     return 0;
   fi
   echo "${kubectl_output}" # for visibility of errors
+echo "<<< Exiting reconcile_resource_from_string()" >&2
   return 1;
 }
 
@@ -204,6 +215,7 @@ function reconcile_resource_from_string() {
 # $2 name of this object for logging
 # $3 namespace for the object
 function ensure_resource_from_string() {
+echo ">>> Entering ensure_resource_from_string()" >&2
   local -r config_string=$1;
   local -r config_name=$2;
   local -r namespace=$3;
@@ -215,6 +227,7 @@ function ensure_resource_from_string() {
   kubectl_output=$(echo "${config_string}" | ${KUBECTL} ${KUBECTL_OPTS} create -f - \
     --namespace="${namespace}" -l ${ADDON_MANAGER_LABEL}=EnsureExists 2>&1) && \
       log INFO "== Successfully started ${config_name} in namespace ${namespace} at $(date -Is)" && \
+	echo "ensure_resource_from_string(): kubectl_output → $kubectl_output" >&2
       return 0;
   # Detect an already exists failure for creating EnsureExists resources.
   # All other errors should result in a retry.
@@ -226,10 +239,12 @@ function ensure_resource_from_string() {
     return 0;
   fi
   echo "${kubectl_output}" # for visibility of errors
+echo "<<< Exiting ensure_resource_from_string()" >&2
   return 1;
 }
 
 function reconcile_addons() {
+echo ">>> Entering reconcile_addons()" >&2
   # TODO: Remove the first command in future release.
   # Adding this for backward compatibility. Old addons have CLUSTER_SERVICE_LABEL=true and don't have
   # ADDON_MANAGER_LABEL=EnsureExists will still be reconciled.
@@ -250,9 +265,11 @@ function reconcile_addons() {
     --prune=true ${prune_allowlist_flags} --recursive | grep -v configured
 
   log INFO "== Kubernetes addon reconcile completed at $(date -Is) =="
+echo "<<< Exiting reconcile_addons()" >&2
 }
 
 function ensure_addons() {
+echo ">>> Entering ensure_addons()" >&2
   # Create objects already exist should fail.
   # Filter out `AlreadyExists` message to not noisily log.
   # shellcheck disable=SC2086
@@ -261,13 +278,16 @@ function ensure_addons() {
     -l ${ADDON_MANAGER_LABEL}=EnsureExists --recursive 2>&1 | grep -v AlreadyExists
 
   log INFO "== Kubernetes addon ensure completed at $(date -Is) =="
+echo "<<< Exiting ensure_addons()" >&2
 }
 
 function is_leader() {
+echo ">>> Entering is_leader()" >&2
   # In multi-master setup, only one addon manager should be running. We use
   # existing leader election in kube-controller-manager instead of implementing
   # a separate mechanism here.
   if ! $ADDON_MANAGER_LEADER_ELECTION; then
+	echo "[ERROR] Exception in is_leader(): failed at line ${LINENO}" >&2
     log INFO "Leader election disabled."
     return 0;
   fi
@@ -275,6 +295,7 @@ function is_leader() {
   # Disabling because "${KUBECTL_OPTS}" needs to allow for expansion here
   KUBE_CONTROLLER_MANAGER_LEADER=$(${KUBECTL} ${KUBECTL_OPTS} -n kube-system get leases.v1.coordination.k8s.io kube-controller-manager -o "jsonpath={.spec.holderIdentity}")
 
+echo "is_leader(): KUBE_CONTROLLER_MANAGER_LEADER → $KUBE_CONTROLLER_MANAGER_LEADER" >&2
   case "${KUBE_CONTROLLER_MANAGER_LEADER}" in
   "")
     log ERR "No leader election info found."
@@ -291,4 +312,5 @@ function is_leader() {
     return 1
     ;;
   esac
+echo "<<< Exiting is_leader()" >&2
 }

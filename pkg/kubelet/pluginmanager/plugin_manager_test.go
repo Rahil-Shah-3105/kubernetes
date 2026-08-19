@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package pluginmanager
+import logritelog "log"
 
 import (
 	"context"
@@ -49,69 +50,90 @@ type fakePluginHandler struct {
 }
 
 func newFakePluginHandler() *fakePluginHandler {
+	logritelog.Default().Printf(">>> Entering newFakePluginHandler()")
 	return &fakePluginHandler{}
 }
 
 // ValidatePlugin is a fake method
 func (f *fakePluginHandler) ValidatePlugin(_ context.Context, pluginName string, endpoint string, versions []string) error {
+	logritelog.Default().Printf(">>> Entering ValidatePlugin(pluginName=%v,endpoint=%v,versions=%v)", pluginName, endpoint, versions)
 	f.Lock()
 	defer f.Unlock()
 	f.events = append(f.events, "validate "+pluginName+" "+endpoint)
+	logritelog.Default().Printf("<<< Exiting ValidatePlugin(pluginName=%v,endpoint=%v,versions=%v)", pluginName, endpoint, versions)
 	return nil
 }
 
 // RegisterPlugin is a fake method
 func (f *fakePluginHandler) RegisterPlugin(_ context.Context, pluginName, endpoint string, versions []string, pluginClientTimeout *time.Duration) error {
+	logritelog.Default().Printf(">>> Entering RegisterPlugin(pluginName=%v,endpoint=%v,versions=%v,pluginClientTimeout=%v)", pluginName, endpoint, versions, pluginClientTimeout)
 	f.Lock()
 	defer f.Unlock()
 	f.events = append(f.events, "register "+pluginName+" "+endpoint)
+	logritelog.Default().Printf("<<< Exiting RegisterPlugin(pluginName=%v,endpoint=%v,versions=%v,pluginClientTimeout=%v)", pluginName, endpoint, versions, pluginClientTimeout)
 	return nil
 }
 
 // DeRegisterPlugin is a fake method
 func (f *fakePluginHandler) DeRegisterPlugin(_ context.Context, pluginName, endpoint string) {
+	logritelog.Default().Printf(">>> Entering DeRegisterPlugin(pluginName=%v,endpoint=%v)", pluginName, endpoint)
 	f.Lock()
 	defer f.Unlock()
 	f.events = append(f.events, "deregister "+pluginName+" "+endpoint)
+	logritelog.Default().Printf("<<< Exiting DeRegisterPlugin(pluginName=%v,endpoint=%v)", pluginName, endpoint)
 }
 
 func (f *fakePluginHandler) Reset() {
+	logritelog.Default().Printf(">>> Entering Reset()")
 	f.Lock()
 	defer f.Unlock()
 	f.events = nil
+	logritelog.Default().Printf("Reset(): f.events → %v", f.events)
+logritelog.Default().Printf("<<< Exiting Reset()")
 }
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	d, err := os.MkdirTemp("", "plugin_manager_test")
 	if err != nil {
 		panic(fmt.Sprintf("Could not create a temp directory: %s", d))
 	}
 
 	socketDir = d
+	logritelog.Default().Printf("init(): socketDir → %v", socketDir)
+logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func cleanup(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering cleanup(t=%v)", t)
 	require.NoError(t, os.RemoveAll(socketDir))
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	os.MkdirAll(socketDir, 0755)
+	logritelog.Default().Printf("<<< Exiting cleanup(t=%v)", t)
 }
 
 func waitForRegistration(t *testing.T, fakePluginHandler *fakePluginHandler, pluginName, endpoint string) {
+	logritelog.Default().Printf(">>> Entering waitForRegistration(t=%v,fakePluginHandler=%v,pluginName=%v,endpoint=%v)", t, fakePluginHandler, pluginName, endpoint)
 	t.Helper()
 	waitFor(t, fakePluginHandler,
 		[]string{"validate " + pluginName + " " + endpoint, "register " + pluginName + " " + endpoint},
 		"Timed out waiting for plugin to be added to actual state of world cache.",
 	)
+	logritelog.Default().Printf("<<< Exiting waitForRegistration(t=%v,fakePluginHandler=%v,pluginName=%v,endpoint=%v)", t, fakePluginHandler, pluginName, endpoint)
 }
 
 func waitForDeRegistration(t *testing.T, fakePluginHandler *fakePluginHandler, pluginName, endpoint string) {
+	logritelog.Default().Printf(">>> Entering waitForDeRegistration(t=%v,fakePluginHandler=%v,pluginName=%v,endpoint=%v)", t, fakePluginHandler, pluginName, endpoint)
 	t.Helper()
 	waitFor(t, fakePluginHandler,
 		[]string{"deregister " + pluginName + " " + endpoint},
 		"Timed out waiting for plugin to be removed from actual state of the world cache.",
 	)
+	logritelog.Default().Printf("<<< Exiting waitForDeRegistration(t=%v,fakePluginHandler=%v,pluginName=%v,endpoint=%v)", t, fakePluginHandler, pluginName, endpoint)
 }
 
 func waitFor(t *testing.T, fakePluginHandler *fakePluginHandler, expected []string, what string) {
+	logritelog.Default().Printf(">>> Entering waitFor(t=%v,fakePluginHandler=%v,expected=%v,what=%v)", t, fakePluginHandler, expected, what)
 	t.Helper()
 	err := retryWithExponentialBackOff(
 		100*time.Millisecond,
@@ -122,10 +144,13 @@ func waitFor(t *testing.T, fakePluginHandler *fakePluginHandler, expected []stri
 				return true, nil
 			}
 			t.Logf("expected %#v, got %#v, will retry", expected, fakePluginHandler.events)
+			logritelog.Default().Printf(">>> Entering retryWithExponentialBackOff(initialDuration=%v,fn=%v)", initialDuration, fn)
+			logritelog.Default().Printf("<<< Exiting retryWithExponentialBackOff(initialDuration=%v,fn=%v)", initialDuration, fn)
 			return false, nil
 		},
 	)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in waitFor(t=%v,fakePluginHandler=%v,expected=%v,what=%v): %v", t, fakePluginHandler, expected, what, err)
 		t.Fatal(what)
 	}
 }
@@ -141,6 +166,7 @@ func retryWithExponentialBackOff(initialDuration time.Duration, fn wait.Conditio
 }
 
 func TestPluginManager(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginManager(t=%v)", t)
 	defer cleanup(t)
 
 	tCtx := ktesting.Init(t)
@@ -150,6 +176,7 @@ func TestPluginManager(t *testing.T) {
 	stopChan := make(chan struct{})
 	defer close(stopChan)
 	go func() {
+	logritelog.Default().Printf("<<< Exiting TestPluginManager(t=%v)", t)
 		sourcesReady := config.NewSourcesReady(func(_ sets.Set[string]) bool { return true })
 		pluginManager.Run(tCtx, sourcesReady, stopChan)
 	}()
@@ -186,9 +213,11 @@ func TestPluginManager(t *testing.T) {
 }
 
 func newTestPluginManager(sockDir string) PluginManager {
+	logritelog.Default().Printf(">>> Entering newTestPluginManager(sockDir=%v)", sockDir)
 	pm := NewPluginManager(
 		sockDir,
 		&record.FakeRecorder{},
 	)
+	logritelog.Default().Printf("<<< Exiting newTestPluginManager(sockDir=%v)", sockDir)
 	return pm
 }

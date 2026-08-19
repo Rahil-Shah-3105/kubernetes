@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package nodedeclaredfeatures
+import logritelog "log"
 
 import (
 	"context"
@@ -42,6 +43,7 @@ import (
 )
 
 func TestAdmission(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAdmission(t=%v)", t)
 	nodeWithFeature := &v1.Node{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-node"},
 		Status: v1.NodeStatus{
@@ -79,6 +81,7 @@ func TestAdmission(t *testing.T) {
 	}
 	newPod := oldPod.DeepCopy()
 	newPod.Generation = oldPod.Generation + 1
+	logritelog.Default().Printf("TestAdmission(t=%v): newPod.Generation → %v", t, newPod.Generation)
 	newPod.Spec.Containers[0].Resources.Requests[core.ResourceCPU] = resource.MustParse("2000m")
 	podWithNoNode := oldPod.DeepCopy()
 	podWithNoNode.Spec.NodeName = ""
@@ -181,6 +184,7 @@ func TestAdmission(t *testing.T) {
 			pod: func() *core.Pod {
 				p := newPod.DeepCopy()
 				p.Generation = oldPod.Generation
+				logritelog.Default().Printf("TestAdmission(t=%v): p.Generation → %v", t, p.Generation)
 				return p
 			}(),
 			oldPod:             oldPod,
@@ -250,6 +254,7 @@ func TestAdmission(t *testing.T) {
 			if tc.featureGateEnabled {
 				framework := ndf.New(tc.registeredFeatures)
 				target.nodeDeclaredFeatureFramework = framework
+				logritelog.Default().Printf("TestAdmission(t=%v): target.nodeDeclaredFeatureFramework → %v", t, target.nodeDeclaredFeatureFramework)
 				target.version = version.MustParseSemantic(tc.componentVersion)
 			}
 
@@ -258,6 +263,7 @@ func TestAdmission(t *testing.T) {
 			err = target.ValidateInitialization()
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestAdmission(t=%v): err → %v", t, err)
 			stopCh := make(chan struct{})
 			defer close(stopCh)
 			informerFactory.Start(stopCh)
@@ -275,9 +281,11 @@ func TestAdmission(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAdmission(t=%v)", t)
 }
 
 func TestNodeAllocatableResourceSliceAdmission(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNodeAllocatableResourceSliceAdmission(t=%v)", t)
 	nodeNameWithFeature := "node-with-feature"
 	nodeNameWithFeature2 := "node-with-feature-2"
 	nodeNameWithoutFeature := "node-without-feature"
@@ -722,6 +730,7 @@ func TestNodeAllocatableResourceSliceAdmission(t *testing.T) {
 			err = target.ValidateInitialization()
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestNodeAllocatableResourceSliceAdmission(t=%v): err → %v", t, err)
 			stopCh := make(chan struct{})
 			defer close(stopCh)
 			informerFactory.Start(stopCh)
@@ -737,7 +746,9 @@ func TestNodeAllocatableResourceSliceAdmission(t *testing.T) {
 				}
 			} else {
 				require.NoError(t, err)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNodeAllocatableResourceSliceAdmission(t=%v)", t)
 }

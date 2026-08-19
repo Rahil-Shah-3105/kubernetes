@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v2_test
+import logritelog "log"
 
 import (
 	"reflect"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestConversionRoundTrip(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConversionRoundTrip(t=%v)", t)
 	scheme := runtime.NewScheme()
 	err := v2beta1scheme.AddToScheme(scheme)
 	require.NoError(t, err)
@@ -42,6 +44,7 @@ func TestConversionRoundTrip(t *testing.T) {
 	err = v2scheme.RegisterConversions(scheme)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestConversionRoundTrip(t=%v): err → %v", t, err)
 	fuzzer := randfill.NewWithSeed(2374375)
 
 	// v2 -> v2beta1 -> v2
@@ -79,10 +82,12 @@ func TestConversionRoundTrip(t *testing.T) {
 
 		o2, err := scheme.ConvertToVersion(v2Type, v2beta1.SchemeGroupVersion)
 		require.NoError(t, err)
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		actual := o2.(*v2beta1.APIGroupDiscoveryList)
 
 		if !reflect.DeepEqual(expected, actual) {
 			t.Error(cmp.Diff(expected, actual))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestConversionRoundTrip(t=%v)", t)
 }

@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package cm
+import logritelog "log"
 
 import (
 	"strings"
@@ -32,6 +33,7 @@ import (
 )
 
 func TestIsCgroupPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsCgroupPod(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	qosContainersInfo := QOSContainersInfo{
 		Guaranteed: RootCgroupName,
@@ -123,6 +125,7 @@ func TestIsCgroupPod(t *testing.T) {
 			if cgroupDriver == "systemd" {
 				name = testCase.input.ToSystemd()
 			} else {
+				logritelog.Default().Printf("TestIsCgroupPod(t=%v): name → %v", t, name)
 				name = testCase.input.ToCgroupfs()
 			}
 			// check if this is a pod or not with the literal cgroupfs input
@@ -136,9 +139,11 @@ func TestIsCgroupPod(t *testing.T) {
 
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsCgroupPod(t=%v)", t)
 }
 
 func TestGetPodContainerName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodContainerName(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	newGuaranteedPodWithUID := func(uid types.UID) *v1.Pod {
 		return &v1.Pod{
@@ -292,6 +297,8 @@ func TestGetPodContainerName(t *testing.T) {
 			actualCgroupName, actualLiteralCgroupfs := pcm.GetPodContainerName(tt.args.pod)
 			require.Equalf(t, tt.wantCgroupName, actualCgroupName, "Unexpected cgroup name for pod with UID %s, container resources: %v", tt.args.pod.UID, tt.args.pod.Spec.Containers[0].Resources)
 			require.Equalf(t, tt.wantLiteralCgroupfs, actualLiteralCgroupfs, "Unexpected literal cgroupfs for pod with UID %s, container resources: %v", tt.args.pod.UID, tt.args.pod.Spec.Containers[0].Resources)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPodContainerName(t=%v)", t)
 }

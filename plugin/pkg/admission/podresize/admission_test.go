@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package podresize
+import logritelog "log"
 
 import (
 	"context"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestResizeAdmission(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResizeAdmission(t=%v)", t)
 	linuxNode := &corev1.Node{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "linux-node",
@@ -103,6 +105,7 @@ func TestResizeAdmission(t *testing.T) {
 			newPod: func() *core.Pod {
 				p := testPod.DeepCopy()
 				p.Generation = 2
+				logritelog.Default().Printf("TestResizeAdmission(t=%v): p.Generation → %v", t, p.Generation)
 				p.Spec.Containers[0].Resources.Requests[core.ResourceCPU] = resource.MustParse("2")
 				return p
 			},
@@ -256,6 +259,7 @@ func TestResizeAdmission(t *testing.T) {
 			require.NoError(t, err)
 			plugin.SetExternalKubeInformerFactory(informerFactory)
 			plugin.inPlacePodVerticalScalingEnabled = true
+			logritelog.Default().Printf("TestResizeAdmission(t=%v): plugin.inPlacePodVerticalScalingEnabled → %v", t, plugin.inPlacePodVerticalScalingEnabled)
 
 			stopCh := make(chan struct{})
 			defer close(stopCh)
@@ -279,6 +283,7 @@ func TestResizeAdmission(t *testing.T) {
 
 			err = plugin.Validate(context.Background(), attrs, nil)
 
+			logritelog.Default().Printf("TestResizeAdmission(t=%v): err → %v", t, err)
 			if tc.expectErr {
 				require.Error(t, err)
 				if tc.errContains != "" {
@@ -286,12 +291,15 @@ func TestResizeAdmission(t *testing.T) {
 				}
 			} else {
 				require.NoError(t, err)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestResizeAdmission(t=%v)", t)
 }
 
 func TestValidateRequestsWithinAllocatable(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestValidateRequestsWithinAllocatable(t=%v)", t)
 	testCases := []struct {
 		name        string
 		pod         *corev1.Pod
@@ -434,4 +442,5 @@ func TestValidateRequestsWithinAllocatable(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestValidateRequestsWithinAllocatable(t=%v)", t)
 }

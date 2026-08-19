@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package pluginwatcher
+import logritelog "log"
 
 import (
 	"flag"
@@ -38,6 +39,7 @@ var (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	var logLevel string
 
 	flags := &flag.FlagSet{}
@@ -45,16 +47,20 @@ func init() {
 	flag.Set("alsologtostderr", fmt.Sprintf("%t", true))
 	flag.StringVar(&logLevel, "logLevel", "6", "test")
 	flag.Lookup("v").Value.Set(logLevel)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func initTempDir(t *testing.T) string {
+	logritelog.Default().Printf(">>> Entering initTempDir(t=%v)", t)
 	// Creating a different directory. os.RemoveAll is not atomic enough;
 	// os.MkdirAll can get into an "Access Denied" error on Windows.
 	d, err := os.MkdirTemp("", "plugin_test")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in initTempDir(t=%v): %v", t, err)
 		t.Fatalf("Could not create a temp directory %s: %v", d, err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting initTempDir(t=%v)", t)
 	return d
 }
 
@@ -62,24 +68,30 @@ func waitForRegistration(
 	t *testing.T,
 	socketPath string,
 	dsw cache.DesiredStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering waitForRegistration(t=%v,socketPath=%v,dsw=%v)", t, socketPath, dsw)
 	err := retryWithExponentialBackOff(
 		time.Duration(500*time.Millisecond),
 		func() (bool, error) {
 			if dsw.PluginExists(socketPath) {
 				return true, nil
 			}
+			logritelog.Default().Printf(">>> Entering retryWithExponentialBackOff(initialDuration=%v,fn=%v)", initialDuration, fn)
+			logritelog.Default().Printf("<<< Exiting retryWithExponentialBackOff(initialDuration=%v,fn=%v)", initialDuration, fn)
 			return false, nil
 		},
 	)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in waitForRegistration(t=%v,socketPath=%v,dsw=%v): %v", t, socketPath, dsw, err)
 		t.Fatalf("Timed out waiting for plugin to be added to desired state of world cache:\n%s.", socketPath)
 	}
+	logritelog.Default().Printf("<<< Exiting waitForRegistration(t=%v,socketPath=%v,dsw=%v)", t, socketPath, dsw)
 }
 
 func waitForUnregistration(
 	t *testing.T,
 	socketPath string,
 	dsw cache.DesiredStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering waitForUnregistration(t=%v,socketPath=%v,dsw=%v)", t, socketPath, dsw)
 	err := retryWithExponentialBackOff(
 		time.Duration(500*time.Millisecond),
 		func() (bool, error) {
@@ -91,8 +103,10 @@ func waitForUnregistration(
 	)
 
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in waitForUnregistration(t=%v,socketPath=%v,dsw=%v): %v", t, socketPath, dsw, err)
 		t.Fatalf("Timed out waiting for plugin to be unregistered:\n%s.", socketPath)
 	}
+	logritelog.Default().Printf("<<< Exiting waitForUnregistration(t=%v,socketPath=%v,dsw=%v)", t, socketPath, dsw)
 }
 
 func retryWithExponentialBackOff(initialDuration time.Duration, fn wait.ConditionFunc) error {
@@ -106,6 +120,7 @@ func retryWithExponentialBackOff(initialDuration time.Duration, fn wait.Conditio
 }
 
 func TestPluginRegistration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginRegistration(t=%v)", t)
 	socketDir := initTempDir(t)
 	defer os.RemoveAll(socketDir)
 
@@ -135,12 +150,15 @@ func TestPluginRegistration(t *testing.T) {
 		waitForUnregistration(t, pluginInfo.SocketPath, dsw)
 		dswPlugins = dsw.GetPluginsToRegister()
 		if len(dswPlugins) != 0 {
+		logritelog.Default().Printf("TestPluginRegistration(t=%v): dswPlugins → %v", t, dswPlugins)
 			t.Fatalf("TestPluginRegistration: desired state of world length should be 0 but it's %d", len(dswPlugins))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestPluginRegistration(t=%v)", t)
 }
 
 func TestPluginRegistrationSameName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginRegistrationSameName(t=%v)", t)
 	socketDir := initTempDir(t)
 	defer os.RemoveAll(socketDir)
 
@@ -165,9 +183,11 @@ func TestPluginRegistrationSameName(t *testing.T) {
 			t.Fatalf("TestPluginRegistrationSameName: desired state of world length should be %d but it's %d", i+1, len(dswPlugins))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestPluginRegistrationSameName(t=%v)", t)
 }
 
 func TestPluginReRegistration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginReRegistration(t=%v)", t)
 	socketDir := initTempDir(t)
 	defer os.RemoveAll(socketDir)
 
@@ -208,10 +228,13 @@ func TestPluginReRegistration(t *testing.T) {
 			t.Fatalf("TestPluginReRegistration: for plugin %s timestamp of plugin is not updated", pluginName)
 		}
 		lastTimestamp = dswPlugins[0].Timestamp
+		logritelog.Default().Printf("TestPluginReRegistration(t=%v): lastTimestamp → %v", t, lastTimestamp)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPluginReRegistration(t=%v)", t)
 }
 
 func TestPluginRegistrationAtKubeletStart(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginRegistrationAtKubeletStart(t=%v)", t)
 	socketDir := initTempDir(t)
 	defer os.RemoveAll(socketDir)
 
@@ -258,12 +281,16 @@ func TestPluginRegistrationAtKubeletStart(t *testing.T) {
 	case <-time.After(wait.ForeverTestTimeout):
 		t.Fatalf("Timeout while waiting for the plugin registration status")
 	}
+	logritelog.Default().Printf("<<< Exiting TestPluginRegistrationAtKubeletStart(t=%v)", t)
 }
 
 func newWatcher(t *testing.T, socketDir string, desiredStateOfWorldCache cache.DesiredStateOfWorld, stopCh <-chan struct{}) *Watcher {
+	logritelog.Default().Printf(">>> Entering newWatcher(t=%v,socketDir=%v,desiredStateOfWorldCache=%v,stopCh=%v)", t, socketDir, desiredStateOfWorldCache, stopCh)
 	tCtx := ktesting.Init(t)
 	w := NewWatcher(socketDir, desiredStateOfWorldCache)
 	require.NoError(t, w.Start(tCtx, stopCh))
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
+	logritelog.Default().Printf("<<< Exiting newWatcher(t=%v,socketDir=%v,desiredStateOfWorldCache=%v,stopCh=%v)", t, socketDir, desiredStateOfWorldCache, stopCh)
 	return w
 }

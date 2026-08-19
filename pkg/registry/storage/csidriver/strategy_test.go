@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package csidriver
+import logritelog "log"
 
 import (
 	"context"
@@ -34,7 +35,9 @@ import (
 )
 
 func getValidCSIDriver(name string) *storage.CSIDriver {
+	logritelog.Default().Printf(">>> Entering getValidCSIDriver(name=%v)", name)
 	enabled := true
+	logritelog.Default().Printf("<<< Exiting getValidCSIDriver(name=%v)", name)
 	return &storage.CSIDriver{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
@@ -51,6 +54,7 @@ func getValidCSIDriver(name string) *storage.CSIDriver {
 }
 
 func TestCSIDriverStrategy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCSIDriverStrategy(t=%v)", t)
 	ctx := genericapirequest.WithRequestInfo(genericapirequest.NewContext(), &genericapirequest.RequestInfo{
 		APIGroup:   "storage.k8s.io",
 		APIVersion: "v1",
@@ -81,11 +85,14 @@ func TestCSIDriverStrategy(t *testing.T) {
 
 	errs = Strategy.ValidateUpdate(ctx, newCSIDriver, csiDriver)
 	if len(errs) == 0 {
+	logritelog.Default().Printf("TestCSIDriverStrategy(t=%v): errs → %v", t, errs)
 		t.Errorf("Expected a validation error")
 	}
+	logritelog.Default().Printf("<<< Exiting TestCSIDriverStrategy(t=%v)", t)
 }
 
 func TestCSIDriverPrepareForUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCSIDriverPrepareForUpdate(t=%v)", t)
 	ctx := genericapirequest.WithRequestInfo(genericapirequest.NewContext(), &genericapirequest.RequestInfo{
 		APIGroup:   "storage.k8s.io",
 		APIVersion: "v1",
@@ -535,9 +542,11 @@ func TestCSIDriverPrepareForUpdate(t *testing.T) {
 			require.Equal(t, test.wantPreventPodSchedulingIfMissing, csiDriver.Spec.PreventPodSchedulingIfMissing)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCSIDriverPrepareForUpdate(t=%v)", t)
 }
 
 func TestCSIDriverValidation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCSIDriverValidation(t=%v)", t)
 	enabled := true
 	disabled := true
 	gcp := "gcp"
@@ -869,9 +878,11 @@ func TestCSIDriverValidation(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCSIDriverValidation(t=%v)", t)
 }
 
 func TestWarningsOnCreate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWarningsOnCreate(t=%v)", t)
 	ctx := genericapirequest.NewDefaultContext()
 
 	tests := []struct {
@@ -946,9 +957,11 @@ func TestWarningsOnCreate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWarningsOnCreate(t=%v)", t)
 }
 
 func TestWarningsOnUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWarningsOnUpdate(t=%v)", t)
 	ctx := genericapirequest.NewDefaultContext()
 
 	tests := []struct {
@@ -1118,9 +1131,11 @@ func TestWarningsOnUpdate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWarningsOnUpdate(t=%v)", t)
 }
 
 func TestCSIDriverPrepareForCreate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCSIDriverPrepareForCreate(t=%v)", t)
 	ctx := genericapirequest.WithRequestInfo(genericapirequest.NewContext(), &genericapirequest.RequestInfo{
 		APIGroup:   "storage.k8s.io",
 		APIVersion: "v1",
@@ -1255,6 +1270,8 @@ func TestCSIDriverPrepareForCreate(t *testing.T) {
 			Strategy.PrepareForCreate(ctx, csiDriver)
 			require.Equal(t, test.wantServiceAccountTokenInSecrets, csiDriver.Spec.ServiceAccountTokenInSecrets)
 			require.Equal(t, test.wantPreventPodSchedulingIfMissing, csiDriver.Spec.PreventPodSchedulingIfMissing)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCSIDriverPrepareForCreate(t=%v)", t)
 }

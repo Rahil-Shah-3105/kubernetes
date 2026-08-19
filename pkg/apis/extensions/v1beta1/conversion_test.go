@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v1beta1
+import logritelog "log"
 
 import (
 	"testing"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestIngressBackendConversion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIngressBackendConversion(t=%v)", t)
 	scheme := runtime.NewScheme()
 	assert.NoError(t, RegisterConversions(scheme))
 
@@ -102,7 +104,9 @@ func TestIngressBackendConversion(t *testing.T) {
 			convertedV1beta1 := v1beta1.IngressSpec{}
 			require.NoError(t,
 				Convert_networking_IngressSpec_To_v1beta1_IngressSpec(&test.internal, &convertedV1beta1, nil))
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.Equal(t, test.external, convertedV1beta1, "networking.IngressSpec -> v1beta1.IngressSpec")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIngressBackendConversion(t=%v)", t)
 }

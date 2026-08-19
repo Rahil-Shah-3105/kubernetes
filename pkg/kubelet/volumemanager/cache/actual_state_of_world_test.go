@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"fmt"
@@ -43,6 +44,7 @@ var emptyVolumeName = v1.UniqueVolumeName("")
 // Verifies newly added volume exists in GetUnmountedVolumes()
 // Verifies newly added volume doesn't exist in GetGloballyMountedVolumes()
 func Test_MarkVolumeAsAttached_Positive_NewVolume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_MarkVolumeAsAttached_Positive_NewVolume(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -75,6 +77,7 @@ func Test_MarkVolumeAsAttached_Positive_NewVolume(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 
+	logritelog.Default().Printf("Test_MarkVolumeAsAttached_Positive_NewVolume(t=%v): err → %v", t, err)
 	// Assert
 	if err != nil {
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
@@ -83,6 +86,7 @@ func Test_MarkVolumeAsAttached_Positive_NewVolume(t *testing.T) {
 	verifyVolumeExistsAsw(t, generatedVolumeName, true /* shouldExist */, asw)
 	verifyVolumeExistsInUnmountedVolumes(t, generatedVolumeName, asw)
 	verifyVolumeDoesntExistInGloballyMountedVolumes(t, generatedVolumeName, asw)
+	logritelog.Default().Printf("<<< Exiting Test_MarkVolumeAsAttached_Positive_NewVolume(t=%v)", t)
 }
 
 // Calls MarkVolumeAsAttached() once to add volume, specifying a name --
@@ -91,6 +95,7 @@ func Test_MarkVolumeAsAttached_Positive_NewVolume(t *testing.T) {
 // Verifies newly added volume exists in GetUnmountedVolumes()
 // Verifies newly added volume doesn't exist in GetGloballyMountedVolumes()
 func Test_MarkVolumeAsAttached_SuppliedVolumeName_Positive_NewVolume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_MarkVolumeAsAttached_SuppliedVolumeName_Positive_NewVolume(t=%v)", t)
 	// Arrange
 	volumePluginMgr, _ := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -128,6 +133,7 @@ func Test_MarkVolumeAsAttached_SuppliedVolumeName_Positive_NewVolume(t *testing.
 	verifyVolumeExistsAsw(t, volumeName, true /* shouldExist */, asw)
 	verifyVolumeExistsInUnmountedVolumes(t, volumeName, asw)
 	verifyVolumeDoesntExistInGloballyMountedVolumes(t, volumeName, asw)
+	logritelog.Default().Printf("<<< Exiting Test_MarkVolumeAsAttached_SuppliedVolumeName_Positive_NewVolume(t=%v)", t)
 }
 
 // Calls MarkVolumeAsAttached() twice to add the same volume
@@ -135,6 +141,7 @@ func Test_MarkVolumeAsAttached_SuppliedVolumeName_Positive_NewVolume(t *testing.
 // Verifies newly added volume exists in GetUnmountedVolumes()
 // Verifies newly added volume doesn't exist in GetGloballyMountedVolumes()
 func Test_MarkVolumeAsAttached_Positive_ExistingVolume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_MarkVolumeAsAttached_Positive_ExistingVolume(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	devicePath := "fake/device/path"
@@ -165,6 +172,7 @@ func Test_MarkVolumeAsAttached_Positive_ExistingVolume(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_MarkVolumeAsAttached_Positive_ExistingVolume(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -179,12 +187,14 @@ func Test_MarkVolumeAsAttached_Positive_ExistingVolume(t *testing.T) {
 	verifyVolumeExistsAsw(t, generatedVolumeName, true /* shouldExist */, asw)
 	verifyVolumeExistsInUnmountedVolumes(t, generatedVolumeName, asw)
 	verifyVolumeDoesntExistInGloballyMountedVolumes(t, generatedVolumeName, asw)
+	logritelog.Default().Printf("<<< Exiting Test_MarkVolumeAsAttached_Positive_ExistingVolume(t=%v)", t)
 }
 
 // Populates data struct with a volume
 // Calls AddPodToVolume() to add a pod to the volume
 // Verifies volume/pod combo exist using PodExistsInVolume()
 func Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -216,6 +226,7 @@ func Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 	podName := util.GetUniquePodName(pod)
@@ -251,6 +262,7 @@ func Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t *testing.T) {
 	verifyPodExistsInVolumeAsw(t, podName, generatedVolumeName, "fake/device/path" /* expectedDevicePath */, asw)
 	verifyVolumeExistsWithSpecNameInVolumeAsw(t, podName, volumeSpec.Name(), asw)
 	verifyVolumeMountedElsewhere(t, podName, generatedVolumeName, false /*expectedMountedElsewhere */, asw)
+	logritelog.Default().Printf("<<< Exiting Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t=%v)", t)
 }
 
 // Populates data struct with a volume
@@ -258,6 +270,7 @@ func Test_AddPodToVolume_Positive_ExistingVolumeNewNode(t *testing.T) {
 // Verifies volume/pod combo exist using PodExistsInVolume() and the second call
 // did not fail.
 func Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -291,6 +304,7 @@ func Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 	podName := util.GetUniquePodName(pod)
@@ -331,6 +345,7 @@ func Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t *testing.T) {
 	verifyPodExistsInVolumeAsw(t, podName, generatedVolumeName, "fake/device/path" /* expectedDevicePath */, asw)
 	verifyVolumeExistsWithSpecNameInVolumeAsw(t, podName, volumeSpec.Name(), asw)
 	verifyVolumeMountedElsewhere(t, podName, generatedVolumeName, false /*expectedMountedElsewhere */, asw)
+	logritelog.Default().Printf("<<< Exiting Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t=%v)", t)
 }
 
 // Populates data struct with a volume
@@ -338,6 +353,7 @@ func Test_AddPodToVolume_Positive_ExistingVolumeExistingNode(t *testing.T) {
 // Verifies volume/pod combo exist using PodExistsInVolume() and the second call
 // did not fail.
 func Test_AddTwoPodsToVolume_Positive(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_AddTwoPodsToVolume_Positive(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -398,6 +414,7 @@ func Test_AddTwoPodsToVolume_Positive(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, generatedVolumeName1, volumeSpec1, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_AddTwoPodsToVolume_Positive(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 	podName1 := util.GetUniquePodName(pod1)
@@ -461,11 +478,13 @@ func Test_AddTwoPodsToVolume_Positive(t *testing.T) {
 	verifyVolumeSpecNameInVolumeAsw(t, podName2, []*volume.Spec{volumeSpec2}, asw)
 	verifyVolumeMountedElsewhere(t, podName1, generatedVolumeName1, true /*expectedMountedElsewhere */, asw)
 	verifyVolumeMountedElsewhere(t, podName2, generatedVolumeName2, true /*expectedMountedElsewhere */, asw)
+	logritelog.Default().Printf("<<< Exiting Test_AddTwoPodsToVolume_Positive(t=%v)", t)
 }
 
 // Test if volumes that were recorded to be read from disk during reconstruction
 // are handled correctly by the ASOW.
 func TestActualStateOfWorld_FoundDuringReconstruction(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestActualStateOfWorld_FoundDuringReconstruction(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	tests := []struct {
 		name           string
@@ -476,6 +495,7 @@ func TestActualStateOfWorld_FoundDuringReconstruction(t *testing.T) {
 			name: "marking volume mounted should remove volume from found during reconstruction",
 			opCallback: func(asw ActualStateOfWorld, volumeOpts operationexecutor.MarkVolumeOpts) error {
 				volumeOpts.VolumeMountState = operationexecutor.VolumeMounted
+				logritelog.Default().Printf("TestActualStateOfWorld_FoundDuringReconstruction(t=%v): volumeOpts.VolumeMountState → %v", t, volumeOpts.VolumeMountState)
 				return asw.MarkVolumeAsMounted(volumeOpts)
 			},
 			verifyCallback: func(asw ActualStateOfWorld, volumeOpts operationexecutor.MarkVolumeOpts) error {
@@ -584,6 +604,7 @@ func TestActualStateOfWorld_FoundDuringReconstruction(t *testing.T) {
 			require.NoError(t, err)
 			err = asw.AddAttachUncertainReconstructedVolume(logger, generatedVolumeName1, volumeSpec1, "" /* nodeName */, devicePath)
 			if err != nil {
+			logritelog.Default().Printf("TestActualStateOfWorld_FoundDuringReconstruction(t=%v): err → %v", t, err)
 				t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 			}
 			podName1 := util.GetUniquePodName(pod1)
@@ -632,10 +653,12 @@ func TestActualStateOfWorld_FoundDuringReconstruction(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestActualStateOfWorld_FoundDuringReconstruction(t=%v)", t)
 }
 
 // Call MarkVolumeAsDetached() on a volume which mounted by pod(s) should be skipped
 func Test_MarkVolumeAsDetached_Negative_PodInVolume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_MarkVolumeAsDetached_Negative_PodInVolume(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestVolumePluginMgr(t)
 	devicePath := "fake/device/path"
@@ -691,6 +714,7 @@ func Test_MarkVolumeAsDetached_Negative_PodInVolume(t *testing.T) {
 	}
 	err = asw.AddPodToVolume(markVolumeOpts)
 	if err != nil {
+	logritelog.Default().Printf("Test_MarkVolumeAsDetached_Negative_PodInVolume(t=%v): err → %v", t, err)
 		t.Fatalf("AddPodToVolume failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -699,9 +723,11 @@ func Test_MarkVolumeAsDetached_Negative_PodInVolume(t *testing.T) {
 
 	// Assert
 	verifyPodExistsInVolumeAsw(t, podName, generatedVolumeName, "fake/device/path" /* expectedDevicePath */, asw)
+	logritelog.Default().Printf("<<< Exiting Test_MarkVolumeAsDetached_Negative_PodInVolume(t=%v)", t)
 }
 
 func getTestPod(podName, podUID, outerVolumeName, pdName string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering getTestPod(podName=%v,podUID=%v,outerVolumeName=%v,pdName=%v)", podName, podUID, outerVolumeName, pdName)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: podName,
@@ -720,12 +746,14 @@ func getTestPod(podName, podUID, outerVolumeName, pdName string) *v1.Pod {
 			},
 		},
 	}
+	logritelog.Default().Printf("<<< Exiting getTestPod(podName=%v,podUID=%v,outerVolumeName=%v,pdName=%v)", podName, podUID, outerVolumeName, pdName)
 	return pod
 }
 
 // Calls AddPodToVolume() to add pod to empty data struct
 // Verifies call fails with "volume does not exist" error.
 func Test_AddPodToVolume_Negative_VolumeDoesntExist(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_AddPodToVolume_Negative_VolumeDoesntExist(t=%v)", t)
 	// Arrange
 	volumePluginMgr, _ := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -812,6 +840,7 @@ func Test_AddPodToVolume_Negative_VolumeDoesntExist(t *testing.T) {
 		asw)
 	verifyVolumeDoesntExistWithSpecNameInVolumeAsw(t, podName, volumeSpec.Name(), asw)
 	verifyVolumeMountedElsewhere(t, podName, generatedVolumeName, false /*expectedMountedElsewhere */, asw)
+	logritelog.Default().Printf("<<< Exiting Test_AddPodToVolume_Negative_VolumeDoesntExist(t=%v)", t)
 }
 
 // Calls MarkVolumeAsAttached() once to add volume
@@ -819,6 +848,7 @@ func Test_AddPodToVolume_Negative_VolumeDoesntExist(t *testing.T) {
 // Verifies newly added volume exists in GetUnmountedVolumes()
 // Verifies newly added volume exists in GetGloballyMountedVolumes()
 func Test_MarkDeviceAsMounted_Positive_NewVolume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_MarkDeviceAsMounted_Positive_NewVolume(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -850,6 +880,7 @@ func Test_MarkDeviceAsMounted_Positive_NewVolume(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_MarkDeviceAsMounted_Positive_NewVolume(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -864,12 +895,14 @@ func Test_MarkDeviceAsMounted_Positive_NewVolume(t *testing.T) {
 	verifyVolumeExistsAsw(t, generatedVolumeName, true /* shouldExist */, asw)
 	verifyVolumeExistsInUnmountedVolumes(t, generatedVolumeName, asw)
 	verifyVolumeExistsInGloballyMountedVolumes(t, generatedVolumeName, asw)
+	logritelog.Default().Printf("<<< Exiting Test_MarkDeviceAsMounted_Positive_NewVolume(t=%v)", t)
 }
 
 // Populates data struct with a volume with a SELinux context.
 // Calls AddPodToVolume() to add a pod to the volume
 // Verifies volume/pod combo exist using PodExistsInVolume()
 func Test_AddPodToVolume_Positive_SELinux(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_AddPodToVolume_Positive_SELinux(t=%v)", t)
 	// Arrange
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.SELinuxMountReadWriteOncePod, true)
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
@@ -902,6 +935,7 @@ func Test_AddPodToVolume_Positive_SELinux(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_AddPodToVolume_Positive_SELinux(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 	podName := util.GetUniquePodName(pod)
@@ -940,6 +974,7 @@ func Test_AddPodToVolume_Positive_SELinux(t *testing.T) {
 	verifyPodExistsInVolumeSELinuxMismatch(t, podName, generatedVolumeName, "" /* wrong SELinux label */, asw)
 	verifyVolumeExistsWithSpecNameInVolumeAsw(t, podName, volumeSpec.Name(), asw)
 	verifyVolumeMountedElsewhere(t, podName, generatedVolumeName, false /*expectedMountedElsewhere */, asw)
+	logritelog.Default().Printf("<<< Exiting Test_AddPodToVolume_Positive_SELinux(t=%v)", t)
 }
 
 // Calls MarkVolumeAsAttached() once to add volume
@@ -947,6 +982,7 @@ func Test_AddPodToVolume_Positive_SELinux(t *testing.T) {
 // Verifies newly added volume exists in GetUnmountedVolumes()
 // Verifies newly added volume exists in GetGloballyMountedVolumes()
 func Test_MarkDeviceAsMounted_Positive_SELinux(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_MarkDeviceAsMounted_Positive_SELinux(t=%v)", t)
 	// Arrange
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.SELinuxMountReadWriteOncePod, true)
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
@@ -979,6 +1015,7 @@ func Test_MarkDeviceAsMounted_Positive_SELinux(t *testing.T) {
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, emptyVolumeName, volumeSpec, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("Test_MarkDeviceAsMounted_Positive_SELinux(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 
@@ -993,9 +1030,11 @@ func Test_MarkDeviceAsMounted_Positive_SELinux(t *testing.T) {
 	verifyVolumeExistsAsw(t, generatedVolumeName, true /* shouldExist */, asw)
 	verifyVolumeExistsInUnmountedVolumes(t, generatedVolumeName, asw)
 	verifyVolumeExistsInGloballyMountedVolumesWithSELinux(t, generatedVolumeName, "system_u:system_r:container_t:s0:c0,c1", asw)
+	logritelog.Default().Printf("<<< Exiting Test_MarkDeviceAsMounted_Positive_SELinux(t=%v)", t)
 }
 
 func TestUncertainVolumeMounts(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUncertainVolumeMounts(t=%v)", t)
 	// Arrange
 	volumePluginMgr, plugin := volumetesting.GetTestKubeletVolumePluginMgr(t)
 	asw := NewActualStateOfWorld("mynode" /* nodeName */, volumePluginMgr)
@@ -1023,9 +1062,11 @@ func TestUncertainVolumeMounts(t *testing.T) {
 	generatedVolumeName1, err := util.GetUniqueVolumeNameFromSpec(
 		plugin, volumeSpec1)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	logger, _ := ktesting.NewTestContext(t)
 	err = asw.MarkVolumeAsAttached(logger, generatedVolumeName1, volumeSpec1, "" /* nodeName */, devicePath)
 	if err != nil {
+	logritelog.Default().Printf("TestUncertainVolumeMounts(t=%v): err → %v", t, err)
 		t.Fatalf("MarkVolumeAsAttached failed. Expected: <no error> Actual: <%v>", err)
 	}
 	podName1 := util.GetUniquePodName(pod1)
@@ -1052,6 +1093,7 @@ func TestUncertainVolumeMounts(t *testing.T) {
 	for _, volume := range mountedVolumes {
 		if volume.InnerVolumeSpecName == volumeSpec1.Name() {
 			volumeFound = true
+			logritelog.Default().Printf("TestUncertainVolumeMounts(t=%v): volumeFound → %v", t, volumeFound)
 		}
 	}
 	if volumeFound {
@@ -1077,10 +1119,12 @@ func TestUncertainVolumeMounts(t *testing.T) {
 	if removed {
 		t.Fatalf("expected volume %s not to be removed in asw", generatedVolumeName1)
 	}
+	logritelog.Default().Printf("<<< Exiting TestUncertainVolumeMounts(t=%v)", t)
 }
 
 func verifyVolumeExistsInGloballyMountedVolumes(
 	t *testing.T, expectedVolumeName v1.UniqueVolumeName, asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeExistsInGloballyMountedVolumes(t=%v,expectedVolumeName=%v,asw=%v)", t, expectedVolumeName, asw)
 	globallyMountedVolumes := asw.GetGloballyMountedVolumes()
 	for _, volume := range globallyMountedVolumes {
 		if volume.VolumeName == expectedVolumeName {
@@ -1092,10 +1136,12 @@ func verifyVolumeExistsInGloballyMountedVolumes(
 		"Could not find volume %v in the list of GloballyMountedVolumes for actual state of world %+v",
 		expectedVolumeName,
 		globallyMountedVolumes)
+		logritelog.Default().Printf("<<< Exiting verifyVolumeExistsInGloballyMountedVolumes(t=%v,expectedVolumeName=%v,asw=%v)", t, expectedVolumeName, asw)
 }
 
 func verifyVolumeExistsInGloballyMountedVolumesWithSELinux(
 	t *testing.T, expectedVolumeName v1.UniqueVolumeName, expectedSELinuxContext string, asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeExistsInGloballyMountedVolumesWithSELinux(t=%v,expectedVolumeName=%v,expectedSELinuxContext=%v,asw=%v)", t, expectedVolumeName, expectedSELinuxContext, asw)
 	globallyMountedVolumes := asw.GetGloballyMountedVolumes()
 	for _, volume := range globallyMountedVolumes {
 		if volume.VolumeName == expectedVolumeName {
@@ -1114,10 +1160,12 @@ func verifyVolumeExistsInGloballyMountedVolumesWithSELinux(
 		"Could not find volume %v in the list of GloballyMountedVolumes for actual state of world %+v",
 		expectedVolumeName,
 		globallyMountedVolumes)
+		logritelog.Default().Printf("<<< Exiting verifyVolumeExistsInGloballyMountedVolumesWithSELinux(t=%v,expectedVolumeName=%v,expectedSELinuxContext=%v,asw=%v)", t, expectedVolumeName, expectedSELinuxContext, asw)
 }
 
 func verifyVolumeDoesntExistInGloballyMountedVolumes(
 	t *testing.T, volumeToCheck v1.UniqueVolumeName, asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeDoesntExistInGloballyMountedVolumes(t=%v,volumeToCheck=%v,asw=%v)", t, volumeToCheck, asw)
 	globallyMountedVolumes := asw.GetGloballyMountedVolumes()
 	for _, volume := range globallyMountedVolumes {
 		if volume.VolumeName == volumeToCheck {
@@ -1126,6 +1174,7 @@ func verifyVolumeDoesntExistInGloballyMountedVolumes(
 				volumeToCheck)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeDoesntExistInGloballyMountedVolumes(t=%v,volumeToCheck=%v,asw=%v)", t, volumeToCheck, asw)
 }
 
 func verifyVolumeExistsAsw(
@@ -1133,6 +1182,7 @@ func verifyVolumeExistsAsw(
 	expectedVolumeName v1.UniqueVolumeName,
 	shouldExist bool,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeExistsAsw(t=%v,expectedVolumeName=%v,shouldExist=%v,asw=%v)", t, expectedVolumeName, shouldExist, asw)
 	volumeExists := asw.VolumeExists(expectedVolumeName)
 	if shouldExist != volumeExists {
 		t.Fatalf(
@@ -1141,6 +1191,7 @@ func verifyVolumeExistsAsw(
 			shouldExist,
 			volumeExists)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeExistsAsw(t=%v,expectedVolumeName=%v,shouldExist=%v,asw=%v)", t, expectedVolumeName, shouldExist, asw)
 }
 
 func verifyVolumeExistsAswWithSELinux(
@@ -1148,6 +1199,7 @@ func verifyVolumeExistsAswWithSELinux(
 	expectedVolumeName v1.UniqueVolumeName,
 	expectedSELinuxContext string,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeExistsAswWithSELinux(t=%v,expectedVolumeName=%v,expectedSELinuxContext=%v,asw=%v)", t, expectedVolumeName, expectedSELinuxContext, asw)
 	volumes := asw.GetMountedVolumes()
 	for _, vol := range volumes {
 		if vol.VolumeName == expectedVolumeName {
@@ -1162,10 +1214,12 @@ func verifyVolumeExistsAswWithSELinux(
 		}
 	}
 	t.Errorf("Volume %q not found in ASW", expectedVolumeName)
+	logritelog.Default().Printf("<<< Exiting verifyVolumeExistsAswWithSELinux(t=%v,expectedVolumeName=%v,expectedSELinuxContext=%v,asw=%v)", t, expectedVolumeName, expectedSELinuxContext, asw)
 }
 
 func verifyVolumeExistsInUnmountedVolumes(
 	t *testing.T, expectedVolumeName v1.UniqueVolumeName, asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeExistsInUnmountedVolumes(t=%v,expectedVolumeName=%v,asw=%v)", t, expectedVolumeName, asw)
 	unmountedVolumes := asw.GetUnmountedVolumes()
 	for _, volume := range unmountedVolumes {
 		if volume.VolumeName == expectedVolumeName {
@@ -1177,10 +1231,12 @@ func verifyVolumeExistsInUnmountedVolumes(
 		"Could not find volume %v in the list of UnmountedVolumes for actual state of world %+v",
 		expectedVolumeName,
 		unmountedVolumes)
+		logritelog.Default().Printf("<<< Exiting verifyVolumeExistsInUnmountedVolumes(t=%v,expectedVolumeName=%v,asw=%v)", t, expectedVolumeName, asw)
 }
 
 func verifyVolumeDoesntExistInUnmountedVolumes(
 	t *testing.T, volumeToCheck v1.UniqueVolumeName, asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeDoesntExistInUnmountedVolumes(t=%v,volumeToCheck=%v,asw=%v)", t, volumeToCheck, asw)
 	unmountedVolumes := asw.GetUnmountedVolumes()
 	for _, volume := range unmountedVolumes {
 		if volume.VolumeName == volumeToCheck {
@@ -1189,6 +1245,7 @@ func verifyVolumeDoesntExistInUnmountedVolumes(
 				volumeToCheck)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeDoesntExistInUnmountedVolumes(t=%v,volumeToCheck=%v,asw=%v)", t, volumeToCheck, asw)
 }
 
 func verifyPodExistsInVolumeAsw(
@@ -1197,7 +1254,9 @@ func verifyPodExistsInVolumeAsw(
 	expectedVolumeName v1.UniqueVolumeName,
 	expectedDevicePath string,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyPodExistsInVolumeAsw(t=%v,expectedPodName=%v,expectedVolumeName=%v,expectedDevicePath=%v,asw=%v)", t, expectedPodName, expectedVolumeName, expectedDevicePath, asw)
 	verifyPodExistsInVolumeAswWithSELinux(t, expectedPodName, expectedVolumeName, expectedDevicePath, "", asw)
+	logritelog.Default().Printf("<<< Exiting verifyPodExistsInVolumeAsw(t=%v,expectedPodName=%v,expectedVolumeName=%v,expectedDevicePath=%v,asw=%v)", t, expectedPodName, expectedVolumeName, expectedDevicePath, asw)
 }
 
 func verifyPodExistsInVolumeAswWithSELinux(
@@ -1207,6 +1266,7 @@ func verifyPodExistsInVolumeAswWithSELinux(
 	expectedDevicePath string,
 	expectedSELinuxLabel string,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyPodExistsInVolumeAswWithSELinux(t=%v,expectedPodName=%v,expectedVolumeName=%v,expectedDevicePath=%v,expectedSELinuxLabel=%v,asw=%v)", t, expectedPodName, expectedVolumeName, expectedDevicePath, expectedSELinuxLabel, asw)
 	logger, _ := ktesting.NewTestContext(t)
 	podExistsInVolume, devicePath, err :=
 		asw.PodExistsInVolume(logger, expectedPodName, expectedVolumeName, resource.Quantity{}, expectedSELinuxLabel)
@@ -1227,6 +1287,7 @@ func verifyPodExistsInVolumeAswWithSELinux(
 			expectedDevicePath,
 			devicePath)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyPodExistsInVolumeAswWithSELinux(t=%v,expectedPodName=%v,expectedVolumeName=%v,expectedDevicePath=%v,expectedSELinuxLabel=%v,asw=%v)", t, expectedPodName, expectedVolumeName, expectedDevicePath, expectedSELinuxLabel, asw)
 }
 
 func verifyVolumeMountedElsewhere(
@@ -1235,6 +1296,7 @@ func verifyVolumeMountedElsewhere(
 	expectedVolumeName v1.UniqueVolumeName,
 	expectedMountedElsewhere bool,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeMountedElsewhere(t=%v,expectedPodName=%v,expectedVolumeName=%v,expectedMountedElsewhere=%v,asw=%v)", t, expectedPodName, expectedVolumeName, expectedMountedElsewhere, asw)
 	mountedElsewhere := asw.IsVolumeMountedElsewhere(expectedVolumeName, expectedPodName)
 	if mountedElsewhere != expectedMountedElsewhere {
 		t.Fatalf(
@@ -1242,6 +1304,7 @@ func verifyVolumeMountedElsewhere(
 			expectedMountedElsewhere,
 			mountedElsewhere)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeMountedElsewhere(t=%v,expectedPodName=%v,expectedVolumeName=%v,expectedMountedElsewhere=%v,asw=%v)", t, expectedPodName, expectedVolumeName, expectedMountedElsewhere, asw)
 }
 
 func verifyPodDoesntExistInVolumeAsw(
@@ -1250,6 +1313,7 @@ func verifyPodDoesntExistInVolumeAsw(
 	volumeToCheck v1.UniqueVolumeName,
 	expectVolumeToExist bool,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyPodDoesntExistInVolumeAsw(t=%v,podToCheck=%v,volumeToCheck=%v,expectVolumeToExist=%v,asw=%v)", t, podToCheck, volumeToCheck, expectVolumeToExist, asw)
 	logger, _ := ktesting.NewTestContext(t)
 	podExistsInVolume, devicePath, err :=
 		asw.PodExistsInVolume(logger, podToCheck, volumeToCheck, resource.Quantity{}, "")
@@ -1274,6 +1338,7 @@ func verifyPodDoesntExistInVolumeAsw(
 			"Invalid devicePath. Expected: <\"\"> Actual: <%q> ",
 			devicePath)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyPodDoesntExistInVolumeAsw(t=%v,podToCheck=%v,volumeToCheck=%v,expectVolumeToExist=%v,asw=%v)", t, podToCheck, volumeToCheck, expectVolumeToExist, asw)
 }
 
 func verifyPodExistsInVolumeSELinuxMismatch(
@@ -1282,6 +1347,7 @@ func verifyPodExistsInVolumeSELinuxMismatch(
 	volumeToCheck v1.UniqueVolumeName,
 	unexpectedSELinuxLabel string,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyPodExistsInVolumeSELinuxMismatch(t=%v,podToCheck=%v,volumeToCheck=%v,unexpectedSELinuxLabel=%v,asw=%v)", t, podToCheck, volumeToCheck, unexpectedSELinuxLabel, asw)
 	logger, _ := ktesting.NewTestContext(t)
 	podExistsInVolume, _, err := asw.PodExistsInVolume(logger, podToCheck, volumeToCheck, resource.Quantity{}, unexpectedSELinuxLabel)
 	if podExistsInVolume {
@@ -1294,6 +1360,7 @@ func verifyPodExistsInVolumeSELinuxMismatch(
 	if !IsSELinuxMountMismatchError(err) {
 		t.Errorf("expected PodExistsInVolume to return SELinuxMountMismatchError, got %s", err)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyPodExistsInVolumeSELinuxMismatch(t=%v,podToCheck=%v,volumeToCheck=%v,unexpectedSELinuxLabel=%v,asw=%v)", t, podToCheck, volumeToCheck, unexpectedSELinuxLabel, asw)
 }
 
 func verifyVolumeExistsWithSpecNameInVolumeAsw(
@@ -1301,6 +1368,7 @@ func verifyVolumeExistsWithSpecNameInVolumeAsw(
 	expectedPodName volumetypes.UniquePodName,
 	expectedVolumeName string,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeExistsWithSpecNameInVolumeAsw(t=%v,expectedPodName=%v,expectedVolumeName=%v,asw=%v)", t, expectedPodName, expectedVolumeName, asw)
 	podExistsInVolume :=
 		asw.VolumeExistsWithSpecName(expectedPodName, expectedVolumeName)
 
@@ -1309,6 +1377,7 @@ func verifyVolumeExistsWithSpecNameInVolumeAsw(
 			"ASW VolumeExistsWithSpecName result invalid. Expected: <true> Actual: <%v>",
 			podExistsInVolume)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeExistsWithSpecNameInVolumeAsw(t=%v,expectedPodName=%v,expectedVolumeName=%v,asw=%v)", t, expectedPodName, expectedVolumeName, asw)
 }
 
 func verifyVolumeDoesntExistWithSpecNameInVolumeAsw(
@@ -1316,6 +1385,7 @@ func verifyVolumeDoesntExistWithSpecNameInVolumeAsw(
 	podToCheck volumetypes.UniquePodName,
 	volumeToCheck string,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeDoesntExistWithSpecNameInVolumeAsw(t=%v,podToCheck=%v,volumeToCheck=%v,asw=%v)", t, podToCheck, volumeToCheck, asw)
 	podExistsInVolume :=
 		asw.VolumeExistsWithSpecName(podToCheck, volumeToCheck)
 
@@ -1324,6 +1394,7 @@ func verifyVolumeDoesntExistWithSpecNameInVolumeAsw(
 			"ASW VolumeExistsWithSpecName result invalid. Expected: <false> Actual: <%v>",
 			podExistsInVolume)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeDoesntExistWithSpecNameInVolumeAsw(t=%v,podToCheck=%v,volumeToCheck=%v,asw=%v)", t, podToCheck, volumeToCheck, asw)
 }
 
 func verifyVolumeSpecNameInVolumeAsw(
@@ -1331,6 +1402,7 @@ func verifyVolumeSpecNameInVolumeAsw(
 	podToCheck volumetypes.UniquePodName,
 	volumeSpecs []*volume.Spec,
 	asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeSpecNameInVolumeAsw(t=%v,podToCheck=%v,volumeSpecs=%v,asw=%v)", t, podToCheck, volumeSpecs, asw)
 	mountedVolumes :=
 		asw.GetMountedVolumesForPod(podToCheck)
 
@@ -1339,22 +1411,27 @@ func verifyVolumeSpecNameInVolumeAsw(
 			t.Fatalf("Volume spec name does not match Expected: <%q> Actual: <%q>", volumeSpecs[i].Name(), volume.InnerVolumeSpecName)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeSpecNameInVolumeAsw(t=%v,podToCheck=%v,volumeSpecs=%v,asw=%v)", t, podToCheck, volumeSpecs, asw)
 }
 
 func verifyVolumeFoundInReconstruction(t *testing.T, podToCheck volumetypes.UniquePodName, volumeToCheck v1.UniqueVolumeName, asw ActualStateOfWorld) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeFoundInReconstruction(t=%v,podToCheck=%v,volumeToCheck=%v,asw=%v)", t, podToCheck, volumeToCheck, asw)
 	isRecontructed := asw.IsVolumeReconstructed(volumeToCheck, podToCheck)
 	if !isRecontructed {
 		t.Fatalf("ASW IsVolumeReconstructed result invalid. expected <true> Actual <false>")
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeFoundInReconstruction(t=%v,podToCheck=%v,volumeToCheck=%v,asw=%v)", t, podToCheck, volumeToCheck, asw)
 }
 
 func verifyVolumeAttachability(t *testing.T, volumeToCheck v1.UniqueVolumeName, asw ActualStateOfWorld, expected volumeAttachability) {
+	logritelog.Default().Printf(">>> Entering verifyVolumeAttachability(t=%v,volumeToCheck=%v,asw=%v,expected=%v)", t, volumeToCheck, asw, expected)
 	attached := asw.GetAttachedVolumes()
 	attachable := false
 
 	for _, volume := range attached {
 		if volume.VolumeName == volumeToCheck {
 			attachable = volume.PluginIsAttachable
+			logritelog.Default().Printf("verifyVolumeAttachability(t=%v,volumeToCheck=%v,asw=%v,expected=%v): attachable → %v", t, volumeToCheck, asw, expected, attachable)
 			break
 		}
 	}
@@ -1371,4 +1448,5 @@ func verifyVolumeAttachability(t *testing.T, volumeToCheck v1.UniqueVolumeName, 
 			t.Errorf("ASW reports %s as attachable, when %s was expected", volumeToCheck, expected)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting verifyVolumeAttachability(t=%v,volumeToCheck=%v,asw=%v,expected=%v)", t, volumeToCheck, asw, expected)
 }

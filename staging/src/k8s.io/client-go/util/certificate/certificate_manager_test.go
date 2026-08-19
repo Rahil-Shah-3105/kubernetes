@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package certificate
+import logritelog "log"
 
 import (
 	"bytes"
@@ -211,6 +212,7 @@ type certificateData struct {
 }
 
 func newCertificateData(certificatePEM string, keyPEM string) *certificateData {
+	logritelog.Default().Printf(">>> Entering newCertificateData(certificatePEM=%v,keyPEM=%v)", certificatePEM, keyPEM)
 	certificate, err := tls.X509KeyPair([]byte(certificatePEM), []byte(keyPEM))
 	if err != nil {
 		panic(fmt.Sprintf("Unable to initialize certificate: %v", err))
@@ -220,6 +222,8 @@ func newCertificateData(certificatePEM string, keyPEM string) *certificateData {
 		panic(fmt.Sprintf("Unable to initialize certificate leaf: %v", err))
 	}
 	certificate.Leaf = certs[0]
+	logritelog.Default().Printf("newCertificateData(certificatePEM=%v,keyPEM=%v): certificate.Leaf → %v", certificatePEM, keyPEM, certificate.Leaf)
+	logritelog.Default().Printf("<<< Exiting newCertificateData(certificatePEM=%v,keyPEM=%v)", certificatePEM, keyPEM)
 	return &certificateData{
 		keyPEM:         []byte(keyPEM),
 		certificatePEM: []byte(certificatePEM),
@@ -228,6 +232,7 @@ func newCertificateData(certificatePEM string, keyPEM string) *certificateData {
 }
 
 func TestNewManagerNoRotation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewManagerNoRotation(t=%v)", t)
 	store := &fakeStore{
 		cert: storeCertData.certificate,
 	}
@@ -238,6 +243,7 @@ func TestNewManagerNoRotation(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Failed to initialize the certificate manager: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewManagerNoRotation(t=%v)", t)
 }
 
 type metricMock struct {
@@ -246,16 +252,23 @@ type metricMock struct {
 }
 
 func (g *metricMock) Set(v float64) {
+	logritelog.Default().Printf(">>> Entering Set(v=%v)", v)
 	g.calls++
 	g.lastValue = v
+	logritelog.Default().Printf("Set(v=%v): g.lastValue → %v", v, g.lastValue)
+logritelog.Default().Printf("<<< Exiting Set(v=%v)", v)
 }
 
 func (g *metricMock) Observe(v float64) {
+	logritelog.Default().Printf(">>> Entering Observe(v=%v)", v)
 	g.calls++
 	g.lastValue = v
+	logritelog.Default().Printf("Observe(v=%v): g.lastValue → %v", v, g.lastValue)
+logritelog.Default().Printf("<<< Exiting Observe(v=%v)", v)
 }
 
 func TestSetRotationDeadline(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSetRotationDeadline(t=%v)", t)
 	defer func(original func(float64) time.Duration) { jitteryDuration = original }(jitteryDuration)
 
 	now := time.Now()
@@ -290,6 +303,7 @@ func TestSetRotationDeadline(t *testing.T) {
 				ctx:         ctx,
 			}
 			jitteryDuration = func(float64) time.Duration { return time.Duration(float64(tc.notAfter.Sub(tc.notBefore)) * 0.7) }
+			logritelog.Default().Printf("TestSetRotationDeadline(t=%v): jitteryDuration → %v", t, jitteryDuration)
 			lowerBound := tc.notBefore.Add(time.Duration(float64(tc.notAfter.Sub(tc.notBefore)) * 0.7))
 
 			deadline := m.nextRotationDeadline(logger)
@@ -303,9 +317,11 @@ func TestSetRotationDeadline(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSetRotationDeadline(t=%v)", t)
 }
 
 func TestCertSatisfiesTemplate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCertSatisfiesTemplate(t=%v)", t)
 	testCases := []struct {
 		name          string
 		cert          *x509.Certificate
@@ -470,9 +486,11 @@ func TestCertSatisfiesTemplate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCertSatisfiesTemplate(t=%v)", t)
 }
 
 func TestRotateCertCreateCSRError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRotateCertCreateCSRError(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	now := time.Now()
 	m := manager{
@@ -495,9 +513,11 @@ func TestRotateCertCreateCSRError(t *testing.T) {
 	} else if err != nil {
 		t.Errorf("Got error %v from 'rotateCerts', wanted no error.", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRotateCertCreateCSRError(t=%v)", t)
 }
 
 func TestRotateCertWaitingForResultError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRotateCertWaitingForResultError(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	now := time.Now()
 	m := manager{
@@ -522,9 +542,11 @@ func TestRotateCertWaitingForResultError(t *testing.T) {
 	} else if err != nil {
 		t.Errorf("Got error %v from 'rotateCerts', wanted no error.", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRotateCertWaitingForResultError(t=%v)", t)
 }
 
 func TestNewManagerBootstrap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewManagerBootstrap(t=%v)", t)
 	store := &fakeStore{}
 
 	var cm Manager
@@ -549,9 +571,11 @@ func TestNewManagerBootstrap(t *testing.T) {
 	} else if !m.forceRotation {
 		t.Errorf("Expected rotation should happen during bootstrap, but it won't.")
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewManagerBootstrap(t=%v)", t)
 }
 
 func TestNewManagerNoBootstrap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewManagerNoBootstrap(t=%v)", t)
 	now := time.Now()
 	cert, err := tls.X509KeyPair(storeCertData.certificatePEM, storeCertData.keyPEM)
 	if err != nil {
@@ -589,9 +613,11 @@ func TestNewManagerNoBootstrap(t *testing.T) {
 			t.Errorf("Expected rotation should not happen during bootstrap, but it won't.")
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewManagerNoBootstrap(t=%v)", t)
 }
 
 func TestGetCurrentCertificateOrBootstrap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetCurrentCertificateOrBootstrap(t=%v)", t)
 	testCases := []struct {
 		description          string
 		storeCert            *tls.Certificate
@@ -656,9 +682,11 @@ func TestGetCurrentCertificateOrBootstrap(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetCurrentCertificateOrBootstrap(t=%v)", t)
 }
 
 func TestInitializeCertificateSigningRequestClient(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitializeCertificateSigningRequestClient(t=%v)", t)
 	var nilCertificate = &certificateData{}
 	testCases := []struct {
 		description             string
@@ -791,6 +819,7 @@ func TestInitializeCertificateSigningRequestClient(t *testing.T) {
 
 			certificate = certificateManager.Current()
 			if tc.expectedCertAfterStart == nil {
+			logritelog.Default().Printf("TestInitializeCertificateSigningRequestClient(t=%v): certificate → %v", t, certificate)
 				if certificate != nil {
 					t.Errorf("Expected certificate to be nil, was %s", certificate.Leaf.NotAfter)
 				}
@@ -801,9 +830,11 @@ func TestInitializeCertificateSigningRequestClient(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestInitializeCertificateSigningRequestClient(t=%v)", t)
 }
 
 func TestInitializeOtherRESTClients(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitializeOtherRESTClients(t=%v)", t)
 	var nilCertificate = &certificateData{}
 	testCases := []struct {
 		description             string
@@ -902,13 +933,16 @@ func TestInitializeOtherRESTClients(t *testing.T) {
 
 			certificate = certificateManager.Current()
 			if !certificatesEqual(certificate, tc.expectedCertAfterStart.certificate) {
+			logritelog.Default().Printf("TestInitializeOtherRESTClients(t=%v): certificate → %v", t, certificate)
 				t.Errorf("Got %v, wanted %v", certificateString(certificate), certificateString(tc.expectedCertAfterStart.certificate))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestInitializeOtherRESTClients(t=%v)", t)
 }
 
 func TestServerHealth(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServerHealth(t=%v)", t)
 	type certs struct {
 		storeCert               *certificateData
 		bootstrapCert           *certificateData
@@ -1051,13 +1085,16 @@ func TestServerHealth(t *testing.T) {
 
 			certificate = certificateManager.Current()
 			if !certificatesEqual(certificate, tc.expectedCertAfterStart.certificate) {
+			logritelog.Default().Printf("TestServerHealth(t=%v): certificate → %v", t, certificate)
 				t.Errorf("Got %v, wanted %v", certificateString(certificate), certificateString(tc.expectedCertAfterStart.certificate))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestServerHealth(t=%v)", t)
 }
 
 func TestRotationLogsDuration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRotationLogsDuration(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	h := metricMock{}
 	now := time.Now()
@@ -1089,11 +1126,13 @@ func TestRotationLogsDuration(t *testing.T) {
 	}
 	if h.lastValue != now.Sub(certIss).Seconds() {
 		t.Errorf("rotation metric did not record the right value got: %f; want %f", h.lastValue, now.Sub(certIss).Seconds())
+	logritelog.Default().Printf("<<< Exiting TestRotationLogsDuration(t=%v)", t)
 	}
 
 }
 
 func TestStop(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStop(t=%v)", t)
 	// No certificate yet, will be added while manager runs.
 	store := &fakeStore{}
 	m, err := NewManager(&Config{
@@ -1130,11 +1169,13 @@ func TestStop(t *testing.T) {
 	defer m.Stop()
 
 	require.Eventually(t, func() bool {
+	logritelog.Default().Printf("<<< Exiting TestStop(t=%v)", t)
 		return m.Current() != nil
 	}, 10*time.Second, time.Microsecond, "current certificate")
 }
 
 func TestContext(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContext(t=%v)", t)
 	logger := ktesting.NewLogger(t, ktesting.NewConfig(
 		ktesting.BufferLogs(true),
 		ktesting.Verbosity(2),
@@ -1167,6 +1208,7 @@ func TestContext(t *testing.T) {
 	require.Nil(t, m.Current(), "no certificate yet")
 
 	// Run the manager and stop it when the test cleans up.
+	logritelog.Default().Printf("<<< Exiting TestContext(t=%v)", t)
 	var wg sync.WaitGroup
 	defer func() {
 		t.Log("Waiting for manager to stop...")
@@ -1186,6 +1228,7 @@ func TestContext(t *testing.T) {
 		return m.Current() != nil
 	}, 10*time.Second, time.Microsecond, "current certificate")
 	require.Contains(t, logger.GetSink().(ktesting.Underlier).GetBuffer().String(), "certificate: Rotating certificates", "contextual log output from manager.rotateCerts")
+	logger = klog.LoggerWithName(logger, "TestLogger")
 }
 
 // testGenerateECKeyPEM1 is a EC P-256 private key fixture.
@@ -1268,6 +1311,7 @@ eaVq8eqxqzGSxwanMrwbD/1PQ97kNdi53No=
 `
 
 func TestGenerateKeyConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateKeyConfig(t=%v)", t)
 	parsedECKey1 := parsePEMKey(t, testGenerateECKeyPEM1)
 	parsedECKey2 := parsePEMKey(t, testGenerateECKeyPEM2)
 	parsedRSAKey1 := parsePEMKey(t, testGenerateRSAKeyPEM1)
@@ -1304,6 +1348,8 @@ func TestGenerateKeyConfig(t *testing.T) {
 
 	// Setup default overload.
 	orig := generateKeyFunc
+	logritelog.Default().Printf("TestGenerateKeyConfig(t=%v): generateKeyFunc → %v", t, generateKeyFunc)
+	logritelog.Default().Printf("<<< Exiting TestGenerateKeyConfig(t=%v)", t)
 	generateKeyFunc = func() (crypto.Signer, error) { return parsedECKey1, nil }
 	defer func() { generateKeyFunc = orig }()
 
@@ -1334,6 +1380,7 @@ func TestGenerateKeyConfig(t *testing.T) {
 }
 
 func TestValidateKeyStrength(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestValidateKeyStrength(t=%v)", t)
 	testCases := []struct {
 		name    string
 		key     crypto.Signer
@@ -1370,15 +1417,18 @@ func TestValidateKeyStrength(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestValidateKeyStrength(t=%v)", t)
 }
 
 func parsePEMKey(t *testing.T, pem string) crypto.Signer {
+	logritelog.Default().Printf(">>> Entering parsePEMKey(t=%v,pem=%v)", t, pem)
 	t.Helper()
 
 	k, err := keyutil.ParsePrivateKeyPEM([]byte(pem))
 	if err != nil {
 		t.Fatalf("failed to parse key fixture: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting parsePEMKey(t=%v,pem=%v)", t, pem)
 	return k.(crypto.Signer)
 }
 
@@ -1401,6 +1451,7 @@ type fakeClient struct {
 }
 
 func newClientset(opts fakeClient) *fake.Clientset {
+	logritelog.Default().Printf(">>> Entering newClientset(opts=%v)", opts)
 	f := fake.NewSimpleClientset()
 	switch opts.failureType {
 	case createError:
@@ -1482,6 +1533,7 @@ func newClientset(opts fakeClient) *fake.Clientset {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting newClientset(opts=%v)", opts)
 	return f
 }
 
@@ -1492,9 +1544,11 @@ type fakeWatch struct {
 }
 
 func (w *fakeWatch) Stop() {
+logritelog.Default().Printf(">>> Entering Stop()")
 }
 
 func (w *fakeWatch) ResultChan() <-chan watch.Event {
+	logritelog.Default().Printf(">>> Entering ResultChan()")
 	var csr runtime.Object
 
 	switch w.version {
@@ -1548,6 +1602,7 @@ func (w *fakeWatch) ResultChan() <-chan watch.Event {
 		Type:   watch.Added,
 		Object: csr,
 	}
+	logritelog.Default().Printf("<<< Exiting ResultChan()")
 	return c
 }
 
@@ -1557,11 +1612,13 @@ type fakeStore struct {
 }
 
 func (s *fakeStore) Current() (*tls.Certificate, error) {
+	logritelog.Default().Printf(">>> Entering Current()")
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
 	if s.cert == nil {
 		noKeyErr := NoCertKeyError("")
+	logritelog.Default().Printf("<<< Exiting Current()")
 		return nil, &noKeyErr
 	}
 	return s.cert, nil
@@ -1571,6 +1628,7 @@ func (s *fakeStore) Current() (*tls.Certificate, error) {
 // pair the 'current' pair, that will be returned by future calls to
 // Current().
 func (s *fakeStore) Update(certPEM, keyPEM []byte) (*tls.Certificate, error) {
+	logritelog.Default().Printf(">>> Entering Update(certPEM=%v,keyPEM=%v)", certPEM, keyPEM)
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -1593,14 +1651,17 @@ func (s *fakeStore) Update(certPEM, keyPEM []byte) (*tls.Certificate, error) {
 	}
 	now := time.Now()
 	s.cert = &cert
+	logritelog.Default().Printf("Update(certPEM=%v,keyPEM=%v): s.cert → %v", certPEM, keyPEM, s.cert)
 	s.cert.Leaf = &x509.Certificate{
 		NotBefore: now.Add(-24 * time.Hour),
 		NotAfter:  now.Add(24 * time.Hour),
 	}
+	logritelog.Default().Printf("<<< Exiting Update(certPEM=%v,keyPEM=%v)", certPEM, keyPEM)
 	return s.cert, nil
 }
 
 func certificatesEqual(c1 *tls.Certificate, c2 *tls.Certificate) bool {
+	logritelog.Default().Printf(">>> Entering certificatesEqual(c1=%v,c2=%v)", c1, c2)
 	if c1 == nil || c2 == nil {
 		return c1 == c2
 	}
@@ -1612,14 +1673,17 @@ func certificatesEqual(c1 *tls.Certificate, c2 *tls.Certificate) bool {
 			return false
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting certificatesEqual(c1=%v,c2=%v)", c1, c2)
 	return true
 }
 
 func certificateString(c *tls.Certificate) string {
+	logritelog.Default().Printf(">>> Entering certificateString(c=%v)", c)
 	if c == nil {
 		return "certificate == nil"
 	}
 	if c.Leaf == nil {
+	logritelog.Default().Printf("<<< Exiting certificateString(c=%v)", c)
 		return "certificate.Leaf == nil"
 	}
 	return c.Leaf.Subject.CommonName

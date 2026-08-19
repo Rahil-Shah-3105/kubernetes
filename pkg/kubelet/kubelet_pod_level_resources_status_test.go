@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package kubelet
+import logritelog "log"
 
 import (
 	"testing"
@@ -34,6 +35,7 @@ import (
 )
 
 func TestConvertToAPIPodLevelResourcesStatus(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToAPIPodLevelResourcesStatus(t=%v)", t)
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.PodLevelResources:                       true,
 		features.InPlacePodLevelResourcesVerticalScaling: true,
@@ -104,6 +106,8 @@ func TestConvertToAPIPodLevelResourcesStatus(t *testing.T) {
 			got := kl.convertToAPIPodLevelResourcesStatus(logger, pod, v1.PodStatus{})
 			require.NotNil(t, got)
 			require.Equal(t, tc.expectedMilliCPU, got.Requests.Cpu().MilliValue())
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertToAPIPodLevelResourcesStatus(t=%v)", t)
 }

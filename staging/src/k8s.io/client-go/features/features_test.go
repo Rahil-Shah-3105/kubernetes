@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package features
+import logritelog "log"
 
 import (
 	"reflect"
@@ -27,20 +28,25 @@ import (
 // TestAddFeaturesToExistingFeatureGates ensures that
 // the defaultVersionedKubernetesFeatureGates are added to a test feature gates registry.
 func TestAddFeaturesToExistingFeatureGates(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddFeaturesToExistingFeatureGates(t=%v)", t)
 	fakeFeatureGates := &fakeRegistry{}
 	require.NoError(t, AddFeaturesToExistingFeatureGates(fakeFeatureGates))
 	require.Equal(t, unversionedFeatureGates(defaultVersionedKubernetesFeatureGates), fakeFeatureGates.specs)
+	logritelog.Default().Printf("<<< Exiting TestAddFeaturesToExistingFeatureGates(t=%v)", t)
 }
 
 // TestAddVersionedFeaturesToExistingFeatureGates ensures that
 // the defaultVersionedKubernetesFeatureGates are added to a versioned test feature gates registry.
 func TestAddVersionedFeaturesToExistingFeatureGates(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddVersionedFeaturesToExistingFeatureGates(t=%v)", t)
 	fakeFeatureGates := &fakeVersionedRegistry{}
 	require.NoError(t, AddVersionedFeaturesToExistingFeatureGates(fakeFeatureGates))
 	require.Equal(t, defaultVersionedKubernetesFeatureGates, fakeFeatureGates.specs)
+	logritelog.Default().Printf("<<< Exiting TestAddVersionedFeaturesToExistingFeatureGates(t=%v)", t)
 }
 
 func TestUnversionedFeatureGates(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnversionedFeatureGates(t=%v)", t)
 	testCases := []struct {
 		name         string
 		featureGates map[Feature]VersionedSpecs
@@ -78,15 +84,19 @@ func TestUnversionedFeatureGates(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnversionedFeatureGates(t=%v)", t)
 }
 
 func TestReplaceFeatureGatesWithWarningIndicator(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReplaceFeatureGatesWithWarningIndicator(t=%v)", t)
 	defaultFeatureGates := FeatureGates()
 	require.Panics(t, func() { defaultFeatureGates.Enabled("Foo") }, "reading an unregistered feature gate Foo should panic")
+	logger = klog.LoggerWithName(logger, "TestLogger")
 
 	if !replaceFeatureGatesWithWarningIndicator(defaultFeatureGates) {
 		t.Error("replacing the default feature gates after reading a value hasn't produced a warning")
 	}
+	logritelog.Default().Printf("<<< Exiting TestReplaceFeatureGatesWithWarningIndicator(t=%v)", t)
 }
 
 type fakeRegistry struct {
@@ -94,6 +104,9 @@ type fakeRegistry struct {
 }
 
 func (f *fakeRegistry) Add(specs map[Feature]FeatureSpec) error {
+	logritelog.Default().Printf(">>> Entering Add(specs=%v)", specs)
+	logritelog.Default().Printf("Add(specs=%v): f.specs → %v", specs, f.specs)
+	logritelog.Default().Printf("<<< Exiting Add(specs=%v)", specs)
 	f.specs = specs
 	return nil
 }
@@ -103,6 +116,9 @@ type fakeVersionedRegistry struct {
 }
 
 func (f *fakeVersionedRegistry) AddVersioned(specs map[Feature]VersionedSpecs) error {
+	logritelog.Default().Printf(">>> Entering AddVersioned(specs=%v)", specs)
+	logritelog.Default().Printf("AddVersioned(specs=%v): f.specs → %v", specs, f.specs)
+	logritelog.Default().Printf("<<< Exiting AddVersioned(specs=%v)", specs)
 	f.specs = specs
 	return nil
 }

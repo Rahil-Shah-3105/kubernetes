@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kubelet
+import logritelog "log"
 
 import (
 	"os"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestMakeMountsWindows(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeMountsWindows(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	// TODO: remove skip once the failing test has been fixed.
 	t.Skip("Skip failing test on Windows.")
@@ -96,6 +98,7 @@ func TestMakeMountsWindows(t *testing.T) {
 	defer os.RemoveAll(podDir)
 	mounts, _, err := makeMounts(logger, &pod, podDir, &container, "fakepodname", "", []string{""}, podVolumes, fhu, fsp, nil, false, nil)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	expectedMounts := []kubecontainer.Mount{
 		{
@@ -156,4 +159,5 @@ func TestMakeMountsWindows(t *testing.T) {
 		},
 	}
 	assert.Equal(t, expectedMounts, mounts, "mounts of container %+v", container)
+	logritelog.Default().Printf("<<< Exiting TestMakeMountsWindows(t=%v)", t)
 }

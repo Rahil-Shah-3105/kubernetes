@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package devicemanager
+import logritelog "log"
 
 import (
 	"context"
@@ -40,6 +41,7 @@ import (
 type monitorCallback func(logger klog.Logger, resourceName string, devices []*pluginapi.Device)
 
 func newMockPluginManager() *mockPluginManager {
+	logritelog.Default().Printf(">>> Entering newMockPluginManager()")
 	return &mockPluginManager{
 		func(string) error { return nil },
 		func(string, plugin.DevicePlugin) error { return nil },
@@ -56,26 +58,34 @@ type mockPluginManager struct {
 }
 
 func (m *mockPluginManager) CleanupPluginDirectory(r string) error {
+	logritelog.Default().Printf(">>> Entering CleanupPluginDirectory(r=%v)", r)
 	return m.cleanupPluginDirectory(r)
 }
 
 func (m *mockPluginManager) PluginConnected(_ context.Context, r string, p plugin.DevicePlugin) error {
+	logritelog.Default().Printf(">>> Entering PluginConnected(r=%v,p=%v)", r, p)
 	return m.pluginConnected(r, p)
 }
 
 func (m *mockPluginManager) PluginDisconnected(logger klog.Logger, r string, s string) {
+	logritelog.Default().Printf(">>> Entering PluginDisconnected(logger=%v,r=%v,s=%v)", logger, r, s)
 	m.pluginDisconnected(logger, r, s)
+	logritelog.Default().Printf("<<< Exiting PluginDisconnected(logger=%v,r=%v,s=%v)", logger, r, s)
 }
 
 func (m *mockPluginManager) PluginListAndWatchReceiver(_ klog.Logger, r string, lr *pluginapi.ListAndWatchResponse) {
+	logritelog.Default().Printf(">>> Entering PluginListAndWatchReceiver(r=%v,lr=%v)", r, lr)
 	m.pluginListAndWatchReceiver(r, lr)
+	logritelog.Default().Printf("<<< Exiting PluginListAndWatchReceiver(r=%v,lr=%v)", r, lr)
 }
 
 func esocketName() string {
+	logritelog.Default().Printf(">>> Entering esocketName()")
 	return fmt.Sprintf("mock%d.sock", time.Now().UnixNano())
 }
 
 func TestNewEndpoint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewEndpoint(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	socket := filepath.Join(os.TempDir(), esocketName())
 
@@ -83,6 +93,7 @@ func TestNewEndpoint(t *testing.T) {
 		{ID: "ADeviceId", Health: pluginapi.Healthy},
 	}
 
+	logritelog.Default().Printf("<<< Exiting TestNewEndpoint(t=%v)", t)
 	p, e := esetup(tCtx, t, devs, socket, "mock", func(logger klog.Logger, n string, d []*pluginapi.Device) {})
 	defer func() {
 		err := ecleanup(logger, p, e)
@@ -91,6 +102,7 @@ func TestNewEndpoint(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRun(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	socket := filepath.Join(os.TempDir(), esocketName())
 
@@ -141,6 +153,7 @@ func TestRun(t *testing.T) {
 		callbackChan <- callbackCount
 	}
 
+	logritelog.Default().Printf("<<< Exiting TestRun(t=%v)", t)
 	p, e := esetup(tCtx, t, devs, socket, "mock", callback)
 	defer func() {
 		err := ecleanup(logger, p, e)
@@ -160,6 +173,7 @@ func TestRun(t *testing.T) {
 }
 
 func TestAllocate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAllocate(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	socket := filepath.Join(os.TempDir(), esocketName())
 	devs := []*pluginapi.Device{
@@ -214,9 +228,11 @@ func TestAllocate(t *testing.T) {
 	respOut, err := e.allocate(tCtx, []string{"ADeviceId"})
 	require.NoError(t, err)
 	require.True(t, proto.Equal(resp, respOut))
+	logritelog.Default().Printf("<<< Exiting TestAllocate(t=%v)", t)
 }
 
 func TestGetPreferredAllocation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPreferredAllocation(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	socket := filepath.Join(os.TempDir(), esocketName())
 	callbackCount := 0
@@ -252,9 +268,11 @@ func TestGetPreferredAllocation(t *testing.T) {
 	respOut, err := e.getPreferredAllocation(tCtx, []string{}, []string{}, -1)
 	require.NoError(t, err)
 	require.True(t, proto.Equal(resp, respOut))
+	logritelog.Default().Printf("<<< Exiting TestGetPreferredAllocation(t=%v)", t)
 }
 
 func esetup(ctx context.Context, t *testing.T, devs []*pluginapi.Device, socket, resourceName string, callback monitorCallback) (*plugin.Stub, *endpointImpl) {
+	logritelog.Default().Printf(">>> Entering esetup(ctx=%v,t=%v,devs=%v,socket=%v,resourceName=%v,callback=%v)", ctx, t, devs, socket, resourceName, callback)
 	logger := klog.FromContext(ctx)
 	m := newMockPluginManager()
 
@@ -263,6 +281,7 @@ func esetup(ctx context.Context, t *testing.T, devs []*pluginapi.Device, socket,
 		for _, d := range resp.Devices {
 			newDevs = append(newDevs, d)
 		}
+			logritelog.Default().Printf("esetup(ctx=%v,t=%v,devs=%v,socket=%v,resourceName=%v,callback=%v): newDevs → %v", ctx, t, devs, socket, resourceName, callback, newDevs)
 		callback(klog.FromContext(ctx), resourceName, newDevs)
 	}
 
@@ -283,20 +302,26 @@ func esetup(ctx context.Context, t *testing.T, devs []*pluginapi.Device, socket,
 	err = c.Connect(ctx)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("esetup(ctx=%v,t=%v,devs=%v,socket=%v,resourceName=%v,callback=%v): err → %v", ctx, t, devs, socket, resourceName, callback, err)
 	wg.Wait()
 
 	e := newEndpointImpl(dp)
 	e.client = c
+	logritelog.Default().Printf("esetup(ctx=%v,t=%v,devs=%v,socket=%v,resourceName=%v,callback=%v): e.client → %v", ctx, t, devs, socket, resourceName, callback, e.client)
 
 	m.pluginDisconnected = func(logger klog.Logger, r string, s string) {
 		e.setStopTime(time.Now())
 	}
+		logritelog.Default().Printf("esetup(ctx=%v,t=%v,devs=%v,socket=%v,resourceName=%v,callback=%v): e → %v", ctx, t, devs, socket, resourceName, callback, e)
 
+	logritelog.Default().Printf("<<< Exiting esetup(ctx=%v,t=%v,devs=%v,socket=%v,resourceName=%v,callback=%v)", ctx, t, devs, socket, resourceName, callback)
 	return p, e
 }
 
 func ecleanup(logger klog.Logger, p *plugin.Stub, e *endpointImpl) error {
+	logritelog.Default().Printf(">>> Entering ecleanup(logger=%v,p=%v,e=%v)", logger, p, e)
 	if err := p.Stop(logger); err != nil {
+	logritelog.Default().Printf("<<< Exiting ecleanup(logger=%v,p=%v,e=%v)", logger, p, e)
 		return err
 	}
 	return e.client.Disconnect(logger)

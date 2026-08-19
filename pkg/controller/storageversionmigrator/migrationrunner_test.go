@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package storageversionmigrator
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -37,10 +38,13 @@ import (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	_ = apiextensionsv1.AddToScheme(apiextensionsscheme.Scheme)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func TestCustomResourceController_Sync(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCustomResourceController_Sync(t=%v)", t)
 	newSVM := func(name, group, resource string, conditions ...metav1.Condition) *svmv1.StorageVersionMigration {
 		return &svmv1.StorageVersionMigration{
 			ObjectMeta: metav1.ObjectMeta{
@@ -82,6 +86,7 @@ func TestCustomResourceController_Sync(t *testing.T) {
 		}
 		patch, err := json.Marshal(patchObj)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestCustomResourceController_Sync(t=%v): %v", t, err)
 			panic(err)
 		}
 		return k8stesting.NewPatchAction(
@@ -343,6 +348,7 @@ func TestCustomResourceController_Sync(t *testing.T) {
 			}
 			ret = append(ret, action)
 		}
+			logritelog.Default().Printf("TestCustomResourceController_Sync(t=%v): ret → %v", t, ret)
 		return ret
 	}
 
@@ -353,6 +359,7 @@ func TestCustomResourceController_Sync(t *testing.T) {
 			for _, svm := range tc.svms {
 				initialSVMs = append(initialSVMs, svm)
 			}
+				logritelog.Default().Printf("TestCustomResourceController_Sync(t=%v): initialSVMs → %v", t, initialSVMs)
 			kubeClient := kubefake.NewClientset(initialSVMs...)
 
 			kubeInformerFactory := svminformers.NewSharedInformerFactory(kubeClient, 0)
@@ -366,6 +373,7 @@ func TestCustomResourceController_Sync(t *testing.T) {
 			if tc.crd != nil {
 				initialCRDs = append(initialCRDs, tc.crd)
 			}
+				logritelog.Default().Printf("TestCustomResourceController_Sync(t=%v): initialCRDs → %v", t, initialCRDs)
 			crdClientSet := apiextensionsfake.NewClientset(initialCRDs...)
 
 			crdScheme := runtime.NewScheme()
@@ -389,6 +397,7 @@ func TestCustomResourceController_Sync(t *testing.T) {
 			resource := metav1.GroupResource{Group: "example.com", Resource: "widgets"}
 			if len(tc.svms) > 0 {
 				resource = tc.svms[0].Spec.Resource
+				logritelog.Default().Printf("TestCustomResourceController_Sync(t=%v): resource → %v", t, resource)
 			}
 
 			err := controller.sync(ctx, resource)
@@ -464,9 +473,11 @@ func TestCustomResourceController_Sync(t *testing.T) {
 						}
 
 						require.Equal(t, expectedStatus, actualStatus)
+						ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 					}
 				}
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCustomResourceController_Sync(t=%v)", t)
 }

@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package util
+import logritelog "log"
 
 import (
 	"fmt"
@@ -32,6 +33,7 @@ import (
 )
 
 func TestNormalizePath(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNormalizePath(t=%v)", t)
 	tests := []struct {
 		originalpath   string
 		normalizedPath string
@@ -69,9 +71,11 @@ func TestNormalizePath(t *testing.T) {
 	for _, test := range tests {
 		assert.Equal(t, test.normalizedPath, NormalizePath(test.originalpath))
 	}
+	logritelog.Default().Printf("<<< Exiting TestNormalizePath(t=%v)", t)
 }
 
 func TestLocalEndpoint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLocalEndpoint(t=%v)", t)
 	tests := []struct {
 		path             string
 		file             string
@@ -94,9 +98,11 @@ func TestLocalEndpoint(t *testing.T) {
 		assert.Nil(t, err, "expected no error")
 		assert.Equal(t, test.expectedFullPath, fullPath)
 	}
+	logritelog.Default().Printf("<<< Exiting TestLocalEndpoint(t=%v)", t)
 }
 
 func TestLocalEndpointRoundTrip(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLocalEndpointRoundTrip(t=%v)", t)
 	functionPointer := reflect.ValueOf(util.GetAddressAndDialer).Pointer()
 	functionName := runtime.FuncForPC(functionPointer).Name()
 	expectedDialerName := fmt.Sprintf("%s.npipeDial", functionName[:strings.LastIndex(functionName, ".")])
@@ -107,10 +113,12 @@ func TestLocalEndpointRoundTrip(t *testing.T) {
 
 	address, dialer, err := util.GetAddressAndDialer(fullPath)
 	require.NoErrorf(t, err, "Failed to parse the endpoint path and get back address and dialer (path=%q)", fullPath)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	dialerPointer := reflect.ValueOf(dialer).Pointer()
 	actualDialerName := runtime.FuncForPC(dialerPointer).Name()
 
 	assert.Equal(t, expectedDialerName, actualDialerName)
 	assert.Equal(t, expectedAddress, address)
+	logritelog.Default().Printf("<<< Exiting TestLocalEndpointRoundTrip(t=%v)", t)
 }

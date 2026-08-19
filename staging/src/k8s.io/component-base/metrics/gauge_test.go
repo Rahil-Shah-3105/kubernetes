@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"strings"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestGauge(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGauge(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -188,9 +190,11 @@ func TestGauge(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGauge(t=%v)", t)
 }
 
 func TestGaugeVec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGaugeVec(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -353,9 +357,11 @@ func TestGaugeVec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGaugeVec(t=%v)", t)
 }
 
 func TestGaugeFunc(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGaugeFunc(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "17",
@@ -517,6 +523,7 @@ namespace_subsystem_metric_deprecated 1
 }
 
 func TestGaugeWithLabelValueAllowList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGaugeWithLabelValueAllowList(t=%v)", t)
 	labelAllowValues := map[string]string{
 		"namespace_subsystem_metric_allowlist_test,label_a": "allowed",
 	}
@@ -552,6 +559,7 @@ func TestGaugeWithLabelValueAllowList(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.desc, func(t *testing.T) {
 			labelValueAllowLists = map[string]*MetricLabelAllowList{}
+			logritelog.Default().Printf("TestGaugeWithLabelValueAllowList(t=%v): labelValueAllowLists → %v", t, labelValueAllowLists)
 
 			registry := newKubeRegistry(apimachineryversion.Info{
 				Major:      "1",
@@ -579,9 +587,11 @@ func TestGaugeWithLabelValueAllowList(t *testing.T) {
 						if *l.Name == "label_a" {
 							aValue = *l.Value
 						}
+						logritelog.Default().Printf("TestGaugeWithLabelValueAllowList(t=%v): aValue → %v", t, aValue)
 						if *l.Name == "label_b" {
 							bValue = *l.Value
 						}
+						logritelog.Default().Printf("TestGaugeWithLabelValueAllowList(t=%v): bValue → %v", t, bValue)
 					}
 					labelValuePair := aValue + " " + bValue
 					expectedValue, ok := test.expectMetricValues[labelValuePair]
@@ -592,9 +602,11 @@ func TestGaugeWithLabelValueAllowList(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGaugeWithLabelValueAllowList(t=%v)", t)
 }
 
 func TestGaugeVecDeleteLabelValues(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGaugeVecDeleteLabelValues(t=%v)", t)
 	version := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -752,6 +764,7 @@ func TestGaugeVecDeleteLabelValues(t *testing.T) {
 							if *l.Name == "label_a" && *l.Value == "foo" {
 								found = true
 							}
+							logritelog.Default().Printf("TestGaugeVecDeleteLabelValues(t=%v): found → %v", t, found)
 						}
 					}
 				}
@@ -779,9 +792,11 @@ func TestGaugeVecDeleteLabelValues(t *testing.T) {
 			assert.False(t, found, "Metric with label values should not exist after deletion")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGaugeVecDeleteLabelValues(t=%v)", t)
 }
 
 func TestGaugeVecDeleteLabelValuesChecked(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGaugeVecDeleteLabelValuesChecked(t=%v)", t)
 	version := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -939,6 +954,7 @@ func TestGaugeVecDeleteLabelValuesChecked(t *testing.T) {
 							if *l.Name == "label_a" && *l.Value == "foo" {
 								found = true
 							}
+							logritelog.Default().Printf("TestGaugeVecDeleteLabelValuesChecked(t=%v): found → %v", t, found)
 						}
 					}
 				}
@@ -952,6 +968,7 @@ func TestGaugeVecDeleteLabelValuesChecked(t *testing.T) {
 			// Confirm it no longer exists
 			ms, err = registry.Gather()
 			require.NoError(t, err)
+			sampleInfoLogger = sampleInfoLogger.WithName(name)
 			found = false
 			for _, mf := range ms {
 				if *mf.Name == BuildFQName(test.opts.Namespace, test.opts.Subsystem, test.opts.Name) {
@@ -967,4 +984,5 @@ func TestGaugeVecDeleteLabelValuesChecked(t *testing.T) {
 			assert.False(t, found, "Metric with label values should not exist after deletion")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGaugeVecDeleteLabelValuesChecked(t=%v)", t)
 }

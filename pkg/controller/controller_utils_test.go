@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package controller
+import logritelog "log"
 
 import (
 	"context"
@@ -64,15 +65,18 @@ import (
 
 // NewFakeControllerExpectationsLookup creates a fake store for PodExpectations.
 func NewFakeControllerExpectationsLookup(ttl time.Duration) (*ControllerExpectations, *testingclock.FakeClock) {
+	logritelog.Default().Printf(">>> Entering NewFakeControllerExpectationsLookup(ttl=%v)", ttl)
 	fakeTime := time.Date(2009, time.November, 10, 23, 0, 0, 0, time.UTC)
 	fakeClock := testingclock.NewFakeClock(fakeTime)
 	ttlPolicy := &cache.TTLPolicy{TTL: ttl, Clock: fakeClock}
 	ttlStore := cache.NewFakeExpirationStore(
 		ExpKeyFunc, nil, ttlPolicy, fakeClock)
+	logritelog.Default().Printf("<<< Exiting NewFakeControllerExpectationsLookup(ttl=%v)", ttl)
 	return &ControllerExpectations{ttlStore}, fakeClock
 }
 
 func newReplicationController(replicas int) *v1.ReplicationController {
+	logritelog.Default().Printf(">>> Entering newReplicationController(replicas=%v)", replicas)
 	rc := &v1.ReplicationController{
 		TypeMeta: metav1.TypeMeta{APIVersion: "v1"},
 		ObjectMeta: metav1.ObjectMeta{
@@ -109,11 +113,13 @@ func newReplicationController(replicas int) *v1.ReplicationController {
 			},
 		},
 	}
+	logritelog.Default().Printf("<<< Exiting newReplicationController(replicas=%v)", replicas)
 	return rc
 }
 
 // create count pods with the given phase for the given rc (same selectors and namespace), and add them to the store.
 func newPodList(store cache.Store, count int, status v1.PodPhase, rc *v1.ReplicationController) *v1.PodList {
+	logritelog.Default().Printf(">>> Entering newPodList(store=%v,count=%v,status=%v,rc=%v)", store, count, status, rc)
 	pods := []v1.Pod{}
 	for i := 0; i < count; i++ {
 		newPod := v1.Pod{
@@ -129,12 +135,15 @@ func newPodList(store cache.Store, count int, status v1.PodPhase, rc *v1.Replica
 		}
 		pods = append(pods, newPod)
 	}
+		logritelog.Default().Printf("newPodList(store=%v,count=%v,status=%v,rc=%v): pods → %v", store, count, status, rc, pods)
+	logritelog.Default().Printf("<<< Exiting newPodList(store=%v,count=%v,status=%v,rc=%v)", store, count, status, rc)
 	return &v1.PodList{
 		Items: pods,
 	}
 }
 
 func newReplicaSet(name string, replicas int, rsUuid types.UID) *apps.ReplicaSet {
+	logritelog.Default().Printf(">>> Entering newReplicaSet(name=%v,replicas=%v,rsUuid=%v)", name, replicas, rsUuid)
 	return &apps.ReplicaSet{
 		TypeMeta: metav1.TypeMeta{APIVersion: "v1"},
 		ObjectMeta: metav1.ObjectMeta{
@@ -174,6 +183,7 @@ func newReplicaSet(name string, replicas int, rsUuid types.UID) *apps.ReplicaSet
 }
 
 func TestControllerExpectations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestControllerExpectations(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	ttl := 30 * time.Second
 	e, fakeClock := NewFakeControllerExpectationsLookup(ttl)
@@ -190,6 +200,7 @@ func TestControllerExpectations(t *testing.T) {
 	e.SetExpectations(logger, rcKey, adds, dels)
 	var wg sync.WaitGroup
 	for i := 0; i < adds+1; i++ {
+		logritelog.Default().Printf("<<< Exiting TestControllerExpectations(t=%v)", t)
 		wg.Add(1)
 		go func() {
 			// In prod this can happen either because of a failed create by the rc
@@ -257,6 +268,7 @@ func TestControllerExpectations(t *testing.T) {
 }
 
 func TestUIDExpectations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUIDExpectations(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	uidExp := NewUIDTrackingControllerExpectations(NewControllerExpectations())
 	type test struct {
@@ -276,6 +288,7 @@ func TestUIDExpectations(t *testing.T) {
 
 		rcName := fmt.Sprintf("rc-%v", test.numReplicas)
 		rc.Name = rcName
+		logritelog.Default().Printf("TestUIDExpectations(t=%v): rc.Name → %v", t, rc.Name)
 		rc.Spec.Selector[rcName] = rcName
 
 		podList := newPodList(nil, 5, v1.PodRunning, rc)
@@ -290,6 +303,7 @@ func TestUIDExpectations(t *testing.T) {
 			p.Name = fmt.Sprintf("%v-%v", p.Name, rc.Name)
 			rcPodNames = append(rcPodNames, PodKey(p))
 		}
+			logritelog.Default().Printf("TestUIDExpectations(t=%v): rcPodNames → %v", t, rcPodNames)
 		uidExp.ExpectDeletions(logger, rcKey, rcPodNames)
 
 		return rcKey, rcPodNames
@@ -323,9 +337,11 @@ func TestUIDExpectations(t *testing.T) {
 				"Failed to delete uid expectations for %v", rcKey)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestUIDExpectations(t=%v)", t)
 }
 
 func TestCreatePodsWithGenerateName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreatePodsWithGenerateName(t=%v)", t)
 	ns := metav1.NamespaceDefault
 	generateName := "hello-"
 	controllerSpec := newReplicationController(1)
@@ -384,6 +400,7 @@ func TestCreatePodsWithGenerateName(t *testing.T) {
 				Recorder:   &record.FakeRecorder{},
 				OnWrite: func(*v1.Pod, *metav1.OwnerReference) {
 					callbackCalled = true
+					logritelog.Default().Printf("TestCreatePodsWithGenerateName(t=%v): callbackCalled → %v", t, callbackCalled)
 				},
 			}
 
@@ -399,9 +416,12 @@ func TestCreatePodsWithGenerateName(t *testing.T) {
 				"Body: %s", fakeHandler.RequestBody)
 		})
 	}
+			logritelog.Default().Printf("TestCreatePodsWithGenerateName(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestCreatePodsWithGenerateName(t=%v)", t)
 }
 
 func TestPatchPodCallbacks(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPatchPodCallbacks(t=%v)", t)
 	fakeClient := fake.NewSimpleClientset(
 		&v1.Pod{
 			ObjectMeta: metav1.ObjectMeta{
@@ -415,6 +435,7 @@ func TestPatchPodCallbacks(t *testing.T) {
 		Recorder:   &record.FakeRecorder{},
 		OnWrite: func(pod *v1.Pod, ownerRef *metav1.OwnerReference) {
 			wroteCallbackCalled = true
+			logritelog.Default().Printf("TestPatchPodCallbacks(t=%v): wroteCallbackCalled → %v", t, wroteCallbackCalled)
 		},
 	}
 
@@ -425,9 +446,12 @@ func TestPatchPodCallbacks(t *testing.T) {
 	err = podControl.PatchPod(context.TODO(), "", "test-pod", []byte("{}"))
 	assert.True(t, wroteCallbackCalled, "OnWrite callback was not called")
 	assert.NoError(t, err, "Expected no error")
+	logritelog.Default().Printf("TestPatchPodCallbacks(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestPatchPodCallbacks(t=%v)", t)
 }
 
 func TestDeletePodsAllowsMissing(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDeletePodsAllowsMissing(t=%v)", t)
 	fakeClient := fake.NewSimpleClientset()
 	podControl := RealPodControl{
 		KubeClient: fakeClient,
@@ -438,9 +462,11 @@ func TestDeletePodsAllowsMissing(t *testing.T) {
 
 	err := podControl.DeletePod(context.TODO(), "namespace-name", "podName", controllerSpec)
 	assert.True(t, apierrors.IsNotFound(err))
+	logritelog.Default().Printf("<<< Exiting TestDeletePodsAllowsMissing(t=%v)", t)
 }
 
 func TestCountTerminatingPods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCountTerminatingPods(t=%v)", t)
 	now := metav1.Now()
 
 	// This rc is not needed by the test, only the newPodList to give the pods labels/a namespace.
@@ -456,6 +482,7 @@ func TestCountTerminatingPods(t *testing.T) {
 	for i := range podList.Items {
 		podPointers = append(podPointers, &podList.Items[i])
 	}
+		logritelog.Default().Printf("TestCountTerminatingPods(t=%v): podPointers → %v", t, podPointers)
 
 	terminatingPods := CountTerminatingPods(podPointers)
 
@@ -463,9 +490,11 @@ func TestCountTerminatingPods(t *testing.T) {
 
 	terminatingList := FilterTerminatingPods(podPointers)
 	assert.Len(t, terminatingList, int(2))
+	logritelog.Default().Printf("<<< Exiting TestCountTerminatingPods(t=%v)", t)
 }
 
 func TestClaimedPodFiltering(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimedPodFiltering(t=%v)", t)
 	rsUUID := uuid.NewUUID()
 
 	type podData struct {
@@ -572,6 +601,7 @@ func TestClaimedPodFiltering(t *testing.T) {
 
 			selector, err := metav1.LabelSelectorAsSelector(rs.Spec.Selector)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestClaimedPodFiltering(t=%v): %v", t, err)
 				t.Fatalf("Couldn't get selector for object %#v: %v", rs, err)
 			}
 			got := FilterClaimedPods(rs, selector, pods)
@@ -585,9 +615,11 @@ func TestClaimedPodFiltering(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimedPodFiltering(t=%v)", t)
 }
 
 func TestActivePodFiltering(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestActivePodFiltering(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	type podData struct {
 		podName  string
@@ -628,6 +660,7 @@ func TestActivePodFiltering(t *testing.T) {
 			for i := range podList.Items {
 				podPointers = append(podPointers, &podList.Items[i])
 			}
+				logritelog.Default().Printf("TestActivePodFiltering(t=%v): podPointers → %v", t, podPointers)
 			got := FilterActivePods(logger, podPointers)
 			gotNames := sets.NewString()
 			for _, pod := range got {
@@ -639,9 +672,11 @@ func TestActivePodFiltering(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestActivePodFiltering(t=%v)", t)
 }
 
 func TestSortingActivePods(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortingActivePods(t=%v)", t)
 	now := metav1.Now()
 	then := metav1.Time{Time: now.AddDate(0, -1, 0)}
 
@@ -774,9 +809,11 @@ func TestSortingActivePods(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSortingActivePods(t=%v)", t)
 }
 
 func TestSortingActivePodsWithRanks(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortingActivePodsWithRanks(t=%v)", t)
 	now := metav1.Now()
 	then1Month := metav1.Time{Time: now.AddDate(0, -1, 0)}
 	then2Hours := metav1.Time{Time: now.Add(-2 * time.Hour)}
@@ -790,6 +827,9 @@ func TestSortingActivePodsWithRanks(t *testing.T) {
 		var initContainerStatuses []v1.ContainerStatus
 		if ready {
 			conditions = []v1.PodCondition{{Type: v1.PodReady, Status: v1.ConditionTrue, LastTransitionTime: readySince}}
+			logritelog.Default().Printf("TestSortingActivePodsWithRanks(t=%v): conditions → %v", t, conditions)
+			logritelog.Default().Printf("TestSortingActivePodsWithRanks(t=%v): containerStatuses → %v", t, containerStatuses)
+			logritelog.Default().Printf("TestSortingActivePodsWithRanks(t=%v): initContainerStatuses → %v", t, initContainerStatuses)
 			containerStatuses = []v1.ContainerStatus{{RestartCount: restarts}}
 			initContainerStatuses = []v1.ContainerStatus{{Name: "sidecar", RestartCount: sideRestarts}}
 		}
@@ -850,6 +890,7 @@ func TestSortingActivePodsWithRanks(t *testing.T) {
 		t.Run(fmt.Sprintf("Equality tests %d", i), func(t *testing.T) {
 			if test.p2 == nil {
 				test.p2 = test.p1
+				logritelog.Default().Printf("TestSortingActivePodsWithRanks(t=%v): test.p2 → %v", t, test.p2)
 			}
 			podsWithRanks := ActivePodsWithRanks{
 				Pods: []*v1.Pod{test.p1, test.p2},
@@ -908,13 +949,16 @@ func TestSortingActivePodsWithRanks(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSortingActivePodsWithRanks(t=%v)", t)
 }
 
 func TestNextPodAvailabilityCheck(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNextPodAvailabilityCheck(t=%v)", t)
 	newPodWithReadyCond := func(now metav1.Time, ready bool, beforeSec int) *v1.Pod {
 		conditionStatus := v1.ConditionFalse
 		if ready {
 			conditionStatus = v1.ConditionTrue
+			logritelog.Default().Printf("TestNextPodAvailabilityCheck(t=%v): conditionStatus → %v", t, conditionStatus)
 		}
 		return &v1.Pod{
 			Status: v1.PodStatus{
@@ -986,9 +1030,11 @@ func TestNextPodAvailabilityCheck(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNextPodAvailabilityCheck(t=%v)", t)
 }
 
 func TestFindMinNextPodAvailabilitySimpleCheck(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFindMinNextPodAvailabilitySimpleCheck(t=%v)", t)
 	now := metav1.Now()
 
 	pod := func(name string, ready bool, beforeSec int) *v1.Pod {
@@ -1070,6 +1116,7 @@ func TestFindMinNextPodAvailabilitySimpleCheck(t *testing.T) {
 			if checkPod != nil {
 				checkPodName = ptr.To(checkPod.Name)
 			}
+				logritelog.Default().Printf("TestFindMinNextPodAvailabilitySimpleCheck(t=%v): checkPodName → %v", t, checkPodName)
 			if !ptr.Equal(nextAvailable, test.expected) {
 				t.Errorf("expected next min pod availability check: %v, got: %v", test.expected, nextAvailable)
 			}
@@ -1080,14 +1127,17 @@ func TestFindMinNextPodAvailabilitySimpleCheck(t *testing.T) {
 			// using the same now for status evaluation and the clock should return the same result as findMinNextPodAvailabilitySimpleCheck
 			nextAvailable = FindMinNextPodAvailabilityCheck(test.pods, test.minReadySeconds, now.Time, testingclock.NewFakeClock(now.Time))
 
+			logritelog.Default().Printf("TestFindMinNextPodAvailabilitySimpleCheck(t=%v): nextAvailable → %v", t, nextAvailable)
 			if !ptr.Equal(nextAvailable, test.expected) {
 				t.Errorf("expected next min pod availability check when status evaluation and clock is now: %v, got: %v", test.expected, nextAvailable)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFindMinNextPodAvailabilitySimpleCheck(t=%v)", t)
 }
 
 func TestFindMinNextPodAvailability(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFindMinNextPodAvailability(t=%v)", t)
 	now := metav1.Now()
 
 	pod := func(name string, ready bool, beforeSec int) *v1.Pod {
@@ -1149,6 +1199,7 @@ func TestFindMinNextPodAvailability(t *testing.T) {
 }
 
 func TestActiveReplicaSetsFiltering(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestActiveReplicaSetsFiltering(t=%v)", t)
 
 	rsUuid := uuid.NewUUID()
 	tests := []struct {
@@ -1180,9 +1231,11 @@ func TestActiveReplicaSetsFiltering(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestActiveReplicaSetsFiltering(t=%v)", t)
 }
 
 func TestComputeHash(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputeHash(t=%v)", t)
 	collisionCount := int32(1)
 	otherCollisionCount := int32(2)
 	maxCollisionCount := int32(math.MaxInt32)
@@ -1212,9 +1265,11 @@ func TestComputeHash(t *testing.T) {
 
 		assert.NotEqual(t, hash, otherHash, "expected different hashes but got the same: %d", hash)
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputeHash(t=%v)", t)
 }
 
 func TestRemoveTaintOffNode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveTaintOffNode(t=%v)", t)
 	tests := []struct {
 		name           string
 		nodeHandler    *testutil.FakeNodeHandler
@@ -1386,9 +1441,11 @@ func TestRemoveTaintOffNode(t *testing.T) {
 			"%s: unexpected request count: expected %+v, got %+v",
 			test.name, test.requestCount, test.nodeHandler.RequestCount)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRemoveTaintOffNode(t=%v)", t)
 }
 
 func TestAddOrUpdateTaintOnNode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddOrUpdateTaintOnNode(t=%v)", t)
 	tests := []struct {
 		name           string
 		nodeHandler    *testutil.FakeNodeHandler
@@ -1615,6 +1672,7 @@ func TestAddOrUpdateTaintOnNode(t *testing.T) {
 			continue
 		}
 		require.NoError(t, err, "%s: AddOrUpdateTaintOnNode() error = %v", test.name, err)
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 		node, _ := test.nodeHandler.Get(context.TODO(), test.nodeName, metav1.GetOptions{})
 		assert.EqualValues(t, test.expectedTaints, node.Spec.Taints,
@@ -1625,9 +1683,11 @@ func TestAddOrUpdateTaintOnNode(t *testing.T) {
 			"%s: unexpected request count: expected %+v, got %+v",
 			test.name, test.requestCount, test.nodeHandler.RequestCount)
 	}
+	logritelog.Default().Printf("<<< Exiting TestAddOrUpdateTaintOnNode(t=%v)", t)
 }
 
 func TestFilterPodsByOwner(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterPodsByOwner(t=%v)", t)
 	newPod := func(name, ns string, owner *metav1.OwnerReference) *v1.Pod {
 		pod := &v1.Pod{
 			ObjectMeta: metav1.ObjectMeta{
@@ -1765,6 +1825,7 @@ func TestFilterPodsByOwner(t *testing.T) {
 
 			err := AddPodControllerIndexer(podInformer.Informer())
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestFilterPodsByOwner(t=%v): %v", t, err)
 				t.Fatalf("failed to register indexer: %v", err)
 			}
 			podIndexer := podInformer.Informer().GetIndexer()
@@ -1786,4 +1847,5 @@ func TestFilterPodsByOwner(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFilterPodsByOwner(t=%v)", t)
 }

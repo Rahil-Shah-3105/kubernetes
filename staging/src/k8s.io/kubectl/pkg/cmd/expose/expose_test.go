@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package expose
+import logritelog "log"
 
 import (
 	"net/http"
@@ -35,6 +36,7 @@ import (
 )
 
 func TestRunExposeService(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunExposeService(t=%v)", t)
 	tests := []struct {
 		name     string
 		args     []string
@@ -678,9 +680,11 @@ func TestRunExposeService(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunExposeService(t=%v)", t)
 }
 
 func TestExposeOverride(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestExposeOverride(t=%v)", t)
 	tests := []struct {
 		name         string
 		overrides    string
@@ -789,6 +793,7 @@ status:
 `,
 		},
 	}
+		logritelog.Default().Printf("TestExposeOverride(t=%v): tf.Client → %v", t, tf.Client)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			tf := cmdtesting.NewTestFactory().WithNamespace("test")
@@ -857,6 +862,7 @@ status:
 }
 
 func TestGenerateService(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateService(t=%v)", t)
 	tests := map[string]struct {
 		selector        string
 		name            string
@@ -1758,9 +1764,11 @@ func TestGenerateService(t *testing.T) {
 			} else {
 				require.Error(t, err)
 				require.EqualError(t, err, test.expectErr)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 
 		})
 
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateService(t=%v)", t)
 }

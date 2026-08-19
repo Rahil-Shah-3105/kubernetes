@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package emptydir
+import logritelog "log"
 
 import (
 	"fmt"
@@ -48,6 +49,7 @@ import (
 
 // Construct an instance of a plugin, by name.
 func makePluginUnderTest(t *testing.T, plugName, basePath string) volume.VolumePlugin {
+	logritelog.Default().Printf(">>> Entering makePluginUnderTest(t=%v,plugName=%v,basePath=%v)", t, plugName, basePath)
 	plugMgr := volume.VolumePluginMgr{}
 	plugMgr.InitPlugins(ProbeVolumePlugins(), nil /* prober */, volumetest.NewFakeVolumeHost(t, basePath, nil, nil))
 
@@ -55,10 +57,12 @@ func makePluginUnderTest(t *testing.T, plugName, basePath string) volume.VolumeP
 	if err != nil {
 		t.Fatal("Can't find the plugin by name")
 	}
+	logritelog.Default().Printf("<<< Exiting makePluginUnderTest(t=%v,plugName=%v,basePath=%v)", t, plugName, basePath)
 	return plug
 }
 
 func TestCanSupport(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCanSupport(t=%v)", t)
 	tmpDir, err := utiltesting.MkTmpdir("emptydirTest")
 	if err != nil {
 		t.Fatalf("can't make a temp dir: %v", err)
@@ -75,6 +79,7 @@ func TestCanSupport(t *testing.T) {
 	if plug.CanSupport(&volume.Spec{Volume: &v1.Volume{VolumeSource: v1.VolumeSource{}}}) {
 		t.Errorf("Expected false")
 	}
+	logritelog.Default().Printf("<<< Exiting TestCanSupport(t=%v)", t)
 }
 
 type fakeMountDetector struct {
@@ -87,6 +92,7 @@ func (fake *fakeMountDetector) GetMountMedium(path string, requestedMedium v1.St
 }
 
 func TestPluginEmptyRootContext(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginEmptyRootContext(t=%v)", t)
 	doTestPlugin(t, pluginTestConfig{
 		volumeDirExists:        true,
 		readyDirExists:         true,
@@ -111,9 +117,11 @@ func TestPluginEmptyRootContext(t *testing.T) {
 		medium:                 v1.StorageMediumDefault,
 		expectedSetupMounts:    0,
 		expectedTeardownMounts: 0})
+		logritelog.Default().Printf("<<< Exiting TestPluginEmptyRootContext(t=%v)", t)
 }
 
 func TestPluginHugetlbfs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginHugetlbfs(t=%v)", t)
 	testCases := map[string]struct {
 		medium v1.StorageMedium
 	}{
@@ -134,6 +142,7 @@ func TestPluginHugetlbfs(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPluginHugetlbfs(t=%v)", t)
 }
 
 type pluginTestConfig struct {
@@ -149,6 +158,7 @@ type pluginTestConfig struct {
 
 // doTestPlugin sets up a volume and tears it back down.
 func doTestPlugin(t *testing.T, config pluginTestConfig) {
+	logritelog.Default().Printf(">>> Entering doTestPlugin(t=%v,config=%v)", t, config)
 	basePath, err := utiltesting.MkTmpdir("emptydir_volume_test")
 	if err != nil {
 		t.Fatalf("can't make a temp rootdir: %v", err)
@@ -233,6 +243,7 @@ func doTestPlugin(t *testing.T, config pluginTestConfig) {
 	teardownMedium := v1.StorageMediumDefault
 	if config.medium == v1.StorageMediumMemory {
 		teardownMedium = v1.StorageMediumMemory
+		logritelog.Default().Printf("doTestPlugin(t=%v,config=%v): teardownMedium → %v", t, config, teardownMedium)
 	}
 	unmounterMountDetector := &fakeMountDetector{medium: teardownMedium, isMount: config.shouldBeMountedBeforeTeardown}
 	unmounter, err := plug.(*emptyDirPlugin).newUnmounterInternal(volumeName, types.UID("poduid"), physicalMounter, unmounterMountDetector)
@@ -260,15 +271,18 @@ func doTestPlugin(t *testing.T, config pluginTestConfig) {
 
 	log = physicalMounter.GetLog()
 	// Check the number of physicalMounter calls during tardown
+	logritelog.Default().Printf("doTestPlugin(t=%v,config=%v): log → %v", t, config, log)
 	if e, a := config.expectedTeardownMounts, len(log); e != a {
 		t.Errorf("Expected %v physicalMounter calls during teardown, got %v", e, a)
 	} else if config.expectedTeardownMounts == 1 && log[0].Action != mount.FakeActionUnmount {
 		t.Errorf("Unexpected physicalMounter action during teardown: %#v", log[0])
 	}
 	physicalMounter.ResetLog()
+	logritelog.Default().Printf("<<< Exiting doTestPlugin(t=%v,config=%v)", t, config)
 }
 
 func testSetUp(mounter volume.Mounter, metadataDir, volPath string) error {
+	logritelog.Default().Printf(">>> Entering testSetUp(mounter=%v,metadataDir=%v,volPath=%v)", mounter, metadataDir, volPath)
 	if err := mounter.SetUp(volume.MounterArgs{}); err != nil {
 		return fmt.Errorf("expected success, got: %w", err)
 	}
@@ -284,12 +298,14 @@ func testSetUp(mounter volume.Mounter, metadataDir, volPath string) error {
 		return fmt.Errorf("SetUp() failed: %v", err)
 	}
 	if e, a := perm, fileinfo.Mode().Perm(); e != a {
+	logritelog.Default().Printf("<<< Exiting testSetUp(mounter=%v,metadataDir=%v,volPath=%v)", mounter, metadataDir, volPath)
 		return fmt.Errorf("unexpected file mode for %v: expected: %v, got: %v", volPath, e, a)
 	}
 	return nil
 }
 
 func testTearDown(unmounter volume.Unmounter, metadataDir, volPath string) error {
+	logritelog.Default().Printf(">>> Entering testTearDown(unmounter=%v,metadataDir=%v,volPath=%v)", unmounter, metadataDir, volPath)
 	if err := unmounter.TearDown(); err != nil {
 		return err
 	}
@@ -299,12 +315,14 @@ func testTearDown(unmounter volume.Unmounter, metadataDir, volPath string) error
 	if _, err := os.Stat(volPath); err == nil {
 		return fmt.Errorf("TearDown() failed, volume path still exists: %s", volPath)
 	} else if !os.IsNotExist(err) {
+	logritelog.Default().Printf("<<< Exiting testTearDown(unmounter=%v,metadataDir=%v,volPath=%v)", unmounter, metadataDir, volPath)
 		return fmt.Errorf("TearDown() failed: %v", err)
 	}
 	return nil
 }
 
 func TestPluginBackCompat(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPluginBackCompat(t=%v)", t)
 	basePath, err := utiltesting.MkTmpdir("emptydirTest")
 	if err != nil {
 		t.Fatalf("can't make a temp dir： %v", err)
@@ -329,10 +347,12 @@ func TestPluginBackCompat(t *testing.T) {
 	if volPath != filepath.Join(basePath, "pods/poduid/volumes/kubernetes.io~empty-dir/vol1") {
 		t.Errorf("Got unexpected path: %s", volPath)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPluginBackCompat(t=%v)", t)
 }
 
 // TestMetrics tests that MetricProvider methods return sane values.
 func TestMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMetrics(t=%v)", t)
 	// Create an empty temp directory for the volume
 	tmpDir, err := utiltesting.MkTmpdir("empty_dir_test")
 	if err != nil {
@@ -376,9 +396,11 @@ func TestMetrics(t *testing.T) {
 	if metrics.Available.Value() <= 0 {
 		t.Errorf("Expected Available to be greater than 0")
 	}
+	logritelog.Default().Printf("<<< Exiting TestMetrics(t=%v)", t)
 }
 
 func TestGetHugePagesMountOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetHugePagesMountOptions(t=%v)", t)
 	testCases := map[string]struct {
 		pod                      *v1.Pod
 		medium                   v1.StorageMedium
@@ -741,6 +763,7 @@ func TestGetHugePagesMountOptions(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetHugePagesMountOptions(t=%v)", t)
 }
 
 type testMountDetector struct {
@@ -754,6 +777,7 @@ func (md *testMountDetector) GetMountMedium(path string, requestedMedium v1.Stor
 }
 
 func TestSetupHugepages(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSetupHugepages(t=%v)", t)
 	tmpdir, err := os.MkdirTemp("", "TestSetupHugepages")
 	if err != nil {
 		t.Fatal(err)
@@ -971,15 +995,18 @@ func TestSetupHugepages(t *testing.T) {
 		t.Run(testCaseName, func(t *testing.T) {
 			err := testCase.ed.setupHugepages(testCase.path)
 			if testCase.shouldFail && err == nil {
+			logritelog.Default().Printf("TestSetupHugepages(t=%v): ed → %v", t, ed)
 				t.Errorf("%s: Unexpected success", testCaseName)
 			} else if !testCase.shouldFail && err != nil {
 				t.Errorf("%s: Unexpected error: %v", testCaseName, err)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSetupHugepages(t=%v)", t)
 }
 
 func TestGetPageSize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPageSize(t=%v)", t)
 	mounter := &mount.FakeMounter{
 		MountPoints: []mount.MountPoint{
 			{
@@ -1075,9 +1102,11 @@ func TestGetPageSize(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPageSize(t=%v)", t)
 }
 
 func TestCalculateEmptyDirMemorySize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCalculateEmptyDirMemorySize(t=%v)", t)
 	testCases := map[string]struct {
 		pod                   *v1.Pod
 		nodeAllocatableMemory resource.Quantity
@@ -1157,9 +1186,11 @@ func TestCalculateEmptyDirMemorySize(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCalculateEmptyDirMemorySize(t=%v)", t)
 }
 
 func TestTmpfsMountOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTmpfsMountOptions(t=%v)", t)
 	subQuantity := resource.MustParse("123Ki")
 
 	doesStringArrayContainSubstring := func(strSlice []string, substr string) bool {
@@ -1211,9 +1242,11 @@ func TestTmpfsMountOptions(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestTmpfsMountOptions(t=%v)", t)
 }
 
 func TestResizeEphemeralVolume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResizeEphemeralVolume(t=%v)", t)
 	if runtime.GOOS != "linux" {
 		t.Skip("only supported on linux")
 	}
@@ -1311,6 +1344,7 @@ func TestResizeEphemeralVolume(t *testing.T) {
 
 			if tt.isMountPoint {
 				physicalMounter.MountPoints = []mount.MountPoint{{Path: volPath, Opts: tt.currentMountSizeOpts}}
+				logritelog.Default().Printf("TestResizeEphemeralVolume(t=%v): physicalMounter.MountPoints → %v", t, physicalMounter.MountPoints)
 				require.NoError(t, os.MkdirAll(volPath, 0750), "failed to create directory")
 			} else {
 				os.RemoveAll(volPath) //nolint:errcheck
@@ -1321,6 +1355,7 @@ func TestResizeEphemeralVolume(t *testing.T) {
 
 			err = resizablePlugin.ResizeEphemeralVolume(volumeSpec, pod, tt.newSize)
 			if tt.expectError {
+			logritelog.Default().Printf("TestResizeEphemeralVolume(t=%v): err → %v", t, err)
 				require.Error(t, err)
 				return
 			}
@@ -1338,18 +1373,22 @@ func TestResizeEphemeralVolume(t *testing.T) {
 			for i := len(physicalMounter.MountPoints) - 1; i >= 0; i-- {
 				if physicalMounter.MountPoints[i].Path == volPath {
 					targetMp = &physicalMounter.MountPoints[i]
+					logritelog.Default().Printf("TestResizeEphemeralVolume(t=%v): targetMp → %v", t, targetMp)
 					break
 				}
 			}
 			require.NotNil(t, targetMp, "expected a mount point at %s, but got none", volPath)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			for _, expectedOpt := range tt.expectedMountOpts {
 				assert.Contains(t, targetMp.Opts, expectedOpt)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestResizeEphemeralVolume(t=%v)", t)
 }
 
 func TestEmptyDirVolumeMode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmptyDirVolumeMode(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.EmptyDirVolumeMode, true)
 
 	testCases := []struct {
@@ -1430,9 +1469,11 @@ func TestEmptyDirVolumeMode(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEmptyDirVolumeMode(t=%v)", t)
 }
 
 func TestEmptyDirVolumeModeFeatureGateDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmptyDirVolumeModeFeatureGateDisabled(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.EmptyDirVolumeMode, false)
 
 	basePath, err := utiltesting.MkTmpdir("emptydir_mode_gate_test")
@@ -1480,4 +1521,5 @@ func TestEmptyDirVolumeModeFeatureGateDisabled(t *testing.T) {
 	if fileinfo.Mode().Perm() != perm.Perm() {
 		t.Errorf("expected default permissions %v when feature gate is disabled, got %v", perm.Perm(), fileinfo.Mode().Perm())
 	}
+	logritelog.Default().Printf("<<< Exiting TestEmptyDirVolumeModeFeatureGateDisabled(t=%v)", t)
 }

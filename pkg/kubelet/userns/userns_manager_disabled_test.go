@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package userns
+import logritelog "log"
 
 import (
 	"testing"
@@ -34,6 +35,7 @@ import (
 // Test all public methods behave ok when the feature gate is disabled.
 
 func TestMakeUserNsManagerDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeUserNsManagerDisabled(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	featuregatetesting.SetFeatureGateEmulationVersionDuringTest(t, utilfeature.DefaultFeatureGate, version.MustParse("1.35"))
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, false)
@@ -41,9 +43,11 @@ func TestMakeUserNsManagerDisabled(t *testing.T) {
 	testUserNsPodsManager := &testUserNsPodsManager{}
 	_, err := MakeUserNsManager(logger, testUserNsPodsManager, nil)
 	assert.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestMakeUserNsManagerDisabled(t=%v)", t)
 }
 
 func TestReleaseDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReleaseDisabled(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	featuregatetesting.SetFeatureGateEmulationVersionDuringTest(t, utilfeature.DefaultFeatureGate, version.MustParse("1.35"))
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, false)
@@ -53,9 +57,11 @@ func TestReleaseDisabled(t *testing.T) {
 	require.NoError(t, err)
 
 	m.Release(logger, "some-pod")
+	logritelog.Default().Printf("<<< Exiting TestReleaseDisabled(t=%v)", t)
 }
 
 func TestGetOrCreateUserNamespaceMappingsDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetOrCreateUserNamespaceMappingsDisabled(t=%v)", t)
 	featuregatetesting.SetFeatureGateEmulationVersionDuringTest(t, utilfeature.DefaultFeatureGate, version.MustParse("1.35"))
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, false)
 
@@ -115,9 +121,11 @@ func TestGetOrCreateUserNamespaceMappingsDisabled(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetOrCreateUserNamespaceMappingsDisabled(t=%v)", t)
 }
 
 func TestCleanupOrphanedPodUsernsAllocationsDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCleanupOrphanedPodUsernsAllocationsDisabled(t=%v)", t)
 	logger, ctx := ktesting.NewTestContext(t)
 	featuregatetesting.SetFeatureGateEmulationVersionDuringTest(t, utilfeature.DefaultFeatureGate, version.MustParse("1.35"))
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.UserNamespacesSupport, false)
@@ -125,7 +133,10 @@ func TestCleanupOrphanedPodUsernsAllocationsDisabled(t *testing.T) {
 	testUserNsPodsManager := &testUserNsPodsManager{}
 	m, err := MakeUserNsManager(logger, testUserNsPodsManager, nil)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	err = m.CleanupOrphanedPodUsernsAllocations(ctx, nil, nil)
 	assert.NoError(t, err)
+	logritelog.Default().Printf("TestCleanupOrphanedPodUsernsAllocationsDisabled(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestCleanupOrphanedPodUsernsAllocationsDisabled(t=%v)", t)
 }

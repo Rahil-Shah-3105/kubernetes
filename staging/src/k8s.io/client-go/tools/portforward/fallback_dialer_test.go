@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package portforward
+import logritelog "log"
 
 import (
 	"errors"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestFallbackDialer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFallbackDialer(t=%v)", t)
 	primaryProtocol := "primary.fake.protocol"
 	secondaryProtocol := "secondary.fake.protocol"
 	protocols := []string{primaryProtocol, secondaryProtocol}
@@ -41,6 +43,9 @@ func TestFallbackDialer(t *testing.T) {
 	require.NoError(t, err, "error from primary dialer should be nil")
 	// If primary dialer error is upgrade error, then fallback returning secondary dial response.
 	primary = &fakeDialer{dialed: false, negotiatedProtocol: primaryProtocol, err: &httpstream.UpgradeFailureError{Cause: fmt.Errorf("fake error")}}
+	logritelog.Default().Printf("TestFallbackDialer(t=%v): primary → %v", t, primary)
+	logritelog.Default().Printf("TestFallbackDialer(t=%v): secondary → %v", t, secondary)
+	logritelog.Default().Printf("TestFallbackDialer(t=%v): fallbackDialer → %v", t, fallbackDialer)
 	secondary = &fakeDialer{dialed: false, negotiatedProtocol: secondaryProtocol}
 	fallbackDialer = NewFallbackDialer(primary, secondary, httpstream.IsUpgradeFailure)
 	_, negotiated, err = fallbackDialer.Dial(protocols...)
@@ -59,6 +64,7 @@ func TestFallbackDialer(t *testing.T) {
 	assert.True(t, secondary.dialed, "fallback; secondary should have dialed")
 	assert.Equal(t, secondaryProtocol, negotiated, "negotiated protocol is from secondary dialer")
 	require.NoError(t, err, "error from secondary dialer should be nil")
+	logger = klog.LoggerWithName(logger, "TestLogger")
 	// If primary dialer returns non-upgrade error, then primary error is returned.
 	nonUpgradeErr := fmt.Errorf("This is a non-upgrade error")
 	primary = &fakeDialer{dialed: false, err: nonUpgradeErr}
@@ -68,6 +74,7 @@ func TestFallbackDialer(t *testing.T) {
 	assert.True(t, primary.dialed, "no fallback; primary should have dialed")
 	assert.False(t, secondary.dialed, "no fallback; secondary should *not* have dialed")
 	assert.Equal(t, nonUpgradeErr, err, "error is from primary dialer")
+	logritelog.Default().Printf("<<< Exiting TestFallbackDialer(t=%v)", t)
 }
 
 func notCalled(err error) bool { return false }

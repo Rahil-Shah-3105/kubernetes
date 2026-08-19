@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package dra
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -66,6 +67,7 @@ var (
 )
 
 func TestNewClaimInfoFromClaim(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewClaimInfoFromClaim(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claim          *resourceapi.ResourceClaim
@@ -147,6 +149,7 @@ func TestNewClaimInfoFromClaim(t *testing.T) {
 		t.Run(test.description, func(t *testing.T) {
 			result, err := newClaimInfoFromClaim(test.claim)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestNewClaimInfoFromClaim(t=%v): %v", t, err)
 				t.Errorf("Unexpected error: %v", err)
 			}
 			if !reflect.DeepEqual(test.expectedResult, result) {
@@ -154,9 +157,11 @@ func TestNewClaimInfoFromClaim(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewClaimInfoFromClaim(t=%v)", t)
 }
 
 func TestNewClaimInfoFromState(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewClaimInfoFromState(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		state          *state.ClaimInfoState
@@ -198,9 +203,11 @@ func TestNewClaimInfoFromState(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewClaimInfoFromState(t=%v)", t)
 }
 
 func TestClaimInfoAddDevice(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoAddDevice(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		claimInfo   *ClaimInfo
@@ -234,6 +241,8 @@ func TestClaimInfoAddDevice(t *testing.T) {
 				device.PoolName += "-2"
 				device.DeviceName += "-2"
 				device.RequestNames = []string{device.RequestNames[0] + "-2"}
+				logritelog.Default().Printf("TestClaimInfoAddDevice(t=%v): device.RequestNames → %v", t, device.RequestNames)
+				logritelog.Default().Printf("TestClaimInfoAddDevice(t=%v): device.CDIDeviceIDs → %v", t, device.CDIDeviceIDs)
 				device.CDIDeviceIDs = []string{device.CDIDeviceIDs[0] + "-2"}
 				return device
 			}(),
@@ -244,9 +253,11 @@ func TestClaimInfoAddDevice(t *testing.T) {
 			assert.Equal(t, []state.Device{test.device}, test.claimInfo.DriverState[driverName].Devices)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoAddDevice(t=%v)", t)
 }
 
 func TestClaimInfoAddPodReference(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoAddPodReference(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		claimInfo   *ClaimInfo
@@ -286,9 +297,11 @@ func TestClaimInfoAddPodReference(t *testing.T) {
 			assert.Len(t, test.claimInfo.PodUIDs, test.expectedLen)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoAddPodReference(t=%v)", t)
 }
 
 func TestClaimInfoHasPodReference(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoHasPodReference(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claimInfo      *ClaimInfo
@@ -320,9 +333,11 @@ func TestClaimInfoHasPodReference(t *testing.T) {
 			assert.Equal(t, test.expectedResult, test.claimInfo.hasPodReference(podUID))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoHasPodReference(t=%v)", t)
 }
 
 func TestClaimInfoDeletePodReference(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoDeletePodReference(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		claimInfo   *ClaimInfo
@@ -353,9 +368,11 @@ func TestClaimInfoDeletePodReference(t *testing.T) {
 			assert.False(t, test.claimInfo.hasPodReference(podUID))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoDeletePodReference(t=%v)", t)
 }
 
 func TestClaimInfoSetPrepared(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoSetPrepared(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		claimInfo   *ClaimInfo
@@ -382,9 +399,12 @@ func TestClaimInfoSetPrepared(t *testing.T) {
 			assert.True(t, test.claimInfo.isPrepared())
 		})
 	}
+			logritelog.Default().Printf("TestClaimInfoSetPrepared(t=%v): claimInfo → %v", t, claimInfo)
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoSetPrepared(t=%v)", t)
 }
 
 func TestClaimInfoIsPrepared(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoIsPrepared(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claimInfo      *ClaimInfo
@@ -414,10 +434,12 @@ func TestClaimInfoIsPrepared(t *testing.T) {
 			assert.Equal(t, test.expectedResult, test.claimInfo.isPrepared())
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoIsPrepared(t=%v)", t)
 }
 
 // claimInfoCache test cases
 func TestNewClaimInfoCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewClaimInfoCache(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		stateDir       string
@@ -454,9 +476,11 @@ func TestNewClaimInfoCache(t *testing.T) {
 			assert.NotNil(t, result)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewClaimInfoCache(t=%v)", t)
 }
 
 func TestClaimInfoCacheWithLock(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheWithLock(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		funcGen     func(cache *claimInfoCache) func() error
@@ -509,15 +533,18 @@ func TestClaimInfoCacheWithLock(t *testing.T) {
 			assert.NotNil(t, cache)
 			err = cache.withLock(tCtx.Logger(), test.funcGen(cache))
 			if test.wantErr {
+			logritelog.Default().Printf("TestClaimInfoCacheWithLock(t=%v): err → %v", t, err)
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoCacheWithLock(t=%v)", t)
 }
 
 func TestClaimInfoCacheWithRLock(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheWithRLock(t=%v)", t)
 	for _, test := range []struct {
 		description string
 		funcGen     func(cache *claimInfoCache) func() error
@@ -569,15 +596,18 @@ func TestClaimInfoCacheWithRLock(t *testing.T) {
 			assert.NotNil(t, cache)
 			err = cache.withRLock(test.funcGen(cache))
 			if test.wantErr {
+			logritelog.Default().Printf("TestClaimInfoCacheWithRLock(t=%v): err → %v", t, err)
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoCacheWithRLock(t=%v)", t)
 }
 
 func TestClaimInfoCacheAdd(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheAdd(t=%v)", t)
 	for _, test := range []struct {
 		description      string
 		initialClaimInfo []*ClaimInfo
@@ -686,6 +716,7 @@ dra_resource_claims_in_use{driver_name="test-driver"} 2
 }
 
 func TestClaimInfoCacheContains(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheContains(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claimInfo      *ClaimInfo
@@ -734,9 +765,11 @@ func TestClaimInfoCacheContains(t *testing.T) {
 			assert.Equal(t, test.expectedResult, test.claimInfoCache.contains(test.claimInfo.ClaimName, test.claimInfo.Namespace))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoCacheContains(t=%v)", t)
 }
 
 func TestClaimInfoCacheGet(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheGet(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claimInfoCache *claimInfoCache
@@ -769,9 +802,11 @@ func TestClaimInfoCacheGet(t *testing.T) {
 			assert.Equal(t, test.expectedNil, result == nil)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoCacheGet(t=%v)", t)
 }
 
 func TestClaimInfoCacheDelete(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheDelete(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claimInfoCache *claimInfoCache
@@ -846,6 +881,7 @@ dra_resource_claims_in_use{driver_name="<any>"} 0
 }
 
 func TestClaimInfoCacheHasPodReference(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClaimInfoCacheHasPodReference(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		claimInfoCache *claimInfoCache
@@ -875,9 +911,11 @@ func TestClaimInfoCacheHasPodReference(t *testing.T) {
 			assert.Equal(t, test.expectedResult, test.claimInfoCache.hasPodReference(podUID))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestClaimInfoCacheHasPodReference(t=%v)", t)
 }
 
 func TestSyncToCheckpoint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncToCheckpoint(t=%v)", t)
 	for _, test := range []struct {
 		description    string
 		stateDir       string
@@ -895,15 +933,18 @@ func TestSyncToCheckpoint(t *testing.T) {
 			require.NoError(t, err)
 			err = cache.syncToCheckpoint()
 			if test.wantErr {
+			logritelog.Default().Printf("TestSyncToCheckpoint(t=%v): err → %v", t, err)
 				assert.Error(t, err)
 				return
 			}
 			require.NoError(t, err)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncToCheckpoint(t=%v)", t)
 }
 
 func TestNewClaimInfoSkipNodeOperations(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewClaimInfoSkipNodeOperations(t=%v)", t)
 	t.Run("feature gate enabled", func(t *testing.T) {
 		featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.DRAOptionalNodeOperations, true)
 		claim := &resourceapi.ResourceClaim{
@@ -964,9 +1005,11 @@ func TestNewClaimInfoSkipNodeOperations(t *testing.T) {
 		_, err := newClaimInfoFromClaim(claim)
 		require.ErrorContains(t, err, "DRAOptionalNodeOperations feature gate is disabled")
 	})
+	logritelog.Default().Printf("<<< Exiting TestNewClaimInfoSkipNodeOperations(t=%v)", t)
 }
 
 func TestCheckpointVersionCompatibility(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckpointVersionCompatibility(t=%v)", t)
 	checkpointVersionN := `[{"claimUID":"uid-1","claimName":"claim-1","namespace":"default","driverState":{"gpu.com":{"skipNodeOperations":["*"]}}}]`
 	var stateVersionN []state.ClaimInfoState
 	err := json.Unmarshal([]byte(checkpointVersionN), &stateVersionN)
@@ -981,6 +1024,7 @@ func TestCheckpointVersionCompatibility(t *testing.T) {
 	require.Len(t, stateFromOlder, 1)
 	assert.Empty(t, stateFromOlder[0].DriverState["gpu.com"].SkipNodeOperations)
 
+	logritelog.Default().Printf("TestCheckpointVersionCompatibility(t=%v): err → %v", t, err)
 	type olderDriverState struct {
 		Devices []state.Device
 	}
@@ -998,4 +1042,5 @@ func TestCheckpointVersionCompatibility(t *testing.T) {
 	assert.Equal(t, "claim-1", olderState[0].ClaimName)
 	assert.Equal(t, "default", olderState[0].Namespace)
 	assert.Contains(t, olderState[0].DriverState, "gpu.com")
+	logritelog.Default().Printf("<<< Exiting TestCheckpointVersionCompatibility(t=%v)", t)
 }

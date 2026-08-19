@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package endpointslice
+import logritelog "log"
 
 import (
 	"context"
@@ -62,6 +63,7 @@ type endpointSliceController struct {
 }
 
 func newController(t *testing.T, nodeNames []string, batchPeriod time.Duration) (*fake.Clientset, *endpointSliceController) {
+	logritelog.Default().Printf(">>> Entering newController(t=%v,nodeNames=%v,batchPeriod=%v)", t, nodeNames, batchPeriod)
 	client := fake.NewSimpleClientset()
 
 	informerFactory := informers.NewSharedInformerFactory(client, controller.NoResyncPeriodFunc())
@@ -84,6 +86,7 @@ func newController(t *testing.T, nodeNames []string, batchPeriod time.Duration) 
 			endpointSlice.ObjectMeta.GenerateName = ""
 		}
 		endpointSlice.Generation = 1
+		logritelog.Default().Printf("newController(t=%v,nodeNames=%v,batchPeriod=%v): endpointSlice.Generation → %v", t, nodeNames, batchPeriod, endpointSlice.Generation)
 		esIndexer.Add(endpointSlice)
 
 		return false, endpointSlice, nil
@@ -108,10 +111,15 @@ func newController(t *testing.T, nodeNames []string, batchPeriod time.Duration) 
 		batchPeriod)
 
 	esController.nodesSynced = alwaysReady
+	logritelog.Default().Printf("newController(t=%v,nodeNames=%v,batchPeriod=%v): esController.nodesSynced → %v", t, nodeNames, batchPeriod, esController.nodesSynced)
+	logritelog.Default().Printf("newController(t=%v,nodeNames=%v,batchPeriod=%v): esController.podsSynced → %v", t, nodeNames, batchPeriod, esController.podsSynced)
+	logritelog.Default().Printf("newController(t=%v,nodeNames=%v,batchPeriod=%v): esController.servicesSynced → %v", t, nodeNames, batchPeriod, esController.servicesSynced)
+	logritelog.Default().Printf("newController(t=%v,nodeNames=%v,batchPeriod=%v): esController.endpointSlicesSynced → %v", t, nodeNames, batchPeriod, esController.endpointSlicesSynced)
 	esController.podsSynced = alwaysReady
 	esController.servicesSynced = alwaysReady
 	esController.endpointSlicesSynced = alwaysReady
 
+	logritelog.Default().Printf("<<< Exiting newController(t=%v,nodeNames=%v,batchPeriod=%v)", t, nodeNames, batchPeriod)
 	return client, &endpointSliceController{
 		esController,
 		informerFactory.Discovery().V1().EndpointSlices().Informer().GetStore(),
@@ -122,9 +130,11 @@ func newController(t *testing.T, nodeNames []string, batchPeriod time.Duration) 
 }
 
 func newPod(n int, namespace string, ready bool, nPorts int, terminating bool) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering newPod(n=%v,namespace=%v,ready=%v,nPorts=%v,terminating=%v)", n, namespace, ready, nPorts, terminating)
 	status := v1.ConditionTrue
 	if !ready {
 		status = v1.ConditionFalse
+		logritelog.Default().Printf("newPod(n=%v,namespace=%v,ready=%v,nPorts=%v,terminating=%v): status → %v", n, namespace, ready, nPorts, terminating, status)
 	}
 
 	var deletionTimestamp *metav1.Time
@@ -163,10 +173,12 @@ func newPod(n int, namespace string, ready bool, nPorts int, terminating bool) *
 		},
 	}
 
+	logritelog.Default().Printf("<<< Exiting newPod(n=%v,namespace=%v,ready=%v,nPorts=%v,terminating=%v)", n, namespace, ready, nPorts, terminating)
 	return p
 }
 
 func expectActions(t *testing.T, actions []k8stesting.Action, num int, verb, resource string) {
+	logritelog.Default().Printf(">>> Entering expectActions(t=%v,actions=%v,num=%v,verb=%v,resource=%v)", t, actions, num, verb, resource)
 	t.Helper()
 	// if actions are less the below logic will panic
 	if num > len(actions) {
@@ -178,10 +190,12 @@ func expectActions(t *testing.T, actions []k8stesting.Action, num int, verb, res
 		assert.Equal(t, verb, actions[relativePos].GetVerb(), "Expected action -%d verb to be %s", i, verb)
 		assert.Equal(t, resource, actions[relativePos].GetResource().Resource, "Expected action -%d resource to be %s", i, resource)
 	}
+	logritelog.Default().Printf("<<< Exiting expectActions(t=%v,actions=%v,num=%v,verb=%v,resource=%v)", t, actions, num, verb, resource)
 }
 
 // Ensure SyncService for service with no selector results in no action
 func TestSyncServiceNoSelector(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServiceNoSelector(t=%v)", t)
 	ns := metav1.NamespaceDefault
 	serviceName := "testing-1"
 	client, esController := newController(t, []string{"node-1"}, time.Duration(0))
@@ -196,9 +210,11 @@ func TestSyncServiceNoSelector(t *testing.T) {
 	err := esController.syncService(logger, fmt.Sprintf("%s/%s", ns, serviceName))
 	require.NoError(t, err)
 	assert.Empty(t, client.Actions())
+	logritelog.Default().Printf("<<< Exiting TestSyncServiceNoSelector(t=%v)", t)
 }
 
 func TestServiceExternalNameTypeSync(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServiceExternalNameTypeSync(t=%v)", t)
 	serviceName := "testing-1"
 	namespace := metav1.NamespaceDefault
 
@@ -260,6 +276,7 @@ func TestServiceExternalNameTypeSync(t *testing.T) {
 			err = esController.serviceStore.Add(tc.service)
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestServiceExternalNameTypeSync(t=%v): err → %v", t, err)
 			err = esController.syncService(logger, fmt.Sprintf("%s/%s", namespace, serviceName))
 			require.NoError(t, err)
 			assert.Empty(t, client.Actions())
@@ -269,10 +286,12 @@ func TestServiceExternalNameTypeSync(t *testing.T) {
 			assert.Empty(t, sliceList.Items, "Expected 0 endpoint slices")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestServiceExternalNameTypeSync(t=%v)", t)
 }
 
 // Ensure SyncService for service with pending deletion results in no action
 func TestSyncServicePendingDeletion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServicePendingDeletion(t=%v)", t)
 	ns := metav1.NamespaceDefault
 	serviceName := "testing-1"
 	deletionTimestamp := metav1.Now()
@@ -289,10 +308,12 @@ func TestSyncServicePendingDeletion(t *testing.T) {
 	err := esController.syncService(logger, fmt.Sprintf("%s/%s", ns, serviceName))
 	require.NoError(t, err)
 	assert.Empty(t, client.Actions())
+	logritelog.Default().Printf("<<< Exiting TestSyncServicePendingDeletion(t=%v)", t)
 }
 
 // Ensure SyncService for service with selector but no pods results in placeholder EndpointSlice
 func TestSyncServiceWithSelector(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServiceWithSelector(t=%v)", t)
 	ns := metav1.NamespaceDefault
 	serviceName := "testing-1"
 	client, esController := newController(t, []string{"node-1"}, time.Duration(0))
@@ -308,12 +329,14 @@ func TestSyncServiceWithSelector(t *testing.T) {
 	assert.EqualValues(t, []discovery.EndpointPort{}, slice.Ports)
 	assert.EqualValues(t, []discovery.Endpoint{}, slice.Endpoints)
 	assert.NotEmpty(t, slice.Annotations["endpoints.kubernetes.io/last-change-trigger-time"])
+	logritelog.Default().Printf("<<< Exiting TestSyncServiceWithSelector(t=%v)", t)
 }
 
 // Ensure SyncService gracefully handles a missing service. This test also
 // populates another existing service to ensure a clean up process doesn't
 // remove too much.
 func TestSyncServiceMissing(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServiceMissing(t=%v)", t)
 	namespace := metav1.NamespaceDefault
 	client, esController := newController(t, []string{"node-1"}, time.Duration(0))
 
@@ -348,10 +371,12 @@ func TestSyncServiceMissing(t *testing.T) {
 
 	// TriggerTimeTracker should have left the reference to the missing service
 	assert.Contains(t, esController.triggerTimeTracker.ServiceStates, existingServiceKey)
+	logritelog.Default().Printf("<<< Exiting TestSyncServiceMissing(t=%v)", t)
 }
 
 // Ensure SyncService correctly selects Pods.
 func TestSyncServicePodSelection(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServicePodSelection(t=%v)", t)
 	client, esController := newController(t, []string{"node-1"}, time.Duration(0))
 	ns := metav1.NamespaceDefault
 
@@ -375,9 +400,11 @@ func TestSyncServicePodSelection(t *testing.T) {
 	assert.NotEmpty(t, slice.Annotations[v1.EndpointsLastChangeTriggerTime])
 	endpoint := slice.Endpoints[0]
 	assert.EqualValues(t, &v1.ObjectReference{Kind: "Pod", Namespace: ns, Name: pod1.Name}, endpoint.TargetRef)
+	logritelog.Default().Printf("<<< Exiting TestSyncServicePodSelection(t=%v)", t)
 }
 
 func TestSyncServiceEndpointSlicePendingDeletion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServiceEndpointSlicePendingDeletion(t=%v)", t)
 	client, esController := newController(t, []string{"node-1"}, time.Duration(0))
 	ns := metav1.NamespaceDefault
 	serviceName := "testing-1"
@@ -405,6 +432,7 @@ func TestSyncServiceEndpointSlicePendingDeletion(t *testing.T) {
 	}
 	err = esController.endpointSliceStore.Add(endpointSlice)
 	if err != nil {
+	logritelog.Default().Printf("TestSyncServiceEndpointSlicePendingDeletion(t=%v): err → %v", t, err)
 		t.Fatalf("Expected no error adding EndpointSlice: %v", err)
 	}
 	_, err = client.DiscoveryV1().EndpointSlices(ns).Create(context.TODO(), endpointSlice, metav1.CreateOptions{})
@@ -422,10 +450,12 @@ func TestSyncServiceEndpointSlicePendingDeletion(t *testing.T) {
 	if len(client.Actions()) != numActionsBefore {
 		t.Errorf("Expected 0 more actions, got %d", len(client.Actions())-numActionsBefore)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncServiceEndpointSlicePendingDeletion(t=%v)", t)
 }
 
 // Ensure SyncService correctly selects and labels EndpointSlices.
 func TestSyncServiceEndpointSliceLabelSelection(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServiceEndpointSliceLabelSelection(t=%v)", t)
 	client, esController := newController(t, []string{"node-1"}, time.Duration(0))
 	ns := metav1.NamespaceDefault
 	serviceName := "testing-1"
@@ -494,6 +524,7 @@ func TestSyncServiceEndpointSliceLabelSelection(t *testing.T) {
 	for _, endpointSlice := range endpointSlices {
 		err := esController.endpointSliceStore.Add(endpointSlice)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestSyncServiceEndpointSliceLabelSelection(t=%v): %v", t, err)
 			t.Fatalf("Expected no error adding EndpointSlice: %v", err)
 		}
 		_, err = client.DiscoveryV1().EndpointSlices(ns).Create(context.TODO(), endpointSlice, metav1.CreateOptions{})
@@ -517,9 +548,11 @@ func TestSyncServiceEndpointSliceLabelSelection(t *testing.T) {
 
 	// ensure cache mutation has not occurred
 	cmc.Check(t)
+	logritelog.Default().Printf("<<< Exiting TestSyncServiceEndpointSliceLabelSelection(t=%v)", t)
 }
 
 func TestOnEndpointSliceUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOnEndpointSliceUpdate(t=%v)", t)
 	_, esController := newController(t, []string{"node-1"}, time.Duration(0))
 	ns := metav1.NamespaceDefault
 	serviceName := "testing-1"
@@ -548,12 +581,15 @@ func TestOnEndpointSliceUpdate(t *testing.T) {
 		return false, nil
 	})
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestOnEndpointSliceUpdate(t=%v): %v", t, err)
 		t.Fatalf("unexpected error waiting for add to queue")
 	}
 	assert.Equal(t, 1, esController.serviceQueue.Len())
+	logritelog.Default().Printf("<<< Exiting TestOnEndpointSliceUpdate(t=%v)", t)
 }
 
 func TestSyncService(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncService(t=%v)", t)
 	creationTimestamp := metav1.Now()
 	deletionTimestamp := metav1.Now()
 
@@ -1298,6 +1334,7 @@ func TestSyncService(t *testing.T) {
 			err = esController.syncService(logger, fmt.Sprintf("%s/%s", testcase.service.Namespace, testcase.service.Name))
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestSyncService(t=%v): err → %v", t, err)
 			// last action should be to create endpoint slice
 			expectActions(t, client.Actions(), 1, "create", "endpointslices")
 			sliceList, err := client.DiscoveryV1().EndpointSlices(testcase.service.Namespace).List(context.TODO(), metav1.ListOptions{})
@@ -1311,12 +1348,14 @@ func TestSyncService(t *testing.T) {
 			assert.ElementsMatch(t, testcase.expectedEndpoints, slice.Endpoints)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncService(t=%v)", t)
 }
 
 // TestPodAddsBatching verifies that endpoint updates caused by pod addition are batched together.
 // This test uses real time.Sleep, as there is no easy way to mock time in endpoints controller now.
 // TODO(mborsz): Migrate this test to mock clock when possible.
 func TestPodAddsBatching(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodAddsBatching(t=%v)", t)
 	t.Parallel()
 
 	type podAdd struct {
@@ -1421,12 +1460,14 @@ func TestPodAddsBatching(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodAddsBatching(t=%v)", t)
 }
 
 // TestPodUpdatesBatching verifies that endpoint updates caused by pod updates are batched together.
 // This test uses real time.Sleep, as there is no easy way to mock time in endpoints controller now.
 // TODO(mborsz): Migrate this test to mock clock when possible.
 func TestPodUpdatesBatching(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodUpdatesBatching(t=%v)", t)
 	t.Parallel()
 
 	resourceVersion := 1
@@ -1547,6 +1588,7 @@ func TestPodUpdatesBatching(t *testing.T) {
 
 				old, exists, err := esController.podStore.GetByKey(fmt.Sprintf("%s/%s", ns, update.podName))
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in TestPodUpdatesBatching(t=%v): %v", t, err)
 					t.Fatalf("Error while retrieving old value of %q: %v", update.podName, err)
 				}
 				if !exists {
@@ -1570,12 +1612,14 @@ func TestPodUpdatesBatching(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodUpdatesBatching(t=%v)", t)
 }
 
 // TestPodDeleteBatching verifies that endpoint updates caused by pod deletion are batched together.
 // This test uses real time.Sleep, as there is no easy way to mock time in endpoints controller now.
 // TODO(mborsz): Migrate this test to mock clock when possible.
 func TestPodDeleteBatching(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodDeleteBatching(t=%v)", t)
 	t.Parallel()
 
 	type podDelete struct {
@@ -1698,9 +1742,11 @@ func TestPodDeleteBatching(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodDeleteBatching(t=%v)", t)
 }
 
 func TestSyncServiceStaleInformer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSyncServiceStaleInformer(t=%v)", t)
 	testcases := []struct {
 		name                     string
 		informerGenerationNumber int64
@@ -1757,26 +1803,31 @@ func TestSyncServiceStaleInformer(t *testing.T) {
 			}
 			err := esController.endpointSliceStore.Add(epSlice1)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestSyncServiceStaleInformer(t=%v): %v", t, err)
 				t.Fatalf("Expected no error adding EndpointSlice: %v", err)
 			}
 
 			// Create EndpointSlice in the tracker with trackerGenerationNumber
 			epSlice2 := epSlice1.DeepCopy()
 			epSlice2.Generation = testcase.trackerGenerationNumber
+			logritelog.Default().Printf("TestSyncServiceStaleInformer(t=%v): epSlice2.Generation → %v", t, epSlice2.Generation)
 			esController.endpointSliceTracker.Update(epSlice2)
 
 			logger, _ := ktesting.NewTestContext(t)
 			err = esController.syncService(logger, fmt.Sprintf("%s/%s", ns, serviceName))
 			// Check if we got a StaleInformerCache error
+			logritelog.Default().Printf("TestSyncServiceStaleInformer(t=%v): err → %v", t, err)
 			if endpointslicepkg.IsStaleInformerCacheErr(err) != testcase.expectError {
 				t.Fatalf("Expected error because informer cache is outdated")
 			}
 
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSyncServiceStaleInformer(t=%v)", t)
 }
 
 func Test_checkNodeTopologyDistribution(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_checkNodeTopologyDistribution(t=%v)", t)
 	zoneA := "zone-a"
 	zoneB := "zone-b"
 	zoneC := "zone-c"
@@ -1919,11 +1970,13 @@ func Test_checkNodeTopologyDistribution(t *testing.T) {
 				}
 				if nodeInfo.zoneLabel != nil {
 					node.Labels = map[string]string{v1.LabelTopologyZone: *nodeInfo.zoneLabel}
+					logritelog.Default().Printf("Test_checkNodeTopologyDistribution(t=%v): node.Labels → %v", t, node.Labels)
 				}
 				if nodeInfo.ready != nil {
 					status := v1.ConditionFalse
 					if *nodeInfo.ready {
 						status = v1.ConditionTrue
+						logritelog.Default().Printf("Test_checkNodeTopologyDistribution(t=%v): status → %v", t, status)
 					}
 					node.Status.Conditions = []v1.NodeCondition{{
 						Type:   v1.NodeReady,
@@ -1952,9 +2005,11 @@ func Test_checkNodeTopologyDistribution(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_checkNodeTopologyDistribution(t=%v)", t)
 }
 
 func TestUpdateNode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUpdateNode(t=%v)", t)
 	nodeReadyStatus := v1.NodeStatus{
 		Allocatable: map[v1.ResourceName]resource.Quantity{
 			v1.ResourceCPU: resource.MustParse("100m"),
@@ -2019,8 +2074,10 @@ func TestUpdateNode(t *testing.T) {
 
 	updateNode1 := node1.DeepCopy()
 	updateNode1.Labels = map[string]string{v1.LabelTopologyZone: "zone-a"}
+	logritelog.Default().Printf("TestUpdateNode(t=%v): updateNode1.Labels → %v", t, updateNode1.Labels)
 	updateNode2 := node2.DeepCopy()
 	updateNode2.Labels = map[string]string{v1.LabelTopologyZone: "zone-b"}
+	logritelog.Default().Printf("TestUpdateNode(t=%v): updateNode2.Labels → %v", t, updateNode2.Labels)
 
 	// After adding the zone label to the Nodes and calling the event handler updateNode, AddHints should succeed.
 	esController.nodeStore.Update(updateNode1)
@@ -2033,27 +2090,33 @@ func TestUpdateNode(t *testing.T) {
 	_, _, eventsBuilders = esController.topologyCache.AddHints(logger, sliceInfo)
 	require.Len(t, eventsBuilders, 1)
 	assert.Contains(t, eventsBuilders[0].Message, topologycache.TopologyAwareHintsEnabled)
+	logritelog.Default().Printf("<<< Exiting TestUpdateNode(t=%v)", t)
 }
 
 // Test helpers
 func addPods(t *testing.T, esController *endpointSliceController, namespace string, podsCount int) {
+	logritelog.Default().Printf(">>> Entering addPods(t=%v,esController=%v,namespace=%v,podsCount=%v)", t, esController, namespace, podsCount)
 	t.Helper()
 	for i := 0; i < podsCount; i++ {
 		pod := newPod(i, namespace, true, 0, false)
 		esController.podStore.Add(pod)
 	}
+	logritelog.Default().Printf("<<< Exiting addPods(t=%v,esController=%v,namespace=%v,podsCount=%v)", t, esController, namespace, podsCount)
 }
 
 func standardSyncService(t *testing.T, esController *endpointSliceController, namespace, serviceName string) {
+	logritelog.Default().Printf(">>> Entering standardSyncService(t=%v,esController=%v,namespace=%v,serviceName=%v)", t, esController, namespace, serviceName)
 	t.Helper()
 	createService(t, esController, namespace, serviceName)
 
 	logger, _ := ktesting.NewTestContext(t)
 	err := esController.syncService(logger, fmt.Sprintf("%s/%s", namespace, serviceName))
 	require.NoError(t, err, "Expected no error syncing service")
+	logritelog.Default().Printf("<<< Exiting standardSyncService(t=%v,esController=%v,namespace=%v,serviceName=%v)", t, esController, namespace, serviceName)
 }
 
 func createService(t *testing.T, esController *endpointSliceController, namespace, serviceName string) *v1.Service {
+	logritelog.Default().Printf(">>> Entering createService(t=%v,esController=%v,namespace=%v,serviceName=%v)", t, esController, namespace, serviceName)
 	t.Helper()
 	service := &v1.Service{
 		ObjectMeta: metav1.ObjectMeta{
@@ -2071,10 +2134,13 @@ func createService(t *testing.T, esController *endpointSliceController, namespac
 	esController.serviceStore.Add(service)
 	_, err := esController.client.CoreV1().Services(namespace).Create(context.TODO(), service, metav1.CreateOptions{})
 	require.NoError(t, err, "Expected no error creating service")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting createService(t=%v,esController=%v,namespace=%v,serviceName=%v)", t, esController, namespace, serviceName)
 	return service
 }
 
 func expectAction(t *testing.T, actions []k8stesting.Action, index int, verb, resource string) {
+	logritelog.Default().Printf(">>> Entering expectAction(t=%v,actions=%v,index=%v,verb=%v,resource=%v)", t, actions, index, verb, resource)
 	t.Helper()
 	if len(actions) <= index {
 		t.Fatalf("Expected at least %d actions, got %d", index+1, len(actions))
@@ -2088,6 +2154,7 @@ func expectAction(t *testing.T, actions []k8stesting.Action, index int, verb, re
 	if action.GetResource().Resource != resource {
 		t.Errorf("Expected action %d resource to be %s, got %s", index, resource, action.GetResource().Resource)
 	}
+	logritelog.Default().Printf("<<< Exiting expectAction(t=%v,actions=%v,index=%v,verb=%v,resource=%v)", t, actions, index, verb, resource)
 }
 
 // cacheMutationCheck helps ensure that cached objects have not been changed
@@ -2105,20 +2172,26 @@ type cacheObject struct {
 
 // newCacheMutationCheck initializes a cacheMutationCheck with EndpointSlices.
 func newCacheMutationCheck(endpointSlices []*discovery.EndpointSlice) cacheMutationCheck {
+	logritelog.Default().Printf(">>> Entering newCacheMutationCheck(endpointSlices=%v)", endpointSlices)
 	cmc := cacheMutationCheck{}
 	for _, endpointSlice := range endpointSlices {
 		cmc.Add(endpointSlice)
 	}
+	logritelog.Default().Printf("<<< Exiting newCacheMutationCheck(endpointSlices=%v)", endpointSlices)
+	logritelog.Default().Printf(">>> Entering Check(t=%v)", t)
+	logritelog.Default().Printf("<<< Exiting Check(t=%v)", t)
 	return cmc
 }
 
 // Add appends a runtime.Object and a deep copy of that object into the
 // cacheMutationCheck.
 func (cmc *cacheMutationCheck) Add(o runtime.Object) {
+	logritelog.Default().Printf(">>> Entering Add(o=%v)", o)
 	cmc.objects = append(cmc.objects, cacheObject{
 		original: o,
 		deepCopy: o.DeepCopyObject(),
 	})
+	logritelog.Default().Printf("<<< Exiting Add(o=%v)", o)
 }
 
 // Check verifies that no objects in the cacheMutationCheck have been mutated.
@@ -2133,6 +2206,7 @@ func (cmc *cacheMutationCheck) Check(t *testing.T) {
 }
 
 func Test_dropEndpointSlicesPendingDeletion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_dropEndpointSlicesPendingDeletion(t=%v)", t)
 	now := metav1.Now()
 	endpointSlices := []*discovery.EndpointSlice{
 		{
@@ -2187,4 +2261,5 @@ func Test_dropEndpointSlicesPendingDeletion(t *testing.T) {
 	if !reflect.DeepEqual(epSlice3, result[1]) {
 		t.Errorf("EndpointSlice was unexpectedly mutated. Expected: %+v, Mutated: %+v", epSlice3, result[1])
 	}
+	logritelog.Default().Printf("<<< Exiting Test_dropEndpointSlicesPendingDeletion(t=%v)", t)
 }

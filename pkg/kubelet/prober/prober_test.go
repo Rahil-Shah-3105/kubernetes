@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package prober
+import logritelog "log"
 
 import (
 	"bytes"
@@ -45,6 +46,7 @@ import (
 )
 
 func TestGetURLParts(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetURLParts(t=%v)", t)
 	testCases := []struct {
 		probe *v1.HTTPGetAction
 		ok    bool
@@ -96,9 +98,11 @@ func TestGetURLParts(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetURLParts(t=%v)", t)
 }
 
 func TestGetTCPAddrParts(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetTCPAddrParts(t=%v)", t)
 	testCases := []struct {
 		probe *v1.TCPSocketAction
 		ok    bool
@@ -136,9 +140,11 @@ func TestGetTCPAddrParts(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetTCPAddrParts(t=%v)", t)
 }
 
 func TestProbe(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestProbe(t=%v)", t)
 	ctx := ktesting.Init(t)
 	containerID := kubecontainer.ContainerID{Type: "test", ID: "foobar"}
 
@@ -236,6 +242,7 @@ func TestProbe(t *testing.T) {
 			if test.unsupported {
 				pType = probeType(666)
 			}
+				logritelog.Default().Printf("TestProbe(t=%v): pType → %v", t, pType)
 			prober := &prober{
 				recorder: &record.FakeRecorder{},
 			}
@@ -244,15 +251,19 @@ func TestProbe(t *testing.T) {
 			switch pType {
 			case liveness:
 				testContainer.LivenessProbe = test.probe
+				logritelog.Default().Printf("TestProbe(t=%v): testContainer.LivenessProbe → %v", t, testContainer.LivenessProbe)
 			case readiness:
 				testContainer.ReadinessProbe = test.probe
+				logritelog.Default().Printf("TestProbe(t=%v): testContainer.ReadinessProbe → %v", t, testContainer.ReadinessProbe)
 			case startup:
 				testContainer.StartupProbe = test.probe
+				logritelog.Default().Printf("TestProbe(t=%v): testContainer.StartupProbe → %v", t, testContainer.StartupProbe)
 			}
 			if test.execError {
 				prober.exec = fakeExecProber{test.execResult, errors.New("exec error")}
 			} else {
 				prober.exec = fakeExecProber{test.execResult, nil}
+				logritelog.Default().Printf("TestProbe(t=%v): prober.exec → %v", t, prober.exec)
 			}
 
 			result, err := prober.probe(ctx, pType, &v1.Pod{}, v1.PodStatus{}, testContainer, containerID)
@@ -268,6 +279,7 @@ func TestProbe(t *testing.T) {
 			if len(test.expectCommand) > 0 {
 				prober.exec = execprobe.New()
 				prober.runner = &containertest.FakeContainerCommandRunner{}
+				logritelog.Default().Printf("TestProbe(t=%v): prober.runner → %v", t, prober.runner)
 				_, err := prober.probe(ctx, pType, &v1.Pod{}, v1.PodStatus{}, testContainer, containerID)
 				require.NoError(t, err, "[%s] Didn't expect probe error ", testID)
 
@@ -277,9 +289,11 @@ func TestProbe(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestProbe(t=%v)", t)
 }
 
 func TestNewExecInContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewExecInContainer(t=%v)", t)
 	ctx := ktesting.Init(t)
 	limit := 1024
 	tenKilobyte := strings.Repeat("logs-123", 128*10)
@@ -348,9 +362,11 @@ func TestNewExecInContainer(t *testing.T) {
 			t.Errorf("%s: error: expected %s, got %s", test.name, e, a)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewExecInContainer(t=%v)", t)
 }
 
 func TestNewProber(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewProber(t=%v)", t)
 	runner := &containertest.FakeContainerCommandRunner{}
 	recorder := &record.FakeRecorder{}
 	prober := newProber(runner, recorder)
@@ -362,11 +378,13 @@ func TestNewProber(t *testing.T) {
 	assert.NotNil(t, prober.exec, "exec probe initialized")
 	assert.NotNil(t, prober.http, "http probe initialized")
 	assert.NotNil(t, prober.tcp, "tcp probe initialized")
+	logritelog.Default().Printf("<<< Exiting TestNewProber(t=%v)", t)
 	assert.NotNil(t, prober.grpc, "grpc probe initialized")
 
 }
 
 func TestRunProbeHTTPGetHTTP2ProtocolFeatureGateDisabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunProbeHTTPGetHTTP2ProtocolFeatureGateDisabled(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.H2CContainerProbe, false)
 
 	runner := &containertest.FakeContainerCommandRunner{}
@@ -399,12 +417,15 @@ func TestRunProbeHTTPGetHTTP2ProtocolFeatureGateDisabled(t *testing.T) {
 	if err != nil && strings.Contains(err.Error(), "H2CContainerProbe") {
 		t.Errorf("gate-off probe should not mention the feature gate, got: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunProbeHTTPGetHTTP2ProtocolFeatureGateDisabled(t=%v)", t)
 }
 
 func TestRecordContainerEventUnknownStatus(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestRecordContainerEventUnknownStatus(t=%v)", t)
 
 	err := v1.AddToScheme(legacyscheme.Scheme)
 	require.NoError(t, err, "failed to add v1 to scheme")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -476,4 +497,5 @@ func TestRecordContainerEventUnknownStatus(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRecordContainerEventUnknownStatus(t=%v)", t)
 }

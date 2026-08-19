@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package matchconditions
+import logritelog "log"
 
 import (
 	"context"
@@ -43,17 +44,21 @@ type fakeCelFilter struct {
 }
 
 func (f *fakeCelFilter) ForInput(context.Context, *admission.VersionedAttributes, *admissionv1.AdmissionRequest, cel.OptionalVariableBindings, *api.Namespace, int64) ([]cel.EvaluationResult, int64, error) {
+	logritelog.Default().Printf(">>> Entering ForInput(int64=%v)", int64)
 	if f.throwError {
+	logritelog.Default().Printf("<<< Exiting ForInput(int64=%v)", int64)
 		return nil, 0, errors.New("test error")
 	}
 	return f.evaluations, 0, nil
 }
 
 func (f *fakeCelFilter) CompilationErrors() []error {
+	logritelog.Default().Printf(">>> Entering CompilationErrors()")
 	return []error{}
 }
 
 func TestMatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMatch(t=%v)", t)
 	fakeAttr := admission.NewAttributesRecord(nil, nil, schema.GroupVersionKind{}, "default", "foo", schema.GroupVersionResource{}, "", admission.Create, nil, false, nil)
 	fakeVersionedAttr, _ := admission.NewVersionedAttributes(fakeAttr, schema.GroupVersionKind{}, nil)
 	fail := v1.Fail
@@ -357,6 +362,8 @@ func TestMatch(t *testing.T) {
 
 			require.Equal(t, tc.shouldMatch, matchResult.Matches)
 			require.Equal(t, tc.returnedName, matchResult.FailedConditionName)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMatch(t=%v)", t)
 }

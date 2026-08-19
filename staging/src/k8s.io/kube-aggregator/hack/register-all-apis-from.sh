@@ -31,7 +31,9 @@ fi
 dir=$(mktemp -d "${TMPDIR:-/tmp/}$(basename 0).XXXXXXXXXXXX")
 # Register function to be called on EXIT to remove generated binary.
 function cleanup {
+echo ">>> Entering cleanup()" >&2
   rm -rf "${dir}"
+echo "<<< Exiting cleanup()" >&2
 }
 trap cleanup EXIT
 

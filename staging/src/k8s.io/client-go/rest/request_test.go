@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package rest
+import logritelog "log"
 
 import (
 	"bytes"
@@ -66,6 +67,7 @@ import (
 )
 
 func TestNewRequestSetsAccept(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewRequestSetsAccept(t=%v)", t)
 	r := NewRequestWithClient(&url.URL{Path: "/path/"}, "", ClientContentConfig{}, nil).Verb("get")
 	if r.headers.Get("Accept") != "application/json, */*" {
 		t.Errorf("unexpected headers: %#v", r.headers)
@@ -74,9 +76,11 @@ func TestNewRequestSetsAccept(t *testing.T) {
 	if r.headers.Get("Accept") != "application/other, */*" {
 		t.Errorf("unexpected headers: %#v", r.headers)
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewRequestSetsAccept(t=%v)", t)
 }
 
 func clientForFunc(fn clientFunc) *http.Client {
+	logritelog.Default().Printf(">>> Entering clientForFunc(fn=%v)", fn)
 	return &http.Client{
 		Transport: fn,
 	}
@@ -85,10 +89,12 @@ func clientForFunc(fn clientFunc) *http.Client {
 type clientFunc func(req *http.Request) (*http.Response, error)
 
 func (f clientFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	logritelog.Default().Printf(">>> Entering RoundTrip(req=%v)", req)
 	return f(req)
 }
 
 func TestRequestSetsHeaders(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestSetsHeaders(t=%v)", t)
 	server := clientForFunc(func(req *http.Request) (*http.Response, error) {
 		if req.Header.Get("Accept") != "application/other, */*" {
 			t.Errorf("unexpected headers: %#v", req.Header)
@@ -100,6 +106,7 @@ func TestRequestSetsHeaders(t *testing.T) {
 	})
 	config := defaultContentConfig()
 	config.ContentType = "application/other"
+	logritelog.Default().Printf("TestRequestSetsHeaders(t=%v): config.ContentType → %v", t, config.ContentType)
 	r := NewRequestWithClient(&url.URL{Path: "/path"}, "", config, nil).Verb("get")
 	r.c.Client = server
 
@@ -107,9 +114,11 @@ func TestRequestSetsHeaders(t *testing.T) {
 	_ = r.Do(context.Background())
 	_, _ = r.Watch(context.Background())
 	_, _ = r.Stream(context.Background())
+	logritelog.Default().Printf("<<< Exiting TestRequestSetsHeaders(t=%v)", t)
 }
 
 func TestRequestWithErrorWontChange(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWithErrorWontChange(t=%v)", t)
 	gvCopy := v1.SchemeGroupVersion
 	original := Request{
 		err: errors.New("test"),
@@ -133,30 +142,38 @@ func TestRequestWithErrorWontChange(t *testing.T) {
 	if !reflect.DeepEqual(changed, &original) {
 		t.Errorf("expected %#v, got %#v", &original, changed)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestWithErrorWontChange(t=%v)", t)
 }
 
 func TestRequestPreservesBaseTrailingSlash(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestPreservesBaseTrailingSlash(t=%v)", t)
 	r := &Request{c: &RESTClient{base: &url.URL{}}, pathPrefix: "/path/"}
 	if s := r.URL().String(); s != "/path/" {
 		t.Errorf("trailing slash should be preserved: %s", s)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestPreservesBaseTrailingSlash(t=%v)", t)
 }
 
 func TestRequestAbsPathPreservesTrailingSlash(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestAbsPathPreservesTrailingSlash(t=%v)", t)
 	r := (&Request{c: &RESTClient{base: &url.URL{}}}).AbsPath("/foo/")
 	if s := r.URL().String(); s != "/foo/" {
 		t.Errorf("trailing slash should be preserved: %s", s)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestAbsPathPreservesTrailingSlash(t=%v)", t)
 }
 
 func TestRequestAbsPathJoins(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestAbsPathJoins(t=%v)", t)
 	r := (&Request{c: &RESTClient{base: &url.URL{}}}).AbsPath("foo/bar", "baz")
 	if s := r.URL().String(); s != "foo/bar/baz" {
 		t.Errorf("trailing slash should be preserved: %s", s)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestAbsPathJoins(t=%v)", t)
 }
 
 func TestRequestSetsNamespace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestSetsNamespace(t=%v)", t)
 	r := (&Request{
 		c: &RESTClient{base: &url.URL{Path: "/"}},
 	}).Namespace("foo")
@@ -167,9 +184,11 @@ func TestRequestSetsNamespace(t *testing.T) {
 	if s := r.URL().String(); s != "namespaces/foo" {
 		t.Errorf("namespace should be in path: %s", s)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestSetsNamespace(t=%v)", t)
 }
 
 func TestRequestOrdersNamespaceInPath(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestOrdersNamespaceInPath(t=%v)", t)
 	r := (&Request{
 		c:          &RESTClient{base: &url.URL{}},
 		pathPrefix: "/test/",
@@ -177,9 +196,11 @@ func TestRequestOrdersNamespaceInPath(t *testing.T) {
 	if s := r.URL().String(); s != "/test/namespaces/foo/baz/bar" {
 		t.Errorf("namespace should be in order in path: %s", s)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestOrdersNamespaceInPath(t=%v)", t)
 }
 
 func TestRequestOrdersSubResource(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestOrdersSubResource(t=%v)", t)
 	r := (&Request{
 		c:          &RESTClient{base: &url.URL{}},
 		pathPrefix: "/test/",
@@ -187,9 +208,11 @@ func TestRequestOrdersSubResource(t *testing.T) {
 	if s := r.URL().String(); s != "/test/namespaces/foo/baz/bar/a/b/test" {
 		t.Errorf("namespace should be in order in path: %s", s)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestOrdersSubResource(t=%v)", t)
 }
 
 func TestRequestSetTwiceError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestSetTwiceError(t=%v)", t)
 	if (&Request{}).Name("bar").Name("baz").err == nil {
 		t.Errorf("setting name twice should result in error")
 	}
@@ -202,9 +225,11 @@ func TestRequestSetTwiceError(t *testing.T) {
 	if (&Request{}).SubResource("bar").SubResource("baz").err == nil {
 		t.Errorf("setting subresource twice should result in error")
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestSetTwiceError(t=%v)", t)
 }
 
 func TestInvalidSegments(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInvalidSegments(t=%v)", t)
 	invalidSegments := []string{".", "..", "test/segment", "test%2bsegment"}
 	setters := map[string]func(string, *Request){
 		"namespace":   func(s string, r *Request) { r.Namespace(s) },
@@ -221,9 +246,11 @@ func TestInvalidSegments(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestInvalidSegments(t=%v)", t)
 }
 
 func TestRequestParam(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestParam(t=%v)", t)
 	r := (&Request{}).Param("foo", "a")
 	if !reflect.DeepEqual(r.params, url.Values{"foo": []string{"a"}}) {
 		t.Errorf("should have set a param: %#v", r)
@@ -234,9 +261,11 @@ func TestRequestParam(t *testing.T) {
 	if !reflect.DeepEqual(r.params, url.Values{"foo": []string{"a"}, "bar": []string{"1", "2"}}) {
 		t.Errorf("should have set a param: %#v", r)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestParam(t=%v)", t)
 }
 
 func TestRequestVersionedParams(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestVersionedParams(t=%v)", t)
 	r := (&Request{c: &RESTClient{}, contentConfig: ClientContentConfig{GroupVersion: v1.SchemeGroupVersion}}).Param("foo", "a")
 	if !reflect.DeepEqual(r.params, url.Values{"foo": []string{"a"}}) {
 		t.Errorf("should have set a param: %#v", r)
@@ -250,9 +279,11 @@ func TestRequestVersionedParams(t *testing.T) {
 	}) {
 		t.Errorf("should have set a param: %#v", r)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestVersionedParams(t=%v)", t)
 }
 
 func TestRequestVersionedParamsFromListOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestVersionedParamsFromListOptions(t=%v)", t)
 	r := &Request{c: &RESTClient{}, contentConfig: ClientContentConfig{GroupVersion: v1.SchemeGroupVersion}}
 	r.VersionedParams(&metav1.ListOptions{ResourceVersion: "1"}, scheme.ParameterCodec)
 	if !reflect.DeepEqual(r.params, url.Values{
@@ -269,9 +300,11 @@ func TestRequestVersionedParamsFromListOptions(t *testing.T) {
 	}) {
 		t.Errorf("should have set a param: %#v %v", r.params, r.err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestVersionedParamsFromListOptions(t=%v)", t)
 }
 
 func TestRequestVersionedParamsWithInvalidScheme(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestVersionedParamsWithInvalidScheme(t=%v)", t)
 	parameterCodec := runtime.NewParameterCodec(runtime.NewScheme())
 	r := &Request{c: &RESTClient{}, contentConfig: ClientContentConfig{GroupVersion: v1.SchemeGroupVersion}}
 	r.VersionedParams(&v1.PodExecOptions{Stdin: false, Stdout: true},
@@ -280,18 +313,22 @@ func TestRequestVersionedParamsWithInvalidScheme(t *testing.T) {
 	if r.Error() == nil {
 		t.Errorf("should have recorded an error: %#v", r.params)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestVersionedParamsWithInvalidScheme(t=%v)", t)
 }
 
 func TestRequestError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestError(t=%v)", t)
 	// Invalid body, see TestRequestBody()
 	r := (&Request{}).Body([]string{"test"})
 
 	if r.Error() != r.err {
 		t.Errorf("getter should be identical to reference: %#v %#v", r.Error(), r.err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestError(t=%v)", t)
 }
 
 func TestRequestURI(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestURI(t=%v)", t)
 	r := (&Request{c: &RESTClient{base: &url.URL{Path: "/"}}}).Param("foo", "a").Param("bar", "b")
 	r.Prefix("other")
 	r.RequestURI("/test?foo=b&a=b&c=1&c=2")
@@ -301,9 +338,11 @@ func TestRequestURI(t *testing.T) {
 	if !reflect.DeepEqual(r.params, url.Values{"a": []string{"b"}, "foo": []string{"b"}, "c": []string{"1", "2"}}) {
 		t.Errorf("should have set a param, got: %#v", r.params)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestURI(t=%v)", t)
 }
 
 func TestRequestURIContext(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestURIContext(t=%v)", t)
 	r := (&Request{c: &RESTClient{base: &url.URL{Path: "/context"}}}).Param("foo", "a").Param("bar", "b")
 	r.Prefix("other")
 	r.RequestURI("/test?foo=b&a=b&c=1&c=2")
@@ -323,6 +362,7 @@ func TestRequestURIContext(t *testing.T) {
 	if !reflect.DeepEqual(r.params, url.Values{"a": []string{"b"}, "foo": []string{"b"}, "c": []string{"1", "2"}}) {
 		t.Errorf("should have set a param, got: %#v", r.params)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestURIContext(t=%v)", t)
 }
 
 type NotAnAPIObject struct{}
@@ -331,7 +371,9 @@ func (obj NotAnAPIObject) GroupVersionKind() *schema.GroupVersionKind       { re
 func (obj NotAnAPIObject) SetGroupVersionKind(gvk *schema.GroupVersionKind) {}
 
 func defaultContentConfig() ClientContentConfig {
+	logritelog.Default().Printf(">>> Entering defaultContentConfig()")
 	gvCopy := v1.SchemeGroupVersion
+	logritelog.Default().Printf("<<< Exiting defaultContentConfig()")
 	return ClientContentConfig{
 		ContentType:  "application/json",
 		GroupVersion: gvCopy,
@@ -340,6 +382,7 @@ func defaultContentConfig() ClientContentConfig {
 }
 
 func TestRequestBody(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestBody(t=%v)", t)
 	// test unknown type
 	r := (&Request{}).Body([]string{"test"})
 	if r.err == nil || r.body != nil {
@@ -349,6 +392,7 @@ func TestRequestBody(t *testing.T) {
 	// test error set when failing to read file
 	f, err := os.CreateTemp("", "")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestRequestBody(t=%v): %v", t, err)
 		t.Fatalf("unable to create temp file")
 	}
 	defer f.Close()
@@ -363,16 +407,20 @@ func TestRequestBody(t *testing.T) {
 	if r.err == nil || r.body != nil {
 		t.Errorf("should have set err and left body nil: %#v", r)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestBody(t=%v)", t)
 }
 
 func TestResultIntoWithErrReturnsErr(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResultIntoWithErrReturnsErr(t=%v)", t)
 	res := Result{err: errors.New("test")}
 	if err := res.Into(&v1.Pod{}); err != res.err {
 		t.Errorf("should have returned exact error from result")
 	}
+	logritelog.Default().Printf("<<< Exiting TestResultIntoWithErrReturnsErr(t=%v)", t)
 }
 
 func TestResultIntoWithNoBodyReturnsErr(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResultIntoWithNoBodyReturnsErr(t=%v)", t)
 	res := Result{
 		body:    []byte{},
 		decoder: scheme.Codecs.LegacyCodec(v1.SchemeGroupVersion),
@@ -380,9 +428,11 @@ func TestResultIntoWithNoBodyReturnsErr(t *testing.T) {
 	if err := res.Into(&v1.Pod{}); err == nil || !strings.Contains(err.Error(), "0-length") {
 		t.Errorf("should have complained about 0 length body")
 	}
+	logritelog.Default().Printf("<<< Exiting TestResultIntoWithNoBodyReturnsErr(t=%v)", t)
 }
 
 func TestURLTemplate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestURLTemplate(t=%v)", t)
 	uri, _ := url.Parse("http://localhost/some/base/url/path")
 	uriSingleSlash, _ := url.Parse("http://localhost/")
 	testCases := []struct {
@@ -580,9 +630,11 @@ func TestURLTemplate(t *testing.T) {
 			t.Errorf("%d, creating URL template changed request: %s -> %s", i, full.String(), r.URL().String())
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestURLTemplate(t=%v)", t)
 }
 
 func TestTransformResponse(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTransformResponse(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	invalid := []byte("aaaaa")
 	uri, _ := url.Parse("http://localhost")
@@ -657,6 +709,7 @@ func TestTransformResponse(t *testing.T) {
 			t.Errorf("%d: expected created %t, got %t", i, test.Created, created)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestTransformResponse(t=%v)", t)
 }
 
 type renegotiator struct {
@@ -668,21 +721,29 @@ type renegotiator struct {
 }
 
 func (r *renegotiator) Decoder(contentType string, params map[string]string) (runtime.Decoder, error) {
+	logritelog.Default().Printf(">>> Entering Decoder(contentType=%v,params=%v)", contentType, params)
 	r.called = true
 	r.contentType = contentType
+	logritelog.Default().Printf("Decoder(contentType=%v,params=%v): r.contentType → %v", contentType, params, r.contentType)
+	logritelog.Default().Printf("Decoder(contentType=%v,params=%v): r.params → %v", contentType, params, r.params)
+	logritelog.Default().Printf("Decoder(contentType=%v,params=%v): r.called → %v", contentType, params, r.called)
+	logritelog.Default().Printf("<<< Exiting Decoder(contentType=%v,params=%v)", contentType, params)
 	r.params = params
 	return r.decoder, r.err
 }
 
 func (r *renegotiator) Encoder(contentType string, params map[string]string) (runtime.Encoder, error) {
+	logritelog.Default().Printf(">>> Entering Encoder(contentType=%v,params=%v)", contentType, params)
 	return nil, fmt.Errorf("UNIMPLEMENTED")
 }
 
 func (r *renegotiator) StreamDecoder(contentType string, params map[string]string) (runtime.Decoder, runtime.Serializer, runtime.Framer, error) {
+	logritelog.Default().Printf(">>> Entering StreamDecoder(contentType=%v,params=%v)", contentType, params)
 	return nil, nil, nil, fmt.Errorf("UNIMPLEMENTED")
 }
 
 func TestTransformResponseNegotiate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTransformResponseNegotiate(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	invalid := []byte("aaaaa")
 	uri, _ := url.Parse("http://localhost")
@@ -788,11 +849,13 @@ func TestTransformResponseNegotiate(t *testing.T) {
 	for i, test := range testCases {
 		contentConfig := defaultContentConfig()
 		contentConfig.ContentType = test.ContentType
+		logritelog.Default().Printf("TestTransformResponseNegotiate(t=%v): contentConfig.ContentType → %v", t, contentConfig.ContentType)
 		negotiator := &renegotiator{
 			decoder: test.Decoder,
 			err:     test.NegotiateErr,
 		}
 		contentConfig.Negotiator = negotiator
+		logritelog.Default().Printf("TestTransformResponseNegotiate(t=%v): contentConfig.Negotiator → %v", t, contentConfig.Negotiator)
 		r := NewRequestWithClient(uri, "", contentConfig, nil)
 		if test.Response.Body == nil {
 			test.Response.Body = io.NopCloser(bytes.NewReader([]byte{}))
@@ -826,9 +889,11 @@ func TestTransformResponseNegotiate(t *testing.T) {
 			t.Errorf("%d: unexpected content type: %s", i, negotiator.contentType)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestTransformResponseNegotiate(t=%v)", t)
 }
 
 func TestTransformUnstructuredError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTransformUnstructuredError(t=%v)", t)
 	testCases := []struct {
 		Req *http.Request
 		Res *http.Response
@@ -970,9 +1035,11 @@ func TestTransformUnstructuredError(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestTransformUnstructuredError(t=%v)", t)
 }
 
 func TestRequestWatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWatch(t=%v)", t)
 	testCases := []struct {
 		name             string
 		Request          *Request
@@ -1238,9 +1305,11 @@ func TestRequestWatch(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestWatch(t=%v)", t)
 }
 
 func TestRequestStream(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestStream(t=%v)", t)
 	testCases := []struct {
 		name             string
 		Request          *Request
@@ -1432,9 +1501,11 @@ func TestRequestStream(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestStream(t=%v)", t)
 }
 
 func TestRequestDo(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestDo(t=%v)", t)
 	testCases := []struct {
 		Request *Request
 		Err     bool
@@ -1471,9 +1542,11 @@ func TestRequestDo(t *testing.T) {
 			t.Errorf("%d: body should be nil when error is returned", i)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestDo(t=%v)", t)
 }
 
 func TestDoRequestNewWay(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoRequestNewWay(t=%v)", t)
 	reqBody := "request body"
 	expectedObj := &v1.Service{Spec: v1.ServiceSpec{Ports: []v1.ServicePort{{
 		Protocol:   "TCP",
@@ -1507,10 +1580,12 @@ func TestDoRequestNewWay(t *testing.T) {
 	requestURL := defaultResourcePathWithPrefix("foo/bar", "", "", "baz")
 	requestURL += "?timeout=1s"
 	fakeHandler.ValidateRequest(t, requestURL, "POST", &reqBody)
+	logritelog.Default().Printf("<<< Exiting TestDoRequestNewWay(t=%v)", t)
 }
 
 // This test assumes that the client implementation backs off exponentially, for an individual request.
 func TestBackoffLifecycle(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBackoffLifecycle(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 	count := 0
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -1560,6 +1635,7 @@ func TestBackoffLifecycle(t *testing.T) {
 			t.Errorf("CalculatedBackoff not honored by clock: Expected time of %v, but got %v ", thisBackoff, elapsed)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestBackoffLifecycle(t=%v)", t)
 }
 
 type stepClockDuringSleep struct {
@@ -1571,6 +1647,7 @@ type stepClockDuringSleep struct {
 // that is sleeping, the fake clock advances by exactly the duration that
 // it is sleeping for.
 func (s stepClockDuringSleep) SleepWithContext(ctx context.Context, d time.Duration) {
+	logritelog.Default().Printf(">>> Entering SleepWithContext(ctx=%v,d=%v)", ctx, d)
 	// This code is sensitive to both the implementation of
 	// URLBackoff.SleepWithContext and of FakeClock.NewTimer:
 	// - SleepWithContext must be a no-op when the duration is zero
@@ -1593,6 +1670,7 @@ func (s stepClockDuringSleep) SleepWithContext(ctx context.Context, d time.Durat
 		}()
 	}
 	s.BackoffManagerWithContext.SleepWithContext(ctx, d)
+	logritelog.Default().Printf("<<< Exiting SleepWithContext(ctx=%v,d=%v)", ctx, d)
 }
 
 type testBackoffManager struct {
@@ -1604,6 +1682,8 @@ func (b *testBackoffManager) UpdateBackoffWithContext(ctx context.Context, actua
 
 func (b *testBackoffManager) CalculateBackoffWithContext(ctx context.Context, actualURL *url.URL) time.Duration {
 	return time.Duration(0)
+	logritelog.Default().Printf(">>> Entering CalculateBackoffWithContext(ctx=%v,actualURL=%v)", ctx, actualURL)
+	logritelog.Default().Printf("<<< Exiting CalculateBackoffWithContext(ctx=%v,actualURL=%v)", ctx, actualURL)
 }
 
 func (b *testBackoffManager) SleepWithContext(ctx context.Context, d time.Duration) {
@@ -1611,6 +1691,7 @@ func (b *testBackoffManager) SleepWithContext(ctx context.Context, d time.Durati
 }
 
 func TestCheckRetryClosesBody(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckRetryClosesBody(t=%v)", t)
 	count := 0
 	ch := make(chan struct{})
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -1649,9 +1730,11 @@ func TestCheckRetryClosesBody(t *testing.T) {
 	if !reflect.DeepEqual(backoff.sleeps, expectedSleeps) {
 		t.Errorf("unexpected sleeps, expected: %v, got: %v", expectedSleeps, backoff.sleeps)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCheckRetryClosesBody(t=%v)", t)
 }
 
 func TestConnectionResetByPeerIsRetried(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConnectionResetByPeerIsRetried(t=%v)", t)
 	count := 0
 	backoff := &testBackoffManager{}
 	req := &Request{
@@ -1684,9 +1767,11 @@ func TestConnectionResetByPeerIsRetried(t *testing.T) {
 	if len(backoff.sleeps) != 3 {
 		t.Errorf("Expected 3 backoff.Sleep, got: %d", len(backoff.sleeps))
 	}
+	logritelog.Default().Printf("<<< Exiting TestConnectionResetByPeerIsRetried(t=%v)", t)
 }
 
 func TestCheckRetryHandles429And5xx(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckRetryHandles429And5xx(t=%v)", t)
 	count := 0
 	ch := make(chan struct{})
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -1723,9 +1808,11 @@ func TestCheckRetryHandles429And5xx(t *testing.T) {
 	if count != 4 {
 		t.Errorf("unexpected retries: %d", count)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCheckRetryHandles429And5xx(t=%v)", t)
 }
 
 func BenchmarkCheckRetryClosesBody(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkCheckRetryClosesBody(b=%v)", b)
 	count := 0
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		count++
@@ -1748,6 +1835,7 @@ func BenchmarkCheckRetryClosesBody(b *testing.B) {
 			Timeout(time.Second).
 			Body([]byte(strings.Repeat("abcd", 1000))))
 	}
+			logritelog.Default().Printf("BenchmarkCheckRetryClosesBody(b=%v): requests → %v", b, requests)
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -1755,9 +1843,11 @@ func BenchmarkCheckRetryClosesBody(b *testing.B) {
 			b.Fatalf("Unexpected error (%d/%d): %v", i, b.N, err)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkCheckRetryClosesBody(b=%v)", b)
 }
 
 func TestDoRequestNewWayReader(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoRequestNewWayReader(t=%v)", t)
 	reqObj := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}
 	reqBodyExpected, _ := runtime.Encode(scheme.Codecs.LegacyCodec(v1.SchemeGroupVersion), reqObj)
 	expectedObj := &v1.Service{Spec: v1.ServiceSpec{Ports: []v1.ServicePort{{
@@ -1794,9 +1884,11 @@ func TestDoRequestNewWayReader(t *testing.T) {
 	requestURL := defaultResourcePathWithPrefix("foo", "bar", "", "baz")
 	requestURL += "?timeout=1s"
 	fakeHandler.ValidateRequest(t, requestURL, "POST", &tmpStr)
+	logritelog.Default().Printf("<<< Exiting TestDoRequestNewWayReader(t=%v)", t)
 }
 
 func TestDoRequestNewWayObj(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoRequestNewWayObj(t=%v)", t)
 	reqObj := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}
 	reqBodyExpected, _ := runtime.Encode(scheme.Codecs.LegacyCodec(v1.SchemeGroupVersion), reqObj)
 	expectedObj := &v1.Service{Spec: v1.ServiceSpec{Ports: []v1.ServicePort{{
@@ -1833,9 +1925,11 @@ func TestDoRequestNewWayObj(t *testing.T) {
 	requestURL := defaultResourcePathWithPrefix("", "foo", "", "bar/baz")
 	requestURL += "?timeout=1s"
 	fakeHandler.ValidateRequest(t, requestURL, "POST", &tmpStr)
+	logritelog.Default().Printf("<<< Exiting TestDoRequestNewWayObj(t=%v)", t)
 }
 
 func TestDoRequestNewWayFile(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoRequestNewWayFile(t=%v)", t)
 	reqObj := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}
 	reqBodyExpected, err := runtime.Encode(scheme.Codecs.LegacyCodec(v1.SchemeGroupVersion), reqObj)
 	if err != nil {
@@ -1890,9 +1984,11 @@ func TestDoRequestNewWayFile(t *testing.T) {
 	requestURL := defaultResourcePathWithPrefix("foo/bar/baz", "", "", "")
 	requestURL += "?timeout=1s"
 	fakeHandler.ValidateRequest(t, requestURL, "POST", &tmpStr)
+	logritelog.Default().Printf("<<< Exiting TestDoRequestNewWayFile(t=%v)", t)
 }
 
 func TestWasCreated(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWasCreated(t=%v)", t)
 	reqObj := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}
 	reqBodyExpected, err := runtime.Encode(scheme.Codecs.LegacyCodec(v1.SchemeGroupVersion), reqObj)
 	if err != nil {
@@ -1936,9 +2032,11 @@ func TestWasCreated(t *testing.T) {
 	requestURL := defaultResourcePathWithPrefix("foo/bar/baz", "", "", "")
 	requestURL += "?timeout=1s"
 	fakeHandler.ValidateRequest(t, requestURL, "PUT", &tmpStr)
+	logritelog.Default().Printf("<<< Exiting TestWasCreated(t=%v)", t)
 }
 
 func TestVerbs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestVerbs(t=%v)", t)
 	c := testRESTClient(t, nil)
 	if r := c.Post(); r.verb != "POST" {
 		t.Errorf("Post verb is wrong")
@@ -1952,9 +2050,11 @@ func TestVerbs(t *testing.T) {
 	if r := c.Delete(); r.verb != "DELETE" {
 		t.Errorf("Delete verb is wrong")
 	}
+	logritelog.Default().Printf("<<< Exiting TestVerbs(t=%v)", t)
 }
 
 func TestAbsPath(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAbsPath(t=%v)", t)
 	for i, tc := range []struct {
 		configPrefix   string
 		resourcePrefix string
@@ -1987,9 +2087,11 @@ func TestAbsPath(t *testing.T) {
 			t.Errorf("test case %d failed, unexpected path: %q, expected %q", i, r.pathPrefix, tc.wantsAbsPath)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestAbsPath(t=%v)", t)
 }
 
 func TestUnacceptableParamNames(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnacceptableParamNames(t=%v)", t)
 	table := []struct {
 		name          string
 		testVal       string
@@ -2006,9 +2108,11 @@ func TestUnacceptableParamNames(t *testing.T) {
 			t.Errorf("expected %v, got %v (%v)", e, a, r.err)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnacceptableParamNames(t=%v)", t)
 }
 
 func TestBody(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBody(t=%v)", t)
 	const data = "test payload"
 
 	obj := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}
@@ -2072,9 +2176,11 @@ func TestBody(t *testing.T) {
 			t.Errorf("%d: req.Body = %q; want %q", i, body, tt.expected)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestBody(t=%v)", t)
 }
 
 func TestWatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatch(t=%v)", t)
 	tests := []struct {
 		name       string
 		maxRetries int
@@ -2157,9 +2263,11 @@ func TestWatch(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatch(t=%v)", t)
 }
 
 func TestWatchNonDefaultContentType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchNonDefaultContentType(t=%v)", t)
 	var table = []struct {
 		t   watch.EventType
 		obj runtime.Object
@@ -2194,6 +2302,7 @@ func TestWatchNonDefaultContentType(t *testing.T) {
 	// set the default content type to protobuf so that we test falling back to JSON serialization
 	contentConfig := defaultContentConfig()
 	contentConfig.ContentType = "application/vnd.kubernetes.protobuf"
+	logritelog.Default().Printf("TestWatchNonDefaultContentType(t=%v): contentConfig.ContentType → %v", t, contentConfig.ContentType)
 	s := testRESTClientWithConfig(t, testServer, contentConfig)
 	watching, err := s.Get().Prefix("path/to/watch/thing").Watch(context.Background())
 	if err != nil {
@@ -2217,9 +2326,11 @@ func TestWatchNonDefaultContentType(t *testing.T) {
 	if ok {
 		t.Fatal("Unexpected non-close")
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatchNonDefaultContentType(t=%v)", t)
 }
 
 func TestWatchUnknownContentType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchUnknownContentType(t=%v)", t)
 	var table = []struct {
 		t   watch.EventType
 		obj runtime.Object
@@ -2256,9 +2367,11 @@ func TestWatchUnknownContentType(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Expected to fail due to lack of known stream serialization for content type")
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatchUnknownContentType(t=%v)", t)
 }
 
 func TestStream(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStream(t=%v)", t)
 	expectedBody := "expected body"
 
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2286,15 +2399,18 @@ func TestStream(t *testing.T) {
 	if expectedBody != resultBody {
 		t.Errorf("Expected %s, got %s", expectedBody, resultBody)
 	}
+	logritelog.Default().Printf("<<< Exiting TestStream(t=%v)", t)
 }
 
 func testRESTClientWithConfig(t testing.TB, srv *httptest.Server, contentConfig ClientContentConfig) *RESTClient {
+	logritelog.Default().Printf(">>> Entering testRESTClientWithConfig(t=%v,srv=%v,contentConfig=%v)", t, srv, contentConfig)
 	base, _ := url.Parse("http://localhost")
 	var c *http.Client
 	if srv != nil {
 		var err error
 		base, err = url.Parse(srv.URL)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in testRESTClientWithConfig(t=%v,srv=%v,contentConfig=%v): %v", t, srv, contentConfig, err)
 			t.Fatalf("failed to parse test URL: %v", err)
 		}
 		c = srv.Client()
@@ -2304,16 +2420,20 @@ func testRESTClientWithConfig(t testing.TB, srv *httptest.Server, contentConfig 
 	if err != nil {
 		t.Fatalf("failed to create a client: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting testRESTClientWithConfig(t=%v,srv=%v,contentConfig=%v)", t, srv, contentConfig)
 	return client
 
 }
 
 func testRESTClient(t testing.TB, srv *httptest.Server) *RESTClient {
+	logritelog.Default().Printf(">>> Entering testRESTClient(t=%v,srv=%v)", t, srv)
 	contentConfig := defaultContentConfig()
+	logritelog.Default().Printf("<<< Exiting testRESTClient(t=%v,srv=%v)", t, srv)
 	return testRESTClientWithConfig(t, srv, contentConfig)
 }
 
 func TestDoContext(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoContext(t=%v)", t)
 	receivedCh := make(chan struct{})
 	block := make(chan struct{})
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -2327,6 +2447,7 @@ func TestDoContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	logritelog.Default().Printf("<<< Exiting TestDoContext(t=%v)", t)
 	go func() {
 		<-receivedCh
 		cancel()
@@ -2342,18 +2463,23 @@ func TestDoContext(t *testing.T) {
 }
 
 func buildString(length int) string {
+	logritelog.Default().Printf(">>> Entering buildString(length=%v)", length)
 	s := make([]byte, length)
 	for i := range s {
 		s[i] = 'a'
 	}
+	logritelog.Default().Printf("<<< Exiting buildString(length=%v)", length)
 	return string(s)
 }
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	klog.InitFlags(nil)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 func TestTruncateBody(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTruncateBody(t=%v)", t)
 	tests := []struct {
 		body  string
 		want  string
@@ -2411,11 +2537,14 @@ func TestTruncateBody(t *testing.T) {
 		}
 	}
 	flag.Set("v", l.String())
+	logritelog.Default().Printf("<<< Exiting TestTruncateBody(t=%v)", t)
 }
 
 func defaultResourcePathWithPrefix(prefix, resource, namespace, name string) string {
+	logritelog.Default().Printf(">>> Entering defaultResourcePathWithPrefix(prefix=%v,resource=%v,namespace=%v,name=%v)", prefix, resource, namespace, name)
 	var path string
 	path = "/api/" + v1.SchemeGroupVersion.Version
+	logritelog.Default().Printf("defaultResourcePathWithPrefix(prefix=%v,resource=%v,namespace=%v,name=%v): path → %v", prefix, resource, namespace, name, path)
 
 	if prefix != "" {
 		path = path + "/" + prefix
@@ -2431,10 +2560,12 @@ func defaultResourcePathWithPrefix(prefix, resource, namespace, name string) str
 	if name != "" {
 		path = path + "/" + name
 	}
+	logritelog.Default().Printf("<<< Exiting defaultResourcePathWithPrefix(prefix=%v,resource=%v,namespace=%v,name=%v)", prefix, resource, namespace, name)
 	return path
 }
 
 func TestRequestPreflightCheck(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestPreflightCheck(t=%v)", t)
 	for _, tt := range []struct {
 		name         string
 		verbs        []string
@@ -2495,12 +2626,15 @@ func TestRequestPreflightCheck(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestPreflightCheck(t=%v)", t)
 }
 
 func TestThrottledLogger(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestThrottledLogger(t=%v)", t)
 	logger := klog.Background()
 	now := time.Now()
 	oldClock := globalThrottledLogger.clock
+	logritelog.Default().Printf("<<< Exiting TestThrottledLogger(t=%v)", t)
 	defer func() {
 		globalThrottledLogger.clock = oldClock
 	}()
@@ -2530,6 +2664,7 @@ func TestThrottledLogger(t *testing.T) {
 }
 
 func TestRequestMaxRetries(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestMaxRetries(t=%v)", t)
 	successAtNthCalls := 1
 	actualCalls := 0
 	retryOneTimeHandler := func(w http.ResponseWriter, req *http.Request) {
@@ -2586,6 +2721,7 @@ func TestRequestMaxRetries(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestMaxRetries(t=%v)", t)
 }
 
 type responseErr struct {
@@ -2608,13 +2744,18 @@ type count struct {
 }
 
 func (c *count) close() {
+	logritelog.Default().Printf(">>> Entering close()")
 	c.lock.Lock()
 	defer c.lock.Unlock()
 	c.closes++
+	logritelog.Default().Printf(">>> Entering Close()")
+	logritelog.Default().Printf("<<< Exiting Close()")
 }
 func (c *count) getCloseCount() int {
+	logritelog.Default().Printf(">>> Entering getCloseCount()")
 	c.lock.Lock()
 	defer c.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting getCloseCount()")
 	return c.closes
 }
 
@@ -2625,14 +2766,17 @@ type readTracker struct {
 }
 
 func (r *readTracker) Seek(offset int64, whence int) (int64, error) {
+	logritelog.Default().Printf(">>> Entering Seek(offset=%v,whence=%v)", offset, whence)
 	if seeker, ok := r.delegated.(io.Seeker); ok {
 		r.count.seeks = append(r.count.seeks, seek{offset: offset, whence: whence})
+	logritelog.Default().Printf("<<< Exiting Seek(offset=%v,whence=%v)", offset, whence)
 		return seeker.Seek(offset, whence)
 	}
 	return 0, io.EOF
 }
 
 func (r *readTracker) Read(p []byte) (n int, err error) {
+	logritelog.Default().Printf(">>> Entering Read(p=%v)", p)
 	return r.delegated.Read(p)
 }
 
@@ -2645,12 +2789,14 @@ func (r *readTracker) Close() error {
 }
 
 func newReadTracker(count *count) *readTracker {
+	logritelog.Default().Printf(">>> Entering newReadTracker(count=%v)", count)
 	return &readTracker{
 		count: count,
 	}
 }
 
 func newCount() *count {
+	logritelog.Default().Printf(">>> Entering newCount()")
 	return &count{
 		closes: 0,
 		seeks:  make([]seek, 0),
@@ -2663,7 +2809,9 @@ func (rs readSeeker) Read([]byte) (int, error)       { return 0, rs.err }
 func (rs readSeeker) Seek(int64, int) (int64, error) { return 0, rs.err }
 
 func unWrap(err error) error {
+	logritelog.Default().Printf(">>> Entering unWrap(err=%v)", err)
 	if uerr, ok := err.(*url.Error); ok {
+	logritelog.Default().Printf("<<< Exiting unWrap(err=%v)", err)
 		return uerr.Err
 	}
 	return err
@@ -2680,6 +2828,7 @@ func (n *noSleepBackOff) Sleep(d time.Duration) {}
 func (n *noSleepBackOff) SleepWithContext(ctx context.Context, d time.Duration) {}
 
 func TestRequestWithRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWithRetry(t=%v)", t)
 	tests := []struct {
 		name                         string
 		body                         io.Reader
@@ -2782,28 +2931,36 @@ func TestRequestWithRetry(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestWithRetry(t=%v)", t)
 }
 
 func TestRequestDoWithRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestDoWithRetry(t=%v)", t)
 	testRequestWithRetry(t, "Do", func(ctx context.Context, r *Request) {
 		r.Do(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestDoWithRetry(t=%v)", t)
 }
 
 func TestRequestDoRawWithRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestDoRawWithRetry(t=%v)", t)
 	// both request.Do and request.DoRaw have the same behavior and expectations
 	testRequestWithRetry(t, "Do", func(ctx context.Context, r *Request) {
 		r.DoRaw(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestDoRawWithRetry(t=%v)", t)
 }
 
 func TestRequestStreamWithRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestStreamWithRetry(t=%v)", t)
 	testRequestWithRetry(t, "Stream", func(ctx context.Context, r *Request) {
 		r.Stream(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestStreamWithRetry(t=%v)", t)
 }
 
 func TestRequestWatchWithRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWatchWithRetry(t=%v)", t)
 	testRequestWithRetry(t, "Watch", func(ctx context.Context, r *Request) {
 		w, err := r.Watch(ctx)
 		if err == nil {
@@ -2816,22 +2973,28 @@ func TestRequestWatchWithRetry(t *testing.T) {
 			<-w.ResultChan()
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestWatchWithRetry(t=%v)", t)
 }
 
 func TestRequestDoRetryWithRateLimiterBackoffAndMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestDoRetryWithRateLimiterBackoffAndMetrics(t=%v)", t)
 	// both request.Do and request.DoRaw have the same behavior and expectations
 	testRetryWithRateLimiterBackoffAndMetrics(t, "Do", func(ctx context.Context, r *Request) {
 		r.DoRaw(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestDoRetryWithRateLimiterBackoffAndMetrics(t=%v)", t)
 }
 
 func TestRequestStreamRetryWithRateLimiterBackoffAndMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestStreamRetryWithRateLimiterBackoffAndMetrics(t=%v)", t)
 	testRetryWithRateLimiterBackoffAndMetrics(t, "Stream", func(ctx context.Context, r *Request) {
 		r.Stream(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestStreamRetryWithRateLimiterBackoffAndMetrics(t=%v)", t)
 }
 
 func TestRequestWatchRetryWithRateLimiterBackoffAndMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWatchRetryWithRateLimiterBackoffAndMetrics(t=%v)", t)
 	testRetryWithRateLimiterBackoffAndMetrics(t, "Watch", func(ctx context.Context, r *Request) {
 		w, err := r.Watch(ctx)
 		if err == nil {
@@ -2844,22 +3007,28 @@ func TestRequestWatchRetryWithRateLimiterBackoffAndMetrics(t *testing.T) {
 			<-w.ResultChan()
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestWatchRetryWithRateLimiterBackoffAndMetrics(t=%v)", t)
 }
 
 func TestRequestDoWithRetryInvokeOrder(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestDoWithRetryInvokeOrder(t=%v)", t)
 	// both request.Do and request.DoRaw have the same behavior and expectations
 	testWithRetryInvokeOrder(t, "Do", func(ctx context.Context, r *Request) {
 		r.DoRaw(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestDoWithRetryInvokeOrder(t=%v)", t)
 }
 
 func TestRequestStreamWithRetryInvokeOrder(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestStreamWithRetryInvokeOrder(t=%v)", t)
 	testWithRetryInvokeOrder(t, "Stream", func(ctx context.Context, r *Request) {
 		r.Stream(ctx)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestStreamWithRetryInvokeOrder(t=%v)", t)
 }
 
 func TestRequestWatchWithRetryInvokeOrder(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWatchWithRetryInvokeOrder(t=%v)", t)
 	testWithRetryInvokeOrder(t, "Watch", func(ctx context.Context, r *Request) {
 		w, err := r.Watch(ctx)
 		if err == nil {
@@ -2872,9 +3041,11 @@ func TestRequestWatchWithRetryInvokeOrder(t *testing.T) {
 			<-w.ResultChan()
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestWatchWithRetryInvokeOrder(t=%v)", t)
 }
 
 func TestRequestWatchWithWrapPreviousError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWatchWithWrapPreviousError(t=%v)", t)
 	testWithWrapPreviousError(t, func(ctx context.Context, r *Request) error {
 		w, err := r.Watch(ctx)
 		if err == nil {
@@ -2886,19 +3057,23 @@ func TestRequestWatchWithWrapPreviousError(t *testing.T) {
 			// body of the response object, we need to wait here to avoid race condition.
 			<-w.ResultChan()
 		}
+	logritelog.Default().Printf("<<< Exiting TestRequestWatchWithWrapPreviousError(t=%v)", t)
 		return err
 	})
 }
 
 func TestRequestDoWithWrapPreviousError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestDoWithWrapPreviousError(t=%v)", t)
 	// both request.Do and request.DoRaw have the same behavior and expectations
 	testWithWrapPreviousError(t, func(ctx context.Context, r *Request) error {
 		result := r.Do(ctx)
+	logritelog.Default().Printf("<<< Exiting TestRequestDoWithWrapPreviousError(t=%v)", t)
 		return result.err
 	})
 }
 
 func testRequestWithRetry(t *testing.T, key string, doFunc func(ctx context.Context, r *Request)) {
+	logritelog.Default().Printf(">>> Entering testRequestWithRetry(t=%v,key=%v,doFunc=%v)", t, key, doFunc)
 	type expected struct {
 		attempts  int
 		reqCount  *count
@@ -3010,6 +3185,7 @@ func testRequestWithRetry(t *testing.T, key string, doFunc func(ctx context.Cont
 			respCountGot := newCount()
 			responseRecorder := newReadTracker(respCountGot)
 			var attempts int
+			logritelog.Default().Printf("<<< Exiting testRequestWithRetry(t=%v,key=%v,doFunc=%v)", t, key, doFunc)
 			client := clientForFunc(func(req *http.Request) (*http.Response, error) {
 				defer func() {
 					attempts++
@@ -3075,7 +3251,9 @@ type withRateLimiterBackoffManagerAndMetrics struct {
 }
 
 func (lb *withRateLimiterBackoffManagerAndMetrics) Wait(ctx context.Context) error {
+	logritelog.Default().Printf(">>> Entering Wait(ctx=%v)", ctx)
 	lb.invokeOrderGot = append(lb.invokeOrderGot, "RateLimiter.Wait")
+	logritelog.Default().Printf("<<< Exiting Wait(ctx=%v)", ctx)
 	return nil
 }
 
@@ -3088,7 +3266,9 @@ func (lb *withRateLimiterBackoffManagerAndMetrics) CalculateBackoffWithContext(c
 }
 
 func (lb *withRateLimiterBackoffManagerAndMetrics) UpdateBackoffWithContext(ctx context.Context, actualURL *url.URL, err error, responseCode int) {
+	logritelog.Default().Printf(">>> Entering UpdateBackoffWithContext(ctx=%v,actualURL=%v,err=%v,responseCode=%v)", ctx, actualURL, err, responseCode)
 	lb.invokeOrderGot = append(lb.invokeOrderGot, "BackoffManager.UpdateBackoff")
+	logritelog.Default().Printf("<<< Exiting UpdateBackoffWithContext(ctx=%v,actualURL=%v,err=%v,responseCode=%v)", ctx, actualURL, err, responseCode)
 }
 
 func (lb *withRateLimiterBackoffManagerAndMetrics) SleepWithContext(ctx context.Context, d time.Duration) {
@@ -3097,26 +3277,33 @@ func (lb *withRateLimiterBackoffManagerAndMetrics) SleepWithContext(ctx context.
 }
 
 func (lb *withRateLimiterBackoffManagerAndMetrics) Increment(ctx context.Context, code, _, _ string) {
+	logritelog.Default().Printf(">>> Entering Increment(ctx=%v,code=%v)", ctx, code)
 	// we are interested in the request context that is marked by this test
 	if marked, ok := ctx.Value(retryTestKey).(bool); ok && marked {
 		lb.invokeOrderGot = append(lb.invokeOrderGot, "RequestResult.Increment")
 		lb.statusCodesGot = append(lb.statusCodesGot, code)
 	}
+	logritelog.Default().Printf("<<< Exiting Increment(ctx=%v,code=%v)", ctx, code)
 }
 
 func (lb *withRateLimiterBackoffManagerAndMetrics) IncrementRetry(ctx context.Context, code, _, _ string) {
+	logritelog.Default().Printf(">>> Entering IncrementRetry(ctx=%v,code=%v)", ctx, code)
 	// we are interested in the request context that is marked by this test
 	if marked, ok := ctx.Value(retryTestKey).(bool); ok && marked {
 		lb.invokeOrderGot = append(lb.invokeOrderGot, "RequestRetry.IncrementRetry")
 		lb.statusCodesGot = append(lb.statusCodesGot, code)
 	}
+	logritelog.Default().Printf("<<< Exiting IncrementRetry(ctx=%v,code=%v)", ctx, code)
 }
 
 func (lb *withRateLimiterBackoffManagerAndMetrics) Do() {
+	logritelog.Default().Printf(">>> Entering Do()")
 	lb.invokeOrderGot = append(lb.invokeOrderGot, "Client.Do")
+	logritelog.Default().Printf("<<< Exiting Do()")
 }
 
 func testRetryWithRateLimiterBackoffAndMetrics(t *testing.T, key string, doFunc func(ctx context.Context, r *Request)) {
+	logritelog.Default().Printf(">>> Entering testRetryWithRateLimiterBackoffAndMetrics(t=%v,key=%v,doFunc=%v)", t, key, doFunc)
 	type expected struct {
 		attempts    int
 		order       []string
@@ -3283,6 +3470,9 @@ func testRetryWithRateLimiterBackoffAndMetrics(t *testing.T, key string, doFunc 
 			oldRequestResult := metrics.RequestResult
 			oldRequestRetry := metrics.RequestRetry
 			metrics.RequestResult = interceptor
+			logritelog.Default().Printf("testRetryWithRateLimiterBackoffAndMetrics(t=%v,key=%v,doFunc=%v): metrics.RequestResult → %v", t, key, doFunc, metrics.RequestResult)
+			logritelog.Default().Printf("testRetryWithRateLimiterBackoffAndMetrics(t=%v,key=%v,doFunc=%v): metrics.RequestRetry → %v", t, key, doFunc, metrics.RequestRetry)
+			logritelog.Default().Printf("<<< Exiting testRetryWithRateLimiterBackoffAndMetrics(t=%v,key=%v,doFunc=%v)", t, key, doFunc)
 			metrics.RequestRetry = interceptor
 			defer func() {
 				metrics.RequestResult = oldRequestResult
@@ -3359,18 +3549,24 @@ type retryInterceptor struct {
 }
 
 func (ri *retryInterceptor) IsNextRetry(ctx context.Context, restReq *Request, httpReq *http.Request, resp *http.Response, err error, f IsRetryableErrorFunc) bool {
+	logritelog.Default().Printf(">>> Entering IsNextRetry(ctx=%v,restReq=%v,httpReq=%v,resp=%v,err=%v,f=%v)", ctx, restReq, httpReq, resp, err, f)
 	ri.invokeOrderGot = append(ri.invokeOrderGot, "WithRetry.IsNextRetry")
+	logritelog.Default().Printf("<<< Exiting IsNextRetry(ctx=%v,restReq=%v,httpReq=%v,resp=%v,err=%v,f=%v)", ctx, restReq, httpReq, resp, err, f)
 	return ri.WithRetry.IsNextRetry(ctx, restReq, httpReq, resp, err, f)
 }
 
 func (ri *retryInterceptor) Before(ctx context.Context, request *Request) error {
+	logritelog.Default().Printf(">>> Entering Before(ctx=%v,request=%v)", ctx, request)
 	ri.invokeOrderGot = append(ri.invokeOrderGot, "WithRetry.Before")
+	logritelog.Default().Printf("<<< Exiting Before(ctx=%v,request=%v)", ctx, request)
 	return ri.WithRetry.Before(ctx, request)
 }
 
 func (ri *retryInterceptor) After(ctx context.Context, request *Request, resp *http.Response, err error) {
+	logritelog.Default().Printf(">>> Entering After(ctx=%v,request=%v,resp=%v,err=%v)", ctx, request, resp, err)
 	ri.invokeOrderGot = append(ri.invokeOrderGot, "WithRetry.After")
 	ri.WithRetry.After(ctx, request, resp, err)
+	logritelog.Default().Printf("<<< Exiting After(ctx=%v,request=%v,resp=%v,err=%v)", ctx, request, resp, err)
 }
 
 func (ri *retryInterceptor) Do() {
@@ -3378,6 +3574,7 @@ func (ri *retryInterceptor) Do() {
 }
 
 func testWithRetryInvokeOrder(t *testing.T, key string, doFunc func(ctx context.Context, r *Request)) {
+	logritelog.Default().Printf(">>> Entering testWithRetryInvokeOrder(t=%v,key=%v,doFunc=%v)", t, key, doFunc)
 	// we define the expected order of how the client
 	// should invoke the retry interface
 	// scenario:
@@ -3434,6 +3631,7 @@ func testWithRetryInvokeOrder(t *testing.T, key string, doFunc func(ctx context.
 			}
 
 			var attempts int
+			logritelog.Default().Printf("<<< Exiting testWithRetryInvokeOrder(t=%v,key=%v,doFunc=%v)", t, key, doFunc)
 			client := clientForFunc(func(req *http.Request) (*http.Response, error) {
 				defer func() {
 					attempts++
@@ -3482,11 +3680,14 @@ func testWithRetryInvokeOrder(t *testing.T, key string, doFunc func(ctx context.
 }
 
 func testWithWrapPreviousError(t *testing.T, doFunc func(ctx context.Context, r *Request) error) {
+	logritelog.Default().Printf(">>> Entering testWithWrapPreviousError(t=%v,doFunc=%v)", t, doFunc)
 	var (
 		containsFormatExpected = "- error from a previous attempt: %s"
 		nonRetryableErr        = errors.New("non retryable error")
 	)
 
+	logritelog.Default().Printf("testWithWrapPreviousError(t=%v,doFunc=%v): containsFormatExpected → %v", t, doFunc, containsFormatExpected)
+	logritelog.Default().Printf("testWithWrapPreviousError(t=%v,doFunc=%v): nonRetryableErr → %v", t, doFunc, nonRetryableErr)
 	tests := []struct {
 		name             string
 		maxRetries       int
@@ -3682,9 +3883,11 @@ func testWithWrapPreviousError(t *testing.T, doFunc func(ctx context.Context, r 
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting testWithWrapPreviousError(t=%v,doFunc=%v)", t, doFunc)
 }
 
 func TestReuseRequest(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReuseRequest(t=%v)", t)
 	var tests = []struct {
 		name        string
 		enableHTTP2 bool
@@ -3699,6 +3902,7 @@ func TestReuseRequest(t *testing.T) {
 				w.Write([]byte(r.RemoteAddr))
 			}))
 			ts.EnableHTTP2 = tt.enableHTTP2
+			logritelog.Default().Printf("TestReuseRequest(t=%v): ts.EnableHTTP2 → %v", t, ts.EnableHTTP2)
 			ts.StartTLS()
 			defer ts.Close()
 
@@ -3727,9 +3931,11 @@ func TestReuseRequest(t *testing.T) {
 
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestReuseRequest(t=%v)", t)
 }
 
 func TestHTTP1DoNotReuseRequestAfterTimeout(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHTTP1DoNotReuseRequestAfterTimeout(t=%v)", t)
 	var tests = []struct {
 		name        string
 		enableHTTP2 bool
@@ -3749,6 +3955,7 @@ func TestHTTP1DoNotReuseRequestAfterTimeout(t *testing.T) {
 				w.Write([]byte(r.RemoteAddr))
 			}))
 			ts.EnableHTTP2 = tt.enableHTTP2
+			logritelog.Default().Printf("TestHTTP1DoNotReuseRequestAfterTimeout(t=%v): ts.EnableHTTP2 → %v", t, ts.EnableHTTP2)
 			ts.StartTLS()
 			defer ts.Close()
 			// close hanging connection before shutting down the http server
@@ -3810,9 +4017,11 @@ func TestHTTP1DoNotReuseRequestAfterTimeout(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHTTP1DoNotReuseRequestAfterTimeout(t=%v)", t)
 }
 
 func TestTransportConcurrency(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTransportConcurrency(t=%v)", t)
 	const numReqs = 10
 	var tests = []struct {
 		name        string
@@ -3829,6 +4038,7 @@ func TestTransportConcurrency(t *testing.T) {
 				fmt.Fprintf(w, "%v", r.FormValue("echo"))
 			}))
 			ts.EnableHTTP2 = tt.enableHTTP2
+			logritelog.Default().Printf("TestTransportConcurrency(t=%v): ts.EnableHTTP2 → %v", t, ts.EnableHTTP2)
 			ts.StartTLS()
 			defer ts.Close()
 			var wg sync.WaitGroup
@@ -3838,6 +4048,7 @@ func TestTransportConcurrency(t *testing.T) {
 			reqs := make(chan string)
 			defer close(reqs)
 
+			logritelog.Default().Printf("<<< Exiting TestTransportConcurrency(t=%v)", t)
 			for i := 0; i < 4; i++ {
 				go func() {
 					for req := range reqs {
@@ -3865,9 +4076,11 @@ func TestTransportConcurrency(t *testing.T) {
 }
 
 func TestRetryableConditions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRetryableConditions(t=%v)", t)
 	var (
 		methods = map[string]func(ctx context.Context, r *Request){
 			"Do": func(ctx context.Context, r *Request) {
+				logritelog.Default().Printf("TestRetryableConditions(t=%v): methods → %v", t, methods)
 				r.Do(ctx)
 			},
 			"DoRaw": func(ctx context.Context, r *Request) {
@@ -3907,6 +4120,9 @@ func TestRetryableConditions(t *testing.T) {
 		}
 	)
 
+	logritelog.Default().Printf("TestRetryableConditions(t=%v): alwaysRetry → %v", t, alwaysRetry)
+	logritelog.Default().Printf("TestRetryableConditions(t=%v): neverRetry → %v", t, neverRetry)
+	logritelog.Default().Printf("TestRetryableConditions(t=%v): alwaysRetryExceptStream → %v", t, alwaysRetryExceptStream)
 	tests := []struct {
 		name             string
 		verbs            []string
@@ -4078,9 +4294,11 @@ func TestRetryableConditions(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestRetryableConditions(t=%v)", t)
 }
 
 func TestRequestConcurrencyWithRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestConcurrencyWithRetry(t=%v)", t)
 	var attempts int32
 	client := clientForFunc(func(req *http.Request) (*http.Response, error) {
 		defer func() {
@@ -4125,9 +4343,11 @@ func TestRequestConcurrencyWithRetry(t *testing.T) {
 	if atomic.LoadInt32(&attempts) != int32(expected) {
 		t.Errorf("Expected attempts: %d, but got: %d", expected, attempts)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRequestConcurrencyWithRetry(t=%v)", t)
 }
 
 func TestRequestLogging(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestLogging(t=%v)", t)
 	testcases := map[string]struct {
 		v              int
 		body           any
@@ -4241,6 +4461,7 @@ warnings.go] "Warning: warning 2" logger="TestLogger"
 }
 
 func TestRequestWarningHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRequestWarningHandler(t=%v)", t)
 	t.Run("no-context", func(t *testing.T) {
 		request := &Request{}
 		handler := &fakeWarningHandlerWithLogging{}
@@ -4274,9 +4495,11 @@ func TestRequestWarningHandler(t *testing.T) {
 		assert.Equal(t, request, request.WarningHandlerWithContext(nil))
 		assert.Nil(t, request.warningHandler)
 	})
+	logritelog.Default().Printf("<<< Exiting TestRequestWarningHandler(t=%v)", t)
 }
 
 func TestTryThrottleWithInfoContextDeadline(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTryThrottleWithInfoContextDeadline(t=%v)", t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -4287,4 +4510,5 @@ func TestTryThrottleWithInfoContextDeadline(t *testing.T) {
 	err := r.tryThrottleWithInfo(ctx, "")
 	require.ErrorIs(t, err, context.Canceled)
 	assert.NotContains(t, err.Error(), "client rate limiter")
+	logritelog.Default().Printf("<<< Exiting TestTryThrottleWithInfoContextDeadline(t=%v)", t)
 }

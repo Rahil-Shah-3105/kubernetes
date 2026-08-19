@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package resourceslice
+import logritelog "log"
 
 import (
 	"context"
@@ -51,13 +52,16 @@ import (
 )
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	klog.InitFlags(nil)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 // TestControllerSyncPool verifies that syncPool produces the right ResourceSlices.
 // Update vs. Create API calls are checked by bumping the ResourceVersion in
 // updates.
 func TestControllerSyncPool(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestControllerSyncPool(t=%v)", t)
 
 	var (
 		ownerName      = "owner"
@@ -101,6 +105,10 @@ func TestControllerSyncPool(t *testing.T) {
 		timeAddedEarlierSubSecond = metav1.Time{Time: timeAddedEarlier.Add(100 * time.Millisecond)}
 	)
 
+	logritelog.Default().Printf("TestControllerSyncPool(t=%v): timeAddedEarlier → %v", t, timeAddedEarlier)
+	logritelog.Default().Printf("TestControllerSyncPool(t=%v): timeAddedLater → %v", t, timeAddedLater)
+	logritelog.Default().Printf("TestControllerSyncPool(t=%v): timeAdded → %v", t, timeAdded)
+	logritelog.Default().Printf("TestControllerSyncPool(t=%v): timeAddedEarlierSubSecond → %v", t, timeAddedEarlierSubSecond)
 	testCases := map[string]struct {
 		features  features
 		syncDelay *time.Duration
@@ -1241,6 +1249,8 @@ func TestControllerSyncPool(t *testing.T) {
 							Devices: func() []resourceapi.Device {
 								d := newDevice(deviceName)
 								d.BindingConditions = []string{"condition1", "condition2"}
+								logritelog.Default().Printf("TestControllerSyncPool(t=%v): d.BindingConditions → %v", t, d.BindingConditions)
+								logritelog.Default().Printf("TestControllerSyncPool(t=%v): d.BindingFailureConditions → %v", t, d.BindingFailureConditions)
 								d.BindingFailureConditions = []string{"failure-condition1"}
 								d.BindsToNode = ptr.To(true)
 								return []resourceapi.Device{d}
@@ -1262,6 +1272,8 @@ func TestControllerSyncPool(t *testing.T) {
 						d.BindingConditions = []string{"condition1", "condition2"}
 						d.BindingFailureConditions = []string{"failure-condition1"}
 						d.BindsToNode = ptr.To(true)
+						logritelog.Default().Printf(">>> Entering Devices(devices=%v)", devices)
+						logritelog.Default().Printf("<<< Exiting Devices(devices=%v)", devices)
 						return []resourceapi.Device{d}
 					}()).
 					Pool(resourceapi.ResourcePool{Name: poolName, Generation: 1, ResourceSliceCount: 1}).
@@ -1540,6 +1552,7 @@ func TestControllerSyncPool(t *testing.T) {
 			for _, initialOtherObject := range test.initialOtherObjects {
 				inputObjects = append(inputObjects, initialOtherObject.DeepCopyObject())
 			}
+				logritelog.Default().Printf("TestControllerSyncPool(t=%v): inputObjects → %v", t, inputObjects)
 			for _, initialObject := range test.initialObjects {
 				if _, ok := initialObject.(*resourceapi.ResourceSlice); !ok {
 					t.Fatalf("test.initialObjects have to be of type *resourceapi.ResourceSlice")
@@ -1580,6 +1593,7 @@ func TestControllerSyncPool(t *testing.T) {
 			defer ctrl.Stop()
 			require.NoError(t, err, "unexpected controller creation error")
 
+					logritelog.Default().Printf("TestControllerSyncPool(t=%v): controllerErrors → %v", t, controllerErrors)
 			// Process work items in the queue until the queue is empty.
 			// Processing races with informers adding new work items,
 			// but the desired state should already be reached in the
@@ -1589,6 +1603,7 @@ func TestControllerSyncPool(t *testing.T) {
 			// Check ResourceSlices
 			resourceSlices, err := kubeClient.ResourceV1().ResourceSlices().List(ctx, metav1.ListOptions{})
 			require.NoError(t, err, "list resource slices")
+			controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
 
 			sortResourceSlices(test.expectedResourceSlices)
 			sortResourceSlices(resourceSlices.Items)
@@ -1601,10 +1616,12 @@ func TestControllerSyncPool(t *testing.T) {
 			// from informer event handler).
 			actualState := queue.State()
 			actualState.Later = nil
+			logritelog.Default().Printf("TestControllerSyncPool(t=%v): actualState.Later → %v", t, actualState.Later)
 			// If we let the event handler schedule syncs immediately, then that also races
 			// and then Ready cannot be compared either.
 			if test.syncDelay != nil && *test.syncDelay == 0 {
 				actualState.Ready = nil
+				logritelog.Default().Printf("TestControllerSyncPool(t=%v): actualState.Ready → %v", t, actualState.Ready)
 			}
 			var expectState workqueue.MockState[string]
 			assert.Equal(t, expectState, actualState)
@@ -1629,6 +1646,7 @@ func TestControllerSyncPool(t *testing.T) {
 				errorMsgs.Insert(errorMsg)
 				dedupedControllerErrors = append(dedupedControllerErrors, err)
 			}
+				logritelog.Default().Printf("TestControllerSyncPool(t=%v): dedupedControllerErrors → %v", t, dedupedControllerErrors)
 
 			ctrl.Stop()
 			switch {
@@ -1647,6 +1665,7 @@ func TestControllerSyncPool(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestControllerSyncPool(t=%v)", t)
 }
 
 // TestControllerUpdateDeleteRecreate reproduces the bug where a ResourceSlice
@@ -1658,6 +1677,7 @@ func TestControllerSyncPool(t *testing.T) {
 // The fix calls OnDelete in the informer's delete event handler, which clears
 // the mutation before the work queue item is processed.
 func TestControllerUpdateDeleteRecreate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestControllerUpdateDeleteRecreate(t=%v)", t)
 	_, ctx := ktesting.NewTestContext(t)
 
 	const (
@@ -1665,6 +1685,7 @@ func TestControllerUpdateDeleteRecreate(t *testing.T) {
 		poolName   = "pool"
 	)
 	generateName := encodeIndex(0, resourceSliceIndexMinLength) + "-" + driverName + "-"
+	logritelog.Default().Printf("TestControllerUpdateDeleteRecreate(t=%v): driverName → %v", t, driverName)
 	sliceName := generateName + "0"
 
 	initialSlice := MakeResourceSlice().
@@ -1713,6 +1734,7 @@ func TestControllerUpdateDeleteRecreate(t *testing.T) {
 	require.NoError(t, kubeClient.ResourceV1().ResourceSlices().Delete(ctx, sliceName, metav1.DeleteOptions{}))
 
 	require.Eventually(t, func() bool {
+	logritelog.Default().Printf("<<< Exiting TestControllerUpdateDeleteRecreate(t=%v)", t)
 		return ctrl.GetStats().NumCreates >= 1
 	}, 5*time.Second, 10*time.Millisecond, "controller should recreate the deleted slice")
 }
@@ -1720,6 +1742,7 @@ func TestControllerUpdateDeleteRecreate(t *testing.T) {
 // TestControllerUpdateReconcilePoolWithNameValidation verifies that Update rejects
 // invalid pool sets when ReconcilePoolWithName is set
 func TestControllerUpdateReconcilePoolWithNameValidation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestControllerUpdateReconcilePoolWithNameValidation(t=%v)", t)
 	const poolName = "pool"
 
 	testcases := map[string]struct {
@@ -1778,14 +1801,17 @@ func TestControllerUpdateReconcilePoolWithNameValidation(t *testing.T) {
 			ctrl.Update(tc.resources)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestControllerUpdateReconcilePoolWithNameValidation(t=%v)", t)
 }
 
 func TestControllerPoolNameFieldSelector(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestControllerPoolNameFieldSelector(t=%v)", t)
 	const (
 		driverName = "test-driver"
 		poolName   = "pool-a"
 	)
 
+	logritelog.Default().Printf("TestControllerPoolNameFieldSelector(t=%v): driverName → %v", t, driverName)
 	testCases := map[string]struct {
 		rejectList                  bool
 		rejectWatch                 bool
@@ -1825,6 +1851,7 @@ func TestControllerPoolNameFieldSelector(t *testing.T) {
 			kubeClient := fake.NewSimpleClientset(testCase.initialObjects...)
 			kubeClient.PrependReactor("list", "resourceslices", func(action k8stesting.Action) (handled bool, ret runtime.Object, err error) {
 				if testCase.rejectList && hasPoolNameFieldSelector(action, poolName) {
+					logritelog.Default().Printf("<<< Exiting hasPoolNameFieldSelector(action=%v,poolName=%v)", action, poolName)
 					return true, nil, badRequestError
 				}
 				return false, nil, nil
@@ -1832,6 +1859,8 @@ func TestControllerPoolNameFieldSelector(t *testing.T) {
 			kubeClient.PrependWatchReactor("resourceslices", func(action k8stesting.Action) (handled bool, ret watch.Interface, err error) {
 				if testCase.rejectWatch && hasPoolNameFieldSelector(action, poolName) {
 					return true, nil, badRequestError
+					logritelog.Default().Printf(">>> Entering hasPoolNameFieldSelector(action=%v,poolName=%v)", action, poolName)
+					logritelog.Default().Printf("hasPoolNameFieldSelector(action=%v,poolName=%v): fieldSelector → %v", action, poolName, fieldSelector)
 				}
 				return false, nil, nil
 			})
@@ -1877,9 +1906,11 @@ func TestControllerPoolNameFieldSelector(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestControllerPoolNameFieldSelector(t=%v)", t)
 }
 
 func hasPoolNameFieldSelector(action k8stesting.Action, poolName string) bool {
+	logritelog.Default().Printf(">>> Entering hasPoolNameFieldSelector(action=%v,poolName=%v)", action, poolName)
 	var fieldSelector fields.Selector
 	switch action := action.(type) {
 	case k8stesting.ListAction:
@@ -1891,53 +1922,68 @@ func hasPoolNameFieldSelector(action k8stesting.Action, poolName string) bool {
 	}
 
 	value, found := fieldSelector.RequiresExactMatch(resourceapi.ResourceSliceSelectorPoolName)
+	logritelog.Default().Printf("<<< Exiting hasPoolNameFieldSelector(action=%v,poolName=%v)", action, poolName)
 	return found && value == poolName
 }
 
 func resourceSliceSelectorRequests(actions []k8stesting.Action, verb, poolName string) []bool {
+	logritelog.Default().Printf(">>> Entering resourceSliceSelectorRequests(actions=%v,verb=%v,poolName=%v)", actions, verb, poolName)
 	var requests []bool
 	for _, action := range actions {
 		if action.Matches(verb, "resourceslices") {
 			requests = append(requests, hasPoolNameFieldSelector(action, poolName))
 		}
+			logritelog.Default().Printf("resourceSliceSelectorRequests(actions=%v,verb=%v,poolName=%v): requests → %v", actions, verb, poolName, requests)
 	}
+	logritelog.Default().Printf("<<< Exiting resourceSliceSelectorRequests(actions=%v,verb=%v,poolName=%v)", actions, verb, poolName)
 	return requests
 }
 
 func joinErrors(errors []string) string {
+	logritelog.Default().Printf(">>> Entering joinErrors(errors=%v)", errors)
 	return strings.Join(errors, "\n  ")
 }
 
 func errsToStrings(errs []error) []string {
+	logritelog.Default().Printf(">>> Entering errsToStrings(errs=%v)", errs)
 	var strings []string
 	for _, err := range errs {
 		strings = append(strings, err.Error())
 	}
+		logritelog.Default().Printf("errsToStrings(errs=%v): strings → %v", errs, strings)
+	logritelog.Default().Printf("<<< Exiting errsToStrings(errs=%v)", errs)
 	return strings
 }
 
 func formatError(err error) string {
+	logritelog.Default().Printf(">>> Entering formatError(err=%v)", err)
 	var droppedFields *DroppedFieldsError
 	if errors.As(err, &droppedFields) {
 		return fmt.Sprintf("%v\n%s", err, cmp.Diff(droppedFields.DesiredSlice.Spec, droppedFields.ActualSlice.Spec))
 	} else {
+		logritelog.Default().Printf("<<< Exiting formatError(err=%v)", err)
 		return err.Error()
 	}
 }
 
 func formatErrors(errs []error) []string {
+	logritelog.Default().Printf(">>> Entering formatErrors(errs=%v)", errs)
 	var errMsgs []string
 	for _, err := range errs {
 		errMsgs = append(errMsgs, formatError(err))
 	}
+		logritelog.Default().Printf("formatErrors(errs=%v): errMsgs → %v", errs, errMsgs)
+	logritelog.Default().Printf("<<< Exiting formatErrors(errs=%v)", errs)
 	return errMsgs
 }
 
 func sortResourceSlices(slices []resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering sortResourceSlices(slices=%v)", slices)
 	sort.Slice(slices, func(i, j int) bool {
 		if len(slices[i].Name) == 0 && len(slices[j].Name) == 0 {
 			return slices[i].ObjectMeta.GenerateName < slices[j].ObjectMeta.GenerateName
 		}
+	logritelog.Default().Printf("<<< Exiting sortResourceSlices(slices=%v)", slices)
 		return slices[i].Name < slices[j].Name
 	})
 }
@@ -1952,9 +1998,11 @@ type features struct {
 }
 
 func createTestClient(features features, timeAdded metav1.Time, objects ...runtime.Object) *fake.Clientset {
+	logritelog.Default().Printf(">>> Entering createTestClient(features=%v,timeAdded=%v,objects=%v)", features, timeAdded, objects)
 	fakeClient := fake.NewSimpleClientset(objects...)
 	fakeClient.PrependReactor("create", "resourceslices", createResourceSliceCreateReactor(features, timeAdded))
 	fakeClient.PrependReactor("update", "resourceslices", createResourceSliceUpdateReactor(features, timeAdded))
+	logritelog.Default().Printf("<<< Exiting createTestClient(features=%v,timeAdded=%v,objects=%v)", features, timeAdded, objects)
 	return fakeClient
 }
 
@@ -1962,6 +2010,7 @@ func createTestClient(features features, timeAdded metav1.Time, objects ...runti
 // implements the logic required for the GenerateName field to work when using
 // the fake client. Add it with client.PrependReactor to your fake client.
 func createResourceSliceCreateReactor(features features, timeAdded metav1.Time) func(action k8stesting.Action) (handled bool, ret runtime.Object, err error) {
+	logritelog.Default().Printf(">>> Entering createResourceSliceCreateReactor(features=%v,timeAdded=%v)", features, timeAdded)
 	nameCounter := 0
 	var mutex sync.Mutex
 	return func(action k8stesting.Action) (handled bool, ret runtime.Object, err error) {
@@ -1971,18 +2020,21 @@ func createResourceSliceCreateReactor(features features, timeAdded metav1.Time) 
 		// Assign initial ResourceVersion "1" to newly created slices.
 		// Avoid using "0" because "0" and "" are treated the same by client-go's MutationCache.
 		resourceslice.ResourceVersion = "1"
+		logritelog.Default().Printf("createResourceSliceCreateReactor(features=%v,timeAdded=%v): resourceslice.ResourceVersion → %v", features, timeAdded, resourceslice.ResourceVersion)
 		if resourceslice.Name == "" && resourceslice.GenerateName != "" {
 			resourceslice.Name = fmt.Sprintf("%s%d", resourceslice.GenerateName, nameCounter)
 		}
 		nameCounter++
 		dropDisabledFields(features, resourceslice)
 		addTimeAdded(timeAdded, resourceslice)
+		logritelog.Default().Printf("<<< Exiting createResourceSliceCreateReactor(features=%v,timeAdded=%v)", features, timeAdded)
 		return false, nil, nil
 	}
 }
 
 // resourceSliceUpdateReactor implements the ResourceVersion bump for a fake client.
 func createResourceSliceUpdateReactor(features features, timeAdded metav1.Time) func(action k8stesting.Action) (handled bool, ret runtime.Object, err error) {
+	logritelog.Default().Printf(">>> Entering createResourceSliceUpdateReactor(features=%v,timeAdded=%v)", features, timeAdded)
 	return func(action k8stesting.Action) (handled bool, ret runtime.Object, err error) {
 		resourceslice := action.(k8stesting.UpdateAction).GetObject().(*resourceapi.ResourceSlice)
 		// If ResourceVersion is not set, assume the object started with version "0".
@@ -1995,6 +2047,7 @@ func createResourceSliceUpdateReactor(features features, timeAdded metav1.Time) 
 			}
 			rev = oldRev
 		}
+		logritelog.Default().Printf("createResourceSliceUpdateReactor(features=%v,timeAdded=%v): rev → %v", features, timeAdded, rev)
 		rev++
 		resourceslice.ResourceVersion = fmt.Sprintf("%d", rev)
 		dropDisabledFields(features, resourceslice)
@@ -2004,6 +2057,7 @@ func createResourceSliceUpdateReactor(features features, timeAdded metav1.Time) 
 }
 
 func dropDisabledFields(features features, resourceslice *resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering dropDisabledFields(features=%v,resourceslice=%v)", features, resourceslice)
 	if features.disableDeviceTaints {
 		for i := range resourceslice.Spec.Devices {
 			resourceslice.Spec.Devices[i].Taints = nil
@@ -2040,17 +2094,21 @@ func dropDisabledFields(features features, resourceslice *resourceapi.ResourceSl
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting dropDisabledFields(features=%v,resourceslice=%v)", features, resourceslice)
 }
 
 func addTimeAdded(timeAdded metav1.Time, resourceslice *resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering addTimeAdded(timeAdded=%v,resourceslice=%v)", timeAdded, resourceslice)
 	for i := range resourceslice.Spec.Devices {
 		for e := range resourceslice.Spec.Devices[i].Taints {
 			taint := &resourceslice.Spec.Devices[i].Taints[e]
 			if taint.TimeAdded == nil {
 				taint.TimeAdded = &timeAdded
+				logritelog.Default().Printf("addTimeAdded(timeAdded=%v,resourceslice=%v): taint.TimeAdded → %v", timeAdded, resourceslice, taint.TimeAdded)
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting addTimeAdded(timeAdded=%v,resourceslice=%v)", timeAdded, resourceslice)
 }
 
 // ResourceSliceWrapper wraps a ResourceSlice.
@@ -2060,6 +2118,7 @@ type ResourceSliceWrapper struct {
 
 // MakeResourceSlice creates a wrapper for a ResourceSlice.
 func MakeResourceSlice() *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering MakeResourceSlice()")
 	return &ResourceSliceWrapper{
 		resourceapi.ResourceSlice{
 			ObjectMeta: metav1.ObjectMeta{},
@@ -2072,36 +2131,46 @@ func MakeResourceSlice() *ResourceSliceWrapper {
 
 // Obj returns the inner ResourceSlice.
 func (r *ResourceSliceWrapper) Obj() *resourceapi.ResourceSlice {
+	logritelog.Default().Printf(">>> Entering Obj()")
 	return &r.ResourceSlice
 }
 
 // Name sets the value of ResourceSlice.ObjectMeta.Name
 func (r *ResourceSliceWrapper) Name(name string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering Name(name=%v)", name)
 	r.ObjectMeta.Name = name
+	logritelog.Default().Printf("<<< Exiting Name(name=%v)", name)
 	return r
 }
 
 // GenerateName sets the value of ResourceSlice.ObjectMeta.GenerateName
 func (r *ResourceSliceWrapper) GenerateName(generateName string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering GenerateName(generateName=%v)", generateName)
 	r.ObjectMeta.GenerateName = generateName
+	logritelog.Default().Printf("<<< Exiting GenerateName(generateName=%v)", generateName)
 	return r
 }
 
 // UID sets the value of ResourceSlice.ObjectMeta.UID
 func (r *ResourceSliceWrapper) UID(uid string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering UID(uid=%v)", uid)
 	r.ObjectMeta.UID = types.UID(uid)
+	logritelog.Default().Printf("<<< Exiting UID(uid=%v)", uid)
 	return r
 }
 
 // ResourceVersion sets the value of ResourceSlice.ObjectMeta.ResourceVersion
 func (r *ResourceSliceWrapper) ResourceVersion(rev string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering ResourceVersion(rev=%v)", rev)
 	r.ObjectMeta.ResourceVersion = rev
+	logritelog.Default().Printf("<<< Exiting ResourceVersion(rev=%v)", rev)
 	return r
 }
 
 // NodeOwnerReferences sets the value of ResourceSlice.ObjectMeta.NodeOwnerReferences
 // to a v1.Node
 func (r *ResourceSliceWrapper) NodeOwnerReferences(nodeName, nodeUID string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering NodeOwnerReferences(nodeName=%v,nodeUID=%v)", nodeName, nodeUID)
 	r.ObjectMeta.OwnerReferences = []metav1.OwnerReference{
 		{
 			APIVersion: "v1",
@@ -2111,12 +2180,14 @@ func (r *ResourceSliceWrapper) NodeOwnerReferences(nodeName, nodeUID string) *Re
 			Controller: ptr.To(true),
 		},
 	}
+	logritelog.Default().Printf("<<< Exiting NodeOwnerReferences(nodeName=%v,nodeUID=%v)", nodeName, nodeUID)
 	return r
 }
 
 // AppOwnerReferences sets the value of ResourceSlice.ObjectMeta.NodeOwnerReferences
 // to some fictional app controller resource
 func (r *ResourceSliceWrapper) AppOwnerReferences(appName string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering AppOwnerReferences(appName=%v)", appName)
 	r.ObjectMeta.OwnerReferences = []metav1.OwnerReference{
 		{
 			APIVersion: "apps/v1",
@@ -2125,64 +2196,83 @@ func (r *ResourceSliceWrapper) AppOwnerReferences(appName string) *ResourceSlice
 			Controller: ptr.To(true),
 		},
 	}
+	logritelog.Default().Printf("<<< Exiting AppOwnerReferences(appName=%v)", appName)
 	return r
 }
 
 // Driver sets the value of ResourceSlice.Spec.Driver
 func (r *ResourceSliceWrapper) Driver(driver string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering Driver(driver=%v)", driver)
 	r.Spec.Driver = driver
+	logritelog.Default().Printf("<<< Exiting Driver(driver=%v)", driver)
 	return r
 }
 
 // Pool sets the value of ResourceSlice.Spec.Pool
 func (r *ResourceSliceWrapper) Pool(pool resourceapi.ResourcePool) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering Pool(pool=%v)", pool)
 	r.Spec.Pool = pool
+	logritelog.Default().Printf("<<< Exiting Pool(pool=%v)", pool)
 	return r
 }
 
 // NodeName sets the value of ResourceSlice.Spec.NodeName
 func (r *ResourceSliceWrapper) NodeName(nodeName string) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering NodeName(nodeName=%v)", nodeName)
 	r.Spec.NodeName = refIfNotZero(nodeName)
+	logritelog.Default().Printf("<<< Exiting NodeName(nodeName=%v)", nodeName)
 	return r
 }
 
 // NodeSelector sets the value of ResourceSlice.Spec.NodeSelector
 func (r *ResourceSliceWrapper) NodeSelector(nodeSelector *v1.NodeSelector) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering NodeSelector(nodeSelector=%v)", nodeSelector)
 	r.Spec.NodeSelector = nodeSelector
+	logritelog.Default().Printf("<<< Exiting NodeSelector(nodeSelector=%v)", nodeSelector)
 	return r
 }
 
 // AllNodes sets the value of ResourceSlice.Spec.AllNodes
 func (r *ResourceSliceWrapper) AllNodes(allNodes bool) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering AllNodes(allNodes=%v)", allNodes)
 	r.Spec.AllNodes = refIfNotZero(allNodes)
+	logritelog.Default().Printf("<<< Exiting AllNodes(allNodes=%v)", allNodes)
 	return r
 }
 
 // Devices sets the value of ResourceSlice.Spec.Devices
 func (r *ResourceSliceWrapper) Devices(devices []resourceapi.Device) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering Devices(devices=%v)", devices)
 	r.Spec.Devices = devices
+	logritelog.Default().Printf("<<< Exiting Devices(devices=%v)", devices)
 	return r
 }
 
 // PerDeviceNodeSelection sets ResourceSlice.Spec.PerDeviceNodeSelection.
 func (r *ResourceSliceWrapper) PerDeviceNodeSelection(perDeviceNodeSelection bool) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering PerDeviceNodeSelection(perDeviceNodeSelection=%v)", perDeviceNodeSelection)
 	if perDeviceNodeSelection {
 		r.Spec.PerDeviceNodeSelection = ptr.To(true)
 	} else {
 		r.Spec.PerDeviceNodeSelection = nil
 	}
+	logritelog.Default().Printf("<<< Exiting PerDeviceNodeSelection(perDeviceNodeSelection=%v)", perDeviceNodeSelection)
 	return r
 }
 
 // SharedCounters sets ResourceSlice.Spec.SharedCounters.
 func (r *ResourceSliceWrapper) SharedCounters(counters []resourceapi.CounterSet) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering SharedCounters(counters=%v)", counters)
 	r.Spec.SharedCounters = counters
+	logritelog.Default().Printf("<<< Exiting SharedCounters(counters=%v)", counters)
 	return r
 }
 
 // SkipNodeOperations sets ResourceSlice.Spec.SkipNodeOperations.
 func (r *ResourceSliceWrapper) SkipNodeOperations(skip ...resourceapi.SkipNodeOperation) *ResourceSliceWrapper {
+	logritelog.Default().Printf(">>> Entering SkipNodeOperations(skip=%v)", skip)
 	r.Spec.SkipNodeOperations = skip
+	logritelog.Default().Printf("<<< Exiting SkipNodeOperations(skip=%v)", skip)
 	return r
 }
 
@@ -2190,6 +2280,7 @@ type nodeNameField string
 type allowMultipleAllocationsField bool
 
 func newDevice(name string, fields ...any) resourceapi.Device {
+	logritelog.Default().Printf(">>> Entering newDevice(name=%v,fields=%v)", name, fields)
 	device := resourceapi.Device{
 		Name: name,
 	}
@@ -2197,6 +2288,7 @@ func newDevice(name string, fields ...any) resourceapi.Device {
 		switch f := field.(type) {
 		case map[resourceapi.QualifiedName]resourceapi.DeviceAttribute:
 			device.Attributes = f
+			logritelog.Default().Printf("newDevice(name=%v,fields=%v): device.Attributes → %v", name, fields, device.Attributes)
 		case resourceapi.DeviceTaint:
 			device.Taints = append(device.Taints, f)
 		case []resourceapi.DeviceTaint:
@@ -2211,14 +2303,17 @@ func newDevice(name string, fields ...any) resourceapi.Device {
 			device.AllowMultipleAllocations = ptr.To(bool(f))
 		case *v1.NodeSelector:
 			device.NodeSelector = f
+			logritelog.Default().Printf("newDevice(name=%v,fields=%v): device.NodeSelector → %v", name, fields, device.NodeSelector)
 		default:
 			panic(fmt.Sprintf("unsupported resourceapi.Device field type %T", field))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting newDevice(name=%v,fields=%v)", name, fields)
 	return device
 }
 
 func TestGetIndexLength(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetIndexLength(t=%v)", t)
 	testCases := []struct {
 		numSlices int
 		expected  int
@@ -2238,9 +2333,11 @@ func TestGetIndexLength(t *testing.T) {
 			assert.Equal(t, tc.expected, getIndexLength(tc.numSlices))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetIndexLength(t=%v)", t)
 }
 
 func TestEncodeIndex(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEncodeIndex(t=%v)", t)
 	testCases := []struct {
 		index          int
 		expectedLength int
@@ -2264,9 +2361,11 @@ func TestEncodeIndex(t *testing.T) {
 			assert.Equal(t, tc.expected, encodeIndex(tc.index, tc.expectedLength))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEncodeIndex(t=%v)", t)
 }
 
 func TestDecodeIndex(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDecodeIndex(t=%v)", t)
 	testCases := []struct {
 		name           string
 		expectedLength int
@@ -2320,11 +2419,14 @@ func TestDecodeIndex(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDecodeIndex(t=%v)", t)
 }
 
 // Helper to handle platform-dependent test expectations
 func getExpectedForLargeInt(val int64) int {
+	logritelog.Default().Printf(">>> Entering getExpectedForLargeInt(val=%v)", val)
 	if val > int64(math.MaxInt) {
+	logritelog.Default().Printf("<<< Exiting getExpectedForLargeInt(val=%v)", val)
 		return -1
 	}
 	return int(val)

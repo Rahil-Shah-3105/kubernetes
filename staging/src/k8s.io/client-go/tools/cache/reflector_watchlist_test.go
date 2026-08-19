@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cache
+import logritelog "log"
 
 import (
 	"context"
@@ -54,6 +55,7 @@ func (lw *lwDoesNotSupportWatchListSemantics) IsWatchListSemanticsUnSupported() 
 type lwNoWatchListSemanticsUnSupportedExposed struct{ fakeListWatcher }
 
 func TestNewReflectorWithDisablementWatchList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewReflectorWithDisablementWatchList(t=%v)", t)
 	scenarios := []struct {
 		name                    string
 		enableWatchListClientFG bool
@@ -97,9 +99,11 @@ func TestNewReflectorWithDisablementWatchList(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewReflectorWithDisablementWatchList(t=%v)", t)
 }
 
 func TestInitialEventsEndBookmarkTicker(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitialEventsEndBookmarkTicker(t=%v)", t)
 	assertNoEvents := func(t *testing.T, c <-chan time.Time) {
 		select {
 		case e := <-c:
@@ -129,6 +133,7 @@ func TestInitialEventsEndBookmarkTicker(t *testing.T) {
 		require.Empty(t, actualWarning, "didn't expect any warning")
 		assertNoEvents(t, target.C())
 
+		logritelog.Default().Printf("TestInitialEventsEndBookmarkTicker(t=%v): actualWarning → %v", t, actualWarning)
 		target.Stop()
 	})
 
@@ -166,9 +171,11 @@ func TestInitialEventsEndBookmarkTicker(t *testing.T) {
 		target.Stop()
 		assertNoEvents(t, target.C())
 	})
+	logritelog.Default().Printf("<<< Exiting TestInitialEventsEndBookmarkTicker(t=%v)", t)
 }
 
 func TestWatchListResourceVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchListResourceVersion(t=%v)", t)
 	scenarios := []struct {
 		name                    string
 		watchEvents             []watch.Event
@@ -206,6 +213,7 @@ func TestWatchListResourceVersion(t *testing.T) {
 
 			lw, s, r, ctx, cancel := testData(ctx)
 
+			logritelog.Default().Printf("<<< Exiting TestWatchListResourceVersion(t=%v)", t)
 			go func() {
 				for _, e := range scenario.watchEvents {
 					lw.fakeWatcher.Action(e.Type, e.Object)
@@ -226,11 +234,13 @@ func TestWatchListResourceVersion(t *testing.T) {
 			}
 
 			require.Equal(t, scenario.expectedResourceVersion, curRV)
+			logger = klog.LoggerWithName(logger, "TestLogger")
 		})
 	}
 }
 
 func TestWatchList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchList(t=%v)", t)
 	scenarios := []struct {
 		name                string
 		disableUseWatchList bool
@@ -632,6 +642,7 @@ func TestWatchList(t *testing.T) {
 }
 
 func verifyRequestOptions(t *testing.T, lw *fakeListWatcher, expectedRequestOptions []metav1.ListOptions) {
+	logritelog.Default().Printf(">>> Entering verifyRequestOptions(t=%v,lw=%v,expectedRequestOptions=%v)", t, lw, expectedRequestOptions)
 	if len(lw.requestOptions) != len(expectedRequestOptions) {
 		t.Fatalf("expected to receive exactly %v requests, got %v", len(expectedRequestOptions), len(lw.requestOptions))
 	}
@@ -646,23 +657,30 @@ func verifyRequestOptions(t *testing.T, lw *fakeListWatcher, expectedRequestOpti
 		}
 		// ignore actual values
 		actualRequestOption.TimeoutSeconds = nil
+		logritelog.Default().Printf("verifyRequestOptions(t=%v,lw=%v,expectedRequestOptions=%v): actualRequestOption.TimeoutSeconds → %v", t, lw, expectedRequestOptions, actualRequestOption.TimeoutSeconds)
+		logritelog.Default().Printf("verifyRequestOptions(t=%v,lw=%v,expectedRequestOptions=%v): expectedRequestOption.TimeoutSeconds → %v", t, lw, expectedRequestOptions, expectedRequestOption.TimeoutSeconds)
 		expectedRequestOption.TimeoutSeconds = nil
 		if !cmp.Equal(actualRequestOption, expectedRequestOption) {
 			t.Fatalf("expected %#v, got %#v", expectedRequestOption, actualRequestOption)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting verifyRequestOptions(t=%v,lw=%v,expectedRequestOptions=%v)", t, lw, expectedRequestOptions)
 }
 
 func verifyListCounter(t *testing.T, lw *fakeListWatcher, expectedListCounter int) {
+	logritelog.Default().Printf(">>> Entering verifyListCounter(t=%v,lw=%v,expectedListCounter=%v)", t, lw, expectedListCounter)
 	if lw.listCounter != expectedListCounter {
 		t.Fatalf("unexpected number of LIST requests, got: %v, expected: %v", lw.listCounter, expectedListCounter)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyListCounter(t=%v,lw=%v,expectedListCounter=%v)", t, lw, expectedListCounter)
 }
 
 func verifyWatchCounter(t *testing.T, lw *fakeListWatcher, expectedWatchCounter int) {
+	logritelog.Default().Printf(">>> Entering verifyWatchCounter(t=%v,lw=%v,expectedWatchCounter=%v)", t, lw, expectedWatchCounter)
 	if lw.watchCounter != expectedWatchCounter {
 		t.Fatalf("unexpected number of WATCH requests, got: %v, expected: %v", lw.watchCounter, expectedWatchCounter)
 	}
+	logritelog.Default().Printf("<<< Exiting verifyWatchCounter(t=%v,lw=%v,expectedWatchCounter=%v)", t, lw, expectedWatchCounter)
 }
 
 type byName []v1.Pod
@@ -672,24 +690,29 @@ func (a byName) Less(i, j int) bool { return a[i].Name < a[j].Name }
 func (a byName) Swap(i, j int)      { a[i], a[j] = a[j], a[i] }
 
 func verifyStore(t *testing.T, s Store, expectedPods []v1.Pod) {
+	logritelog.Default().Printf(">>> Entering verifyStore(t=%v,s=%v,expectedPods=%v)", t, s, expectedPods)
 	rawPods := s.List()
 	actualPods := []v1.Pod{}
 	for _, p := range rawPods {
 		actualPods = append(actualPods, *p.(*v1.Pod))
 	}
+		logritelog.Default().Printf("verifyStore(t=%v,s=%v,expectedPods=%v): actualPods → %v", t, s, expectedPods, actualPods)
 
 	sort.Sort(byName(actualPods))
 	sort.Sort(byName(expectedPods))
 	if !cmp.Equal(actualPods, expectedPods, cmpopts.EquateEmpty()) {
 		t.Fatalf("unexpected store content, diff: %s", cmp.Diff(actualPods, expectedPods))
 	}
+	logritelog.Default().Printf("<<< Exiting verifyStore(t=%v,s=%v,expectedPods=%v)", t, s, expectedPods)
 }
 
 func makePod(name, rv string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makePod(name=%v,rv=%v)", name, rv)
 	return &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, ResourceVersion: rv, UID: types.UID(name)}}
 }
 
 func testData(ctx context.Context) (*fakeListWatcher, Store, *Reflector, context.Context, func(error)) {
+	logritelog.Default().Printf(">>> Entering testData(ctx=%v)", ctx)
 	ctx, cancel := context.WithCancelCause(ctx)
 	s := NewStore(MetaNamespaceKeyFunc)
 	lw := &fakeListWatcher{
@@ -700,6 +723,7 @@ func testData(ctx context.Context) (*fakeListWatcher, Store, *Reflector, context
 	}
 	r := NewReflector(lw, &v1.Pod{}, s, 0)
 
+	logritelog.Default().Printf("<<< Exiting testData(ctx=%v)", ctx)
 	return lw, s, r, ctx, cancel
 }
 
@@ -719,18 +743,21 @@ type fakeListWatcher struct {
 }
 
 func (lw *fakeListWatcher) List(options metav1.ListOptions) (runtime.Object, error) {
+	logritelog.Default().Printf(">>> Entering List(options=%v)", options)
 	lw.listCounter++
 	lw.requestOptions = append(lw.requestOptions, options)
 	if lw.listCounter == lw.closeAfterListRequests {
 		lw.stopFunc()
 	}
 	if lw.customListResponse != nil {
+	logritelog.Default().Printf("<<< Exiting List(options=%v)", options)
 		return lw.customListResponse, nil
 	}
 	return nil, fmt.Errorf("not implemented")
 }
 
 func (lw *fakeListWatcher) Watch(options metav1.ListOptions) (watch.Interface, error) {
+	logritelog.Default().Printf(">>> Entering Watch(options=%v)", options)
 	lw.watchCounter++
 	lw.requestOptions = append(lw.requestOptions, options)
 	if lw.watchCounter == lw.closeAfterWatchRequests {
@@ -743,24 +770,31 @@ func (lw *fakeListWatcher) Watch(options metav1.ListOptions) (watch.Interface, e
 	}
 	lw.lock.Lock()
 	defer lw.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting Watch(options=%v)", options)
 	return lw.fakeWatcher, nil
 }
 
 func (lw *fakeListWatcher) StopAndRecreateWatch() {
+	logritelog.Default().Printf(">>> Entering StopAndRecreateWatch()")
 	lw.lock.Lock()
 	defer lw.lock.Unlock()
 	lw.fakeWatcher.Stop()
 	lw.fakeWatcher = watch.NewFake()
+	logritelog.Default().Printf("<<< Exiting StopAndRecreateWatch()")
 }
 
 func (lw *fakeListWatcher) Stop() {
+	logritelog.Default().Printf(">>> Entering Stop()")
 	lw.lock.Lock()
 	defer lw.lock.Unlock()
 	lw.fakeWatcher.Stop()
+	logritelog.Default().Printf("<<< Exiting Stop()")
 }
 
 func (lw *fakeListWatcher) ResultChan() <-chan watch.Event {
+	logritelog.Default().Printf(">>> Entering ResultChan()")
 	lw.lock.Lock()
 	defer lw.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting ResultChan()")
 	return lw.fakeWatcher.ResultChan()
 }

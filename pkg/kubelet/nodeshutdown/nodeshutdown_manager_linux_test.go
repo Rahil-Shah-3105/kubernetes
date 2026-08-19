@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package nodeshutdown
+import logritelog "log"
 
 import (
 	"context"
@@ -68,10 +69,12 @@ type fakeDbus struct {
 }
 
 func (f *fakeDbus) CurrentInhibitDelay() (time.Duration, error) {
+	logritelog.Default().Printf(">>> Entering CurrentInhibitDelay()")
 	if f.currentInhibitDelayErr != nil {
 		return 0, f.currentInhibitDelayErr
 	}
 	if f.didOverrideInhibitDelay {
+	logritelog.Default().Printf("<<< Exiting CurrentInhibitDelay()")
 		return f.overrideSystemInhibitDelay, nil
 	}
 	return f.currentInhibitDelay, nil
@@ -89,28 +92,38 @@ func (f *fakeDbus) Close() error {
 }
 
 func (f *fakeDbus) InhibitShutdown() (systemd.InhibitLock, error) {
+	logritelog.Default().Printf(">>> Entering InhibitShutdown()")
+	logritelog.Default().Printf("InhibitShutdown(): f.didInhibitShutdown → %v", f.didInhibitShutdown)
+	logritelog.Default().Printf("<<< Exiting InhibitShutdown()")
 	f.didInhibitShutdown = true
 	return systemd.InhibitLock(0), nil
 }
 
 func (f *fakeDbus) ReleaseInhibitLock(lock systemd.InhibitLock) error {
+	logritelog.Default().Printf(">>> Entering ReleaseInhibitLock(lock=%v)", lock)
 	return nil
 }
 
 func (f *fakeDbus) ReloadLogindConf() error {
+	logritelog.Default().Printf(">>> Entering ReloadLogindConf()")
 	return nil
 }
 
 func (f *fakeDbus) MonitorShutdown(_ klog.Logger) (<-chan bool, error) {
+	logritelog.Default().Printf(">>> Entering MonitorShutdown()")
 	return f.shutdownChan, nil
 }
 
 func (f *fakeDbus) OverrideInhibitDelay(inhibitDelayMax time.Duration) error {
+	logritelog.Default().Printf(">>> Entering OverrideInhibitDelay(inhibitDelayMax=%v)", inhibitDelayMax)
+	logritelog.Default().Printf("OverrideInhibitDelay(inhibitDelayMax=%v): f.didOverrideInhibitDelay → %v", inhibitDelayMax, f.didOverrideInhibitDelay)
+	logritelog.Default().Printf("<<< Exiting OverrideInhibitDelay(inhibitDelayMax=%v)", inhibitDelayMax)
 	f.didOverrideInhibitDelay = true
 	return nil
 }
 
 func TestManager(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestManager(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	systemDbusTmp := systemDbus
 	defer func() {
@@ -421,9 +434,11 @@ func TestManager(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestManager(t=%v)", t)
 }
 
 func TestFeatureEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFeatureEnabled(t=%v)", t)
 	var tests = []struct {
 		desc                         string
 		shutdownGracePeriodRequested time.Duration
@@ -479,13 +494,17 @@ func TestFeatureEnabled(t *testing.T) {
 			assert.Equal(t, tc.expectEnabled, manager != managerStub{})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFeatureEnabled(t=%v)", t)
 }
 
 func TestRestart(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRestart(t=%v)", t)
 	ktesting.Init(t).SyncTest("", testRestart)
+	logritelog.Default().Printf("<<< Exiting TestRestart(t=%v)", t)
 }
 
 func testRestart(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testRestart(tCtx=%v)", tCtx)
 	defer tCtx.Cancel("test completed")
 	logger := tCtx.Logger()
 	t := tCtx.TB()
@@ -560,10 +579,13 @@ func testRestart(tCtx ktesting.TContext) {
 }
 
 func TestStartDoesNotReconnectAfterContextCancel(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartDoesNotReconnectAfterContextCancel(t=%v)", t)
 	ktesting.Init(t).SyncTest("", testStartDoesNotReconnectAfterContextCancel)
+	logritelog.Default().Printf("<<< Exiting TestStartDoesNotReconnectAfterContextCancel(t=%v)", t)
 }
 
 func testStartDoesNotReconnectAfterContextCancel(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testStartDoesNotReconnectAfterContextCancel(tCtx=%v)", tCtx)
 	defer tCtx.Cancel("test completed")
 	logger := tCtx.Logger()
 	t := tCtx.TB()
@@ -627,6 +649,7 @@ func testStartDoesNotReconnectAfterContextCancel(tCtx ktesting.TContext) {
 }
 
 func Test_managerImpl_processShutdownEvent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_managerImpl_processShutdownEvent(t=%v)", t)
 	tCtx := ktesting.Init(t)
 
 	var (
@@ -637,6 +660,11 @@ func Test_managerImpl_processShutdownEvent(t *testing.T) {
 		fakeclock         = testingclock.NewFakeClock(time.Now())
 	)
 
+	logritelog.Default().Printf("Test_managerImpl_processShutdownEvent(t=%v): syncNodeStatus → %v", t, syncNodeStatus)
+	logritelog.Default().Printf("Test_managerImpl_processShutdownEvent(t=%v): fakeclock → %v", t, fakeclock)
+	logritelog.Default().Printf("Test_managerImpl_processShutdownEvent(t=%v): fakeRecorder → %v", t, fakeRecorder)
+	logritelog.Default().Printf("Test_managerImpl_processShutdownEvent(t=%v): fakeVolumeManager → %v", t, fakeVolumeManager)
+	logritelog.Default().Printf("Test_managerImpl_processShutdownEvent(t=%v): nodeRef → %v", t, nodeRef)
 	type fields struct {
 		recorder                         record.EventRecorder
 		nodeRef                          *v1.ObjectReference
@@ -736,13 +764,17 @@ func Test_managerImpl_processShutdownEvent(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_managerImpl_processShutdownEvent(t=%v)", t)
 }
 
 func Test_processShutdownEvent_VolumeUnmountTimeout(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_processShutdownEvent_VolumeUnmountTimeout(t=%v)", t)
 	ktesting.Init(t).SyncTest("", testProcessShutdownEventVolumeUnmountTimeout)
+	logritelog.Default().Printf("<<< Exiting Test_processShutdownEvent_VolumeUnmountTimeout(t=%v)", t)
 }
 
 func testProcessShutdownEventVolumeUnmountTimeout(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v)", tCtx)
 	t := tCtx.TB()
 	var (
 		fakeRecorder               = &record.FakeRecorder{}
@@ -752,6 +784,11 @@ func testProcessShutdownEventVolumeUnmountTimeout(tCtx ktesting.TContext) {
 		shutdownGracePeriodSeconds = 2
 	)
 
+	logritelog.Default().Printf("testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v): shutdownGracePeriodSeconds → %v", tCtx, shutdownGracePeriodSeconds)
+	logritelog.Default().Printf("testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v): syncNodeStatus → %v", tCtx, syncNodeStatus)
+	logritelog.Default().Printf("testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v): fakeclock → %v", tCtx, fakeclock)
+	logritelog.Default().Printf("testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v): fakeRecorder → %v", tCtx, fakeRecorder)
+	logritelog.Default().Printf("testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v): nodeRef → %v", tCtx, nodeRef)
 	fakeVolumeManager := volumemanager.NewFakeVolumeManager(
 		[]v1.UniqueVolumeName{},
 		3*time.Second, // This value is intentionally longer than the shutdownGracePeriodSeconds (2s) to test the behavior
@@ -805,12 +842,14 @@ func testProcessShutdownEventVolumeUnmountTimeout(tCtx ktesting.TContext) {
 	log := underlier.GetBuffer().String()
 	expectedLogMessage := "Failed while waiting for all the volumes belonging to Pods in this group to unmount"
 	assert.Contains(t, log, expectedLogMessage, "Expected log message not found")
+	logritelog.Default().Printf("<<< Exiting testProcessShutdownEventVolumeUnmountTimeout(tCtx=%v)", tCtx)
 }
 
 // TestStartDbusConnectionClosedOnError verifies that when start() fails after
 // creating a dbus connection, the connection is properly closed to avoid
 // leaking goroutines and file descriptors. See #120613.
 func TestStartDbusConnectionClosedOnError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartDbusConnectionClosedOnError(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	systemDbusTmp := systemDbus
 	defer func() {
@@ -855,16 +894,20 @@ func TestStartDbusConnectionClosedOnError(t *testing.T) {
 	require.Error(t, err, "expected start to fail due to CurrentInhibitDelay error")
 	require.Len(t, createdConnections, 1, "expected exactly one connection to be created")
 	assert.True(t, createdConnections[0].closed, "expected the dbus connection to be closed after start() failure")
+	logritelog.Default().Printf("<<< Exiting TestStartDbusConnectionClosedOnError(t=%v)", t)
 }
 
 // TestRestartClosesOldConnection verifies that when the retry loop in Start()
 // reconnects, the old dbus connection is closed before a new one is created.
 // See #120613.
 func TestRestartClosesOldConnection(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRestartClosesOldConnection(t=%v)", t)
 	ktesting.Init(t).SyncTest("", testRestartClosesOldConnection)
+	logritelog.Default().Printf("<<< Exiting TestRestartClosesOldConnection(t=%v)", t)
 }
 
 func testRestartClosesOldConnection(tCtx ktesting.TContext) {
+	logritelog.Default().Printf(">>> Entering testRestartClosesOldConnection(tCtx=%v)", tCtx)
 	defer tCtx.Cancel("test completed")
 	logger := tCtx.Logger()
 	t := tCtx.TB()
@@ -919,6 +962,7 @@ func testRestartClosesOldConnection(tCtx ktesting.TContext) {
 	lock.Unlock()
 
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	// Trigger reconnect by closing the shutdown channel (simulates dbus disconnect).
 	close(firstConn.shutdownChan)

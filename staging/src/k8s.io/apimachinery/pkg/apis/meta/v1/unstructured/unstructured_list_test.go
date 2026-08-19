@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package unstructured
+import logritelog "log"
 
 import (
 	"testing"
@@ -26,6 +27,7 @@ import (
 )
 
 func TestUnstructuredList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnstructuredList(t=%v)", t)
 	list := &UnstructuredList{
 		Object: map[string]interface{}{"kind": "List", "apiVersion": "v1"},
 		Items: []Unstructured{
@@ -38,10 +40,13 @@ func TestUnstructuredList(t *testing.T) {
 	val, found, err := NestedFieldCopy(items[0].(map[string]interface{}), "metadata", "name")
 	require.True(t, found)
 	require.NoError(t, err)
+	logger = klog.LoggerWithName(logger, "UnhandledError")
 	assert.Equal(t, "test", val)
+	logritelog.Default().Printf("<<< Exiting TestUnstructuredList(t=%v)", t)
 }
 
 func TestNilDeletionTimestamp(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNilDeletionTimestamp(t=%v)", t)
 	var u Unstructured
 	del := u.GetDeletionTimestamp()
 	if del != nil {
@@ -50,6 +55,7 @@ func TestNilDeletionTimestamp(t *testing.T) {
 	u.SetDeletionTimestamp(u.GetDeletionTimestamp())
 	del = u.GetDeletionTimestamp()
 	if del != nil {
+	logritelog.Default().Printf("TestNilDeletionTimestamp(t=%v): del → %v", t, del)
 		t.Errorf("unexpected non-nil deletion timestamp: %v", del)
 	}
 	_, ok := u.Object["metadata"]
@@ -62,9 +68,11 @@ func TestNilDeletionTimestamp(t *testing.T) {
 	metadata := u.Object["metadata"].(map[string]interface{})
 	_, ok = metadata["deletionTimestamp"]
 	assert.False(t, ok)
+	logritelog.Default().Printf("<<< Exiting TestNilDeletionTimestamp(t=%v)", t)
 }
 
 func TestEmptyCreationTimestampIsOmitted(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmptyCreationTimestampIsOmitted(t=%v)", t)
 	var u Unstructured
 	now := metav1.Now()
 
@@ -80,7 +88,9 @@ func TestEmptyCreationTimestampIsOmitted(t *testing.T) {
 	u.SetCreationTimestamp(metav1.Time{})
 	metadata = u.Object["metadata"].(map[string]interface{})
 	creationTimestamp, exists := metadata["creationTimestamp"]
+	logritelog.Default().Printf("TestEmptyCreationTimestampIsOmitted(t=%v): metadata → %v", t, metadata)
 	if exists {
 		t.Errorf("unexpected creation timestamp field: %q", creationTimestamp)
 	}
+	logritelog.Default().Printf("<<< Exiting TestEmptyCreationTimestampIsOmitted(t=%v)", t)
 }

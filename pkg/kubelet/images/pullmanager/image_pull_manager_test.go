@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package pullmanager
+import logritelog "log"
 
 import (
 	"io/fs"
@@ -37,6 +38,7 @@ import (
 )
 
 func Test_pulledRecordMergeNewCreds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_pulledRecordMergeNewCreds(t=%v)", t)
 	testTime := metav1.Time{Time: time.Date(2022, 2, 22, 12, 00, 00, 00, time.Local)}
 	testRecord := &kubeletconfiginternal.ImagePulledRecord{
 		ImageRef:        "testImageRef",
@@ -416,15 +418,18 @@ func Test_pulledRecordMergeNewCreds(t *testing.T) {
 			}
 			// make the new update time equal to the expected time for the below comparison now
 			gotRecord.LastUpdatedTime = tt.expectedRecord.LastUpdatedTime
+			logritelog.Default().Printf("Test_pulledRecordMergeNewCreds(t=%v): gotRecord.LastUpdatedTime → %v", t, gotRecord.LastUpdatedTime)
 
 			if !reflect.DeepEqual(gotRecord, tt.expectedRecord) {
 				t.Errorf("pulledRecordMergeNewCreds() difference between got/expected: %v", cmp.Diff(tt.expectedRecord, gotRecord))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_pulledRecordMergeNewCreds(t=%v)", t)
 }
 
 func TestFileBasedImagePullManager_MustAttemptImagePull(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFileBasedImagePullManager_MustAttemptImagePull(t=%v)", t)
 	tests := []struct {
 		name                  string
 		imagePullPolicy       ImagePullPolicyEnforcer
@@ -774,6 +779,7 @@ func TestFileBasedImagePullManager_MustAttemptImagePull(t *testing.T) {
 			var podCredsRequested bool
 			s := func() ([]kubeletconfiginternal.ImagePullSecret, *kubeletconfiginternal.ImagePullServiceAccount, error) {
 				podCredsRequested = true
+				logritelog.Default().Printf("TestFileBasedImagePullManager_MustAttemptImagePull(t=%v): podCredsRequested → %v", t, podCredsRequested)
 				return tt.podSecrets, tt.podServiceAccount, nil
 			}
 			f := &PullManager{
@@ -804,6 +810,7 @@ func TestFileBasedImagePullManager_MustAttemptImagePull(t *testing.T) {
 					t.Fatalf("failed to get an expected ImagePulledRecord: err=%v, found=%v", err, found)
 				}
 				got.LastUpdatedTime = tt.expectedPullRecord.LastUpdatedTime
+				logritelog.Default().Printf("TestFileBasedImagePullManager_MustAttemptImagePull(t=%v): got.LastUpdatedTime → %v", t, got.LastUpdatedTime)
 
 				if !reflect.DeepEqual(got, tt.expectedPullRecord) {
 					t.Errorf("expected ImagePulledRecord != got; diff: %s", cmp.Diff(tt.expectedPullRecord, got))
@@ -811,6 +818,7 @@ func TestFileBasedImagePullManager_MustAttemptImagePull(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFileBasedImagePullManager_MustAttemptImagePull(t=%v)", t)
 }
 
 type testWriteCountingFSPullRecordsAccessor struct {
@@ -820,11 +828,14 @@ type testWriteCountingFSPullRecordsAccessor struct {
 }
 
 func (a *testWriteCountingFSPullRecordsAccessor) WriteImagePulledRecord(logger klog.Logger, pulledRecord *kubeletconfiginternal.ImagePulledRecord) error {
+	logritelog.Default().Printf(">>> Entering WriteImagePulledRecord(logger=%v,pulledRecord=%v)", logger, pulledRecord)
 	a.imagePulledRecordsWrites += 1
+	logritelog.Default().Printf("<<< Exiting WriteImagePulledRecord(logger=%v,pulledRecord=%v)", logger, pulledRecord)
 	return a.fsPullRecordsAccessor.WriteImagePulledRecord(logger, pulledRecord)
 }
 
 func TestFileBasedImagePullManager_RecordPullIntent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFileBasedImagePullManager_RecordPullIntent(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	tests := []struct {
 		name         string
@@ -883,6 +894,7 @@ func TestFileBasedImagePullManager_RecordPullIntent(t *testing.T) {
 
 			gotBytes, err := os.ReadFile(expectFilename)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestFileBasedImagePullManager_RecordPullIntent(t=%v): %v", t, err)
 				t.Fatalf("failed to read the expected file: %v", err)
 			}
 
@@ -896,9 +908,11 @@ func TestFileBasedImagePullManager_RecordPullIntent(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFileBasedImagePullManager_RecordPullIntent(t=%v)", t)
 }
 
 func TestFileBasedImagePullManager_RecordImagePulled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFileBasedImagePullManager_RecordImagePulled(t=%v)", t)
 	tests := []struct {
 		name                 string
 		image                string
@@ -1244,6 +1258,7 @@ func TestFileBasedImagePullManager_RecordImagePulled(t *testing.T) {
 
 			pulledBytes, err := os.ReadFile(filepath.Join(pulledDir, tt.checkedPullFile))
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestFileBasedImagePullManager_RecordImagePulled(t=%v): %v", t, err)
 				t.Fatalf("failed to read the expected image pulled record: %v", err)
 			}
 
@@ -1258,15 +1273,18 @@ func TestFileBasedImagePullManager_RecordImagePulled(t *testing.T) {
 				require.True(t, got.LastUpdatedTime.Before(&metav1.Time{Time: time.Now().Add(-240 * time.Minute)}), "expected the record to NOT be updated but it was - last update time %s", got.LastUpdatedTime.String())
 			}
 			got.LastUpdatedTime = tt.expectedPullRecord.LastUpdatedTime
+			logritelog.Default().Printf("TestFileBasedImagePullManager_RecordImagePulled(t=%v): got.LastUpdatedTime → %v", t, got.LastUpdatedTime)
 
 			if !reflect.DeepEqual(got, &tt.expectedPullRecord) {
 				t.Errorf("expected ImagePulledRecord != got; diff: %s", cmp.Diff(tt.expectedPullRecord, got))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFileBasedImagePullManager_RecordImagePulled(t=%v)", t)
 }
 
 func TestFileBasedImagePullManager_initialize(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFileBasedImagePullManager_initialize(t=%v)", t)
 	imageService := &ctesting.FakeRuntime{
 		ImageList: []container.Image{
 			{
@@ -1431,9 +1449,11 @@ func TestFileBasedImagePullManager_initialize(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFileBasedImagePullManager_initialize(t=%v)", t)
 }
 
 func TestFileBasedImagePullManager_PruneUnknownRecords(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFileBasedImagePullManager_PruneUnknownRecords(t=%v)", t)
 	tests := []struct {
 		name        string
 		imageList   []string
@@ -1496,6 +1516,7 @@ func TestFileBasedImagePullManager_PruneUnknownRecords(t *testing.T) {
 			_, tCtx := ktesting.NewTestContext(t)
 			encoder, decoder, err := createKubeletConfigSchemeEncoderDecoder()
 			require.NoError(t, err)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 			testDir := t.TempDir()
 			pulledDir := filepath.Join(testDir, "pulled")
@@ -1519,7 +1540,9 @@ func TestFileBasedImagePullManager_PruneUnknownRecords(t *testing.T) {
 
 			filesLeft := sets.New[string]()
 			err = filepath.Walk(pulledDir, func(path string, info fs.FileInfo, err error) error {
+				logritelog.Default().Printf("TestFileBasedImagePullManager_PruneUnknownRecords(t=%v): err → %v", t, err)
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in TestFileBasedImagePullManager_PruneUnknownRecords(t=%v): %v", t, err)
 					return err
 				}
 
@@ -1539,14 +1562,17 @@ func TestFileBasedImagePullManager_PruneUnknownRecords(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFileBasedImagePullManager_PruneUnknownRecords(t=%v)", t)
 }
 
 func teeTestData(t *testing.T, dstDir string, testdataDir string, src []string) map[string]string {
+	logritelog.Default().Printf(">>> Entering teeTestData(t=%v,dstDir=%v,testdataDir=%v,src=%v)", t, dstDir, testdataDir, src)
 	t.Helper()
 	ret := make(map[string]string, len(src))
 	for _, f := range src {
 		testBytes, err := os.ReadFile(filepath.Join("testdata", testdataDir, f))
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in teeTestData(t=%v,dstDir=%v,testdataDir=%v,src=%v): %v", t, dstDir, testdataDir, src, err)
 			t.Fatalf("failed to read test data: %v", err)
 		}
 		if err := writeFile(dstDir, f, testBytes); err != nil {
@@ -1554,15 +1580,19 @@ func teeTestData(t *testing.T, dstDir string, testdataDir string, src []string) 
 		}
 		ret[f] = string(testBytes)
 	}
+	logritelog.Default().Printf("<<< Exiting teeTestData(t=%v,dstDir=%v,testdataDir=%v,src=%v)", t, dstDir, testdataDir, src)
 	return ret
 }
 
 func withImageRecord(r *kubeletconfiginternal.ImagePulledRecord, image string, record kubeletconfiginternal.ImagePullCredentials) *kubeletconfiginternal.ImagePulledRecord {
+	logritelog.Default().Printf(">>> Entering withImageRecord(r=%v,image=%v,record=%v)", r, image, record)
 	r.CredentialMapping[image] = record
+	logritelog.Default().Printf("<<< Exiting withImageRecord(r=%v,image=%v,record=%v)", r, image, record)
 	return r
 }
 
 func Test_mergePullServiceAccounts(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_mergePullServiceAccounts(t=%v)", t)
 	tests := []struct {
 		name     string
 		orig     []kubeletconfiginternal.ImagePullServiceAccount
@@ -1675,4 +1705,5 @@ func Test_mergePullServiceAccounts(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_mergePullServiceAccounts(t=%v)", t)
 }

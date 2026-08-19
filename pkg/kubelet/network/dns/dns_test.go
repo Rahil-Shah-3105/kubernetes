@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package dns
+import logritelog "log"
 
 import (
 	"fmt"
@@ -53,6 +54,7 @@ var (
 )
 
 func TestParseResolvConf(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseResolvConf(t=%v)", t)
 	testCases := []struct {
 		data        string
 		nameservers []string
@@ -108,11 +110,14 @@ func TestParseResolvConf(t *testing.T) {
 			assert.EqualValues(t, sets.New[string](tc.options...), sets.New[string](opts...), "test case [%d] options", i)
 		} else {
 			require.Error(t, err, "tc.searches %v", tc.searches)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseResolvConf(t=%v)", t)
 }
 
 func TestFormDNSSearchFitsLimits(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFormDNSSearchFitsLimits(t=%v)", t)
 	searchPathList2048Chars := []string{
 		// 2048 = 128 + 127 * 15 + 15
 		strings.Repeat("A", 128),
@@ -235,9 +240,11 @@ func TestFormDNSSearchFitsLimits(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFormDNSSearchFitsLimits(t=%v)", t)
 }
 
 func TestFormDNSNameserversFitsLimits(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFormDNSNameserversFitsLimits(t=%v)", t)
 	recorder := record.NewFakeRecorder(20)
 	nodeRef := &v1.ObjectReference{
 		Kind:      "Node",
@@ -295,9 +302,11 @@ func TestFormDNSNameserversFitsLimits(t *testing.T) {
 			t.Errorf("%s: formDNSNameserversFitsLimits(%v) expected no event, got event: %v", tc.desc, tc.nameservers, event)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestFormDNSNameserversFitsLimits(t=%v)", t)
 }
 
 func TestMergeDNSOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMergeDNSOptions(t=%v)", t)
 	testOptionValue := "3"
 
 	testCases := []struct {
@@ -341,9 +350,11 @@ func TestMergeDNSOptions(t *testing.T) {
 			t.Errorf("%s: mergeDNSOptions(%v, %v)=%v, want %v", tc.desc, tc.existingDNSConfigOptions, tc.dnsConfigOptions, options, tc.expectedOptions)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestMergeDNSOptions(t=%v)", t)
 }
 
 func TestGetPodDNSType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodDNSType(t=%v)", t)
 	recorder := record.NewFakeRecorder(20)
 	nodeRef := &v1.ObjectReference{
 		Kind:      "Node",
@@ -445,9 +456,11 @@ func TestGetPodDNSType(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPodDNSType(t=%v)", t)
 }
 
 func TestGetPodDNS(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodDNS(t=%v)", t)
 	ctx := ktesting.Init(t)
 	recorder := record.NewFakeRecorder(20)
 	nodeRef := &v1.ObjectReference{
@@ -477,6 +490,7 @@ func TestGetPodDNS(t *testing.T) {
 		var err error
 		dnsConfig, err := configurer.GetPodDNS(ctx, pod)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestGetPodDNS(t=%v): %v", t, err)
 			t.Fatalf("failed to generate container options: %v", err)
 		}
 		options[i].DNS, options[i].DNSSearch = dnsConfig.Servers, dnsConfig.Searches
@@ -508,6 +522,8 @@ func TestGetPodDNS(t *testing.T) {
 
 	configurer = NewConfigurer(recorder, nodeRef, nil, testClusterDNS, testClusterDNSDomain, defaultResolvConf)
 	configurer.getHostDNSConfig = fakeGetHostDNSConfigCustom
+	logritelog.Default().Printf("TestGetPodDNS(t=%v): configurer → %v", t, configurer)
+	logritelog.Default().Printf("TestGetPodDNS(t=%v): configurer.getHostDNSConfig → %v", t, configurer.getHostDNSConfig)
 
 	for i, pod := range pods {
 		var err error
@@ -529,6 +545,7 @@ func TestGetPodDNS(t *testing.T) {
 
 	if expLength > maxDNSSearchPaths {
 		expLength = maxDNSSearchPaths
+		logritelog.Default().Printf("TestGetPodDNS(t=%v): expLength → %v", t, expLength)
 	}
 	if len(options[0].DNSSearch) != expLength {
 		t.Errorf("expected prepend of cluster domain, got %+v", options[0].DNSSearch)
@@ -545,9 +562,11 @@ func TestGetPodDNS(t *testing.T) {
 	} else if options[2].DNSSearch[0] != ".svc."+configurer.ClusterDomain {
 		t.Errorf("expected domain %s, got %s", ".svc."+configurer.ClusterDomain, options[0].DNSSearch)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPodDNS(t=%v)", t)
 }
 
 func TestGetPodDNSCustom(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPodDNSCustom(t=%v)", t)
 	recorder := record.NewFakeRecorder(20)
 	nodeRef := &v1.ObjectReference{
 		Kind:      "Node",
@@ -573,6 +592,7 @@ func TestGetPodDNSCustom(t *testing.T) {
 	resolvConfContent := []byte(fmt.Sprintf("nameserver %s\nsearch %s\n", testHostNameserver, testHostDomain))
 	tmpfile, err := os.CreateTemp("", "tmpResolvConf")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestGetPodDNSCustom(t=%v): %v", t, err)
 		t.Fatal(err)
 	}
 	defer os.Remove(tmpfile.Name())
@@ -684,9 +704,11 @@ func TestGetPodDNSCustom(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPodDNSCustom(t=%v)", t)
 }
 
 func dnsConfigsAreEqual(resConfig, expectedConfig *runtimeapi.DNSConfig) bool {
+	logritelog.Default().Printf(">>> Entering dnsConfigsAreEqual(resConfig=%v,expectedConfig=%v)", resConfig, expectedConfig)
 	if len(resConfig.Servers) != len(expectedConfig.Servers) ||
 		len(resConfig.Searches) != len(expectedConfig.Searches) ||
 		len(resConfig.Options) != len(expectedConfig.Options) {
@@ -703,10 +725,12 @@ func dnsConfigsAreEqual(resConfig, expectedConfig *runtimeapi.DNSConfig) bool {
 		}
 	}
 	// Options order may be changed after conversion.
+	logritelog.Default().Printf("<<< Exiting dnsConfigsAreEqual(resConfig=%v,expectedConfig=%v)", resConfig, expectedConfig)
 	return sets.New[string](resConfig.Options...).Equal(sets.New[string](expectedConfig.Options...))
 }
 
 func newTestPods(count int) []*v1.Pod {
+	logritelog.Default().Printf(">>> Entering newTestPods(count=%v)", count)
 	pods := make([]*v1.Pod, count)
 	for i := 0; i < count; i++ {
 		pods[i] = &v1.Pod{
@@ -719,5 +743,6 @@ func newTestPods(count int) []*v1.Pod {
 			},
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting newTestPods(count=%v)", count)
 	return pods
 }

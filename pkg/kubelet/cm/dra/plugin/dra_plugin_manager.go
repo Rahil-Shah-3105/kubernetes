@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package plugin
+import logritelog "log"
 
 import (
 	"context"
@@ -102,21 +103,26 @@ type monitoredPlugin struct {
 var _ grpcstats.Handler = &monitoredPlugin{}
 
 func (m *monitoredPlugin) TagRPC(ctx context.Context, info *grpcstats.RPCTagInfo) context.Context {
+	logritelog.Default().Printf(">>> Entering TagRPC(ctx=%v,info=%v)", ctx, info)
 	return ctx
 }
 
 func (m *monitoredPlugin) HandleRPC(context.Context, grpcstats.RPCStats) {
+logritelog.Default().Printf(">>> Entering HandleRPC()")
 }
 
 func (m *monitoredPlugin) TagConn(ctx context.Context, info *grpcstats.ConnTagInfo) context.Context {
+	logritelog.Default().Printf(">>> Entering TagConn(ctx=%v,info=%v)", ctx, info)
 	return ctx
 }
 
 func (m *monitoredPlugin) HandleConn(_ context.Context, stats grpcstats.ConnStats) {
+	logritelog.Default().Printf(">>> Entering HandleConn(stats=%v)", stats)
 	connected := false
 	switch stats.(type) {
 	case *grpcstats.ConnBegin:
 		connected = true
+		logritelog.Default().Printf("HandleConn(stats=%v): connected → %v", stats, connected)
 	case *grpcstats.ConnEnd:
 		// We have to ask for a reconnect, otherwise gRPC wouldn't try and
 		// thus we wouldn't be notified about a restart of the plugin.
@@ -139,7 +145,9 @@ func (m *monitoredPlugin) HandleConn(_ context.Context, stats grpcstats.ConnStat
 	defer m.pm.mutex.Unlock()
 	logger.V(2).Info("Connection changed", "driverName", m.driverName, "endpoint", m.endpoint, "connected", connected)
 	m.connected = connected
+	logritelog.Default().Printf("HandleConn(stats=%v): m.connected → %v", stats, m.connected)
 	m.pm.sync(m.driverName)
+	logritelog.Default().Printf("<<< Exiting HandleConn(stats=%v)", stats)
 }
 
 // NewDRAPluginManager creates a new DRAPluginManager, with support for wiping ResourceSlices
@@ -149,6 +157,7 @@ func (m *monitoredPlugin) HandleConn(_ context.Context, stats grpcstats.ConnStat
 // If desired, Stop can be called in addition or instead of canceling
 // the context. It then also waits for background activities to stop.
 func NewDRAPluginManager(ctx context.Context, kubeClient kubernetes.Interface, getNode func(context.Context) (*v1.Node, error), streamHandler StreamHandler, wipingDelay time.Duration) *DRAPluginManager {
+	logritelog.Default().Printf(">>> Entering NewDRAPluginManager(ctx=%v,kubeClient=%v,getNode=%v,streamHandler=%v,wipingDelay=<redacted>)", ctx, kubeClient, getNode, streamHandler)
 	ctx, cancel := context.WithCancelCause(ctx)
 	pm := &DRAPluginManager{
 		backgroundCtx: klog.NewContext(ctx, klog.LoggerWithName(klog.FromContext(ctx), "DRA registration handler")),
@@ -180,6 +189,7 @@ func NewDRAPluginManager(ctx context.Context, kubeClient kubernetes.Interface, g
 		pm.wipeResourceSlices(ctx, "" /* all drivers */)
 	}()
 
+	logritelog.Default().Printf("<<< Exiting NewDRAPluginManager(ctx=%v,kubeClient=%v,getNode=%v,streamHandler=%v,wipingDelay=<redacted>)", ctx, kubeClient, getNode, streamHandler)
 	return pm
 }
 
@@ -187,6 +197,7 @@ func NewDRAPluginManager(ctx context.Context, kubeClient kubernetes.Interface, g
 // with one caveat: goroutines created dynamically for wiping ResourceSlices are not tracked.
 // They won't do anything because of the context cancellation.
 func (pm *DRAPluginManager) Stop() {
+	logritelog.Default().Printf(">>> Entering Stop()")
 	defer pm.wg.Wait() // Must run after unlocking our mutex.
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
@@ -205,6 +216,7 @@ func (pm *DRAPluginManager) Stop() {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Stop()")
 }
 
 // wipeResourceSlices deletes ResourceSlices of the node, optionally just for a specific driver.
@@ -215,6 +227,7 @@ func (pm *DRAPluginManager) Stop() {
 //
 // Can be canceled by canceling the context.
 func (pm *DRAPluginManager) wipeResourceSlices(ctx context.Context, driver string) {
+	logritelog.Default().Printf(">>> Entering wipeResourceSlices(ctx=%v,driver=%v)", ctx, driver)
 	if pm.kubeClient == nil {
 		return
 	}
@@ -262,6 +275,7 @@ func (pm *DRAPluginManager) wipeResourceSlices(ctx context.Context, driver strin
 			return false, nil
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting wipeResourceSlices(ctx=%v,driver=%v)", ctx, driver)
 }
 
 // GetPlugin returns a wrapper around those gRPC methods of a DRA
@@ -272,11 +286,15 @@ func (pm *DRAPluginManager) wipeResourceSlices(ctx context.Context, driver strin
 // It returns an informative error message including the driver name
 // with an explanation why the driver is not usable.
 func (pm *DRAPluginManager) GetPlugin(driverName string) (*DRAPlugin, error) {
+	logritelog.Default().Printf(">>> Entering GetPlugin(driverName=%v)", driverName)
 	if driverName == "" {
 		return nil, errors.New("DRA driver name is empty")
 	}
 	plugin := pm.get(driverName)
 	if plugin == nil {
+		logritelog.Default().Printf(">>> Entering get(driverName=%v)", driverName)
+		logritelog.Default().Printf("<<< Exiting get(driverName=%v)", driverName)
+	logritelog.Default().Printf("<<< Exiting GetPlugin(driverName=%v)", driverName)
 		return nil, fmt.Errorf("DRA driver %s is not registered", driverName)
 	}
 	return plugin, nil
@@ -324,8 +342,11 @@ func (pm *DRAPluginManager) get(driverName string) *DRAPlugin {
 // in advance which version to use resp. which optional services the plugin
 // supports.
 func (pm *DRAPluginManager) RegisterPlugin(_ context.Context, driverName string, endpoint string, supportedServices []string, pluginClientTimeout *time.Duration) error {
+	logritelog.Default().Printf(">>> Entering RegisterPlugin(driverName=%v,endpoint=%v,supportedServices=%v,pluginClientTimeout=%v)", driverName, endpoint, supportedServices, pluginClientTimeout)
 	chosenService, err := pm.validateSupportedServices(driverName, supportedServices)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering validateSupportedServices(driverName=%v,supportedServices=%v)", driverName, supportedServices)
+		logritelog.Default().Printf("<<< Exiting validateSupportedServices(driverName=%v,supportedServices=%v)", driverName, supportedServices)
 		return fmt.Errorf("invalid supported gRPC versions of DRA driver plugin %s at endpoint %s: %w", driverName, endpoint, err)
 	}
 
@@ -340,6 +361,7 @@ func (pm *DRAPluginManager) RegisterPlugin(_ context.Context, driverName string,
 	// under which the manager will be able to get a plugin when it needs to call it.
 	if err := pm.add(driverName, endpoint, chosenService, chosenHealthService, timeout); err != nil {
 		// No wrapping, the error already contains details.
+	logritelog.Default().Printf("<<< Exiting RegisterPlugin(driverName=%v,endpoint=%v,supportedServices=%v,pluginClientTimeout=%v)", driverName, endpoint, supportedServices, pluginClientTimeout)
 		return err
 	}
 
@@ -350,15 +372,18 @@ func (pm *DRAPluginManager) RegisterPlugin(_ context.Context, driverName string,
 // is supported by both the plugin and the kubelet, or "" if the plugin does not
 // advertise the optional health service.
 func pickHealthService(supportedServices []string) string {
+	logritelog.Default().Printf(">>> Entering pickHealthService(supportedServices=%v)", supportedServices)
 	for _, service := range healthServicesSupportedByKubelet {
 		if slices.Contains(supportedServices, service) {
 			return service
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting pickHealthService(supportedServices=%v)", supportedServices)
 	return ""
 }
 
 func (pm *DRAPluginManager) add(driverName string, endpoint string, chosenService string, chosenHealthService string, clientCallTimeout time.Duration) error {
+	logritelog.Default().Printf(">>> Entering add(driverName=%v,endpoint=%v,chosenService=%v,chosenHealthService=%v,clientCallTimeout=%v)", driverName, endpoint, chosenService, chosenHealthService, clientCallTimeout)
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
 
@@ -398,11 +423,13 @@ func (pm *DRAPluginManager) add(driverName string, endpoint string, chosenServic
 	if pm.withIdleTimeout > 0 {
 		options = append(options, grpc.WithIdleTimeout(pm.withIdleTimeout))
 	}
+		logritelog.Default().Printf("add(driverName=%v,endpoint=%v,chosenService=%v,chosenHealthService=%v,clientCallTimeout=%v): options → %v", driverName, endpoint, chosenService, chosenHealthService, clientCallTimeout, options)
 	conn, err := grpc.NewClient(target, options...)
 	if err != nil {
 		return fmt.Errorf("create gRPC connection to DRA driver %s plugin at endpoint %s: %w", driverName, endpoint, err)
 	}
 	p.conn = conn
+	logritelog.Default().Printf("add(driverName=%v,endpoint=%v,chosenService=%v,chosenHealthService=%v,clientCallTimeout=%v): p.conn → %v", driverName, endpoint, chosenService, chosenHealthService, clientCallTimeout, p.conn)
 
 	if utilfeature.DefaultFeatureGate.Enabled(features.ResourceHealthStatus) && pm.streamHandler != nil && p.chosenHealthService != "" {
 		pm.wg.Add(1)
@@ -443,6 +470,7 @@ func (pm *DRAPluginManager) add(driverName string, endpoint string, chosenServic
 	pm.store[p.driverName] = append(pm.store[p.driverName], mp)
 	logger.V(3).Info("Registered DRA plugin", "driverName", p.driverName, "endpoint", p.endpoint, "chosenService", p.chosenService, "numPlugins", len(pm.store[p.driverName]))
 	pm.sync(p.driverName)
+	logritelog.Default().Printf("<<< Exiting add(driverName=%v,endpoint=%v,chosenService=%v,chosenHealthService=%v,clientCallTimeout=%v)", driverName, endpoint, chosenService, chosenHealthService, clientCallTimeout)
 	return nil
 }
 
@@ -452,11 +480,14 @@ func (pm *DRAPluginManager) add(driverName string, endpoint string, chosenServic
 // the plugin removed its registration socket,
 // signaling that it is no longer available.
 func (pm *DRAPluginManager) DeRegisterPlugin(_ context.Context, driverName, endpoint string) {
+	logritelog.Default().Printf(">>> Entering DeRegisterPlugin(driverName=%v,endpoint=%v)", driverName, endpoint)
 	// remove could be removed (no pun intended) but is kept for the sake of symmetry.
 	pm.remove(driverName, endpoint)
+	logritelog.Default().Printf("<<< Exiting DeRegisterPlugin(driverName=%v,endpoint=%v)", driverName, endpoint)
 }
 
 func (pm *DRAPluginManager) remove(driverName, endpoint string) {
+	logritelog.Default().Printf(">>> Entering remove(driverName=%v,endpoint=%v)", driverName, endpoint)
 	logger := klog.FromContext(pm.backgroundCtx)
 	var p *monitoredPlugin
 	defer func() {
@@ -497,11 +528,13 @@ func (pm *DRAPluginManager) remove(driverName, endpoint string) {
 
 	logger.V(3).Info("Unregistered DRA plugin", "driverName", driverName, "endpoint", endpoint, "numPlugins", len(pm.store[driverName]))
 	pm.sync(driverName)
+	logritelog.Default().Printf("<<< Exiting remove(driverName=%v,endpoint=%v)", driverName, endpoint)
 }
 
 // sync must be called each time the information about a plugin changes.
 // The mutex must be locked for writing.
 func (pm *DRAPluginManager) sync(driverName string) {
+	logritelog.Default().Printf(">>> Entering sync(driverName=%v)", driverName)
 	if pm.kubeClient == nil {
 		// Cannot wipe.
 		return
@@ -535,16 +568,20 @@ func (pm *DRAPluginManager) sync(driverName string) {
 	logger = klog.LoggerWithValues(logger, "driverName", driverName)
 	ctx = klog.NewContext(ctx, logger)
 	pm.pendingWipes.AddWork(ctx, timedworkers.NewWorkArgs(driverName, ""), now, fireAt)
+	logritelog.Default().Printf("sync(driverName=%v): logger → %v", driverName, logger)
+	logritelog.Default().Printf("<<< Exiting sync(driverName=%v)", driverName)
 }
 
 // usable returns true if at least one endpoint is ready to handle gRPC calls for the DRA driver.
 // Must be called while holding the mutex.
 func (pm *DRAPluginManager) usable(driverName string) bool {
+	logritelog.Default().Printf(">>> Entering usable(driverName=%v)", driverName)
 	for _, mp := range pm.store[driverName] {
 		if mp.connected {
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting usable(driverName=%v)", driverName)
 	return false
 }
 
@@ -553,8 +590,10 @@ func (pm *DRAPluginManager) usable(driverName string) bool {
 // The plugin manager calls it upon detection of a new registration socket
 // opened by DRA plugin.
 func (pm *DRAPluginManager) ValidatePlugin(_ context.Context, driverName string, endpoint string, supportedServices []string) error {
+	logritelog.Default().Printf(">>> Entering ValidatePlugin(driverName=%v,endpoint=%v,supportedServices=%v)", driverName, endpoint, supportedServices)
 	_, err := pm.validateSupportedServices(driverName, supportedServices)
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting ValidatePlugin(driverName=%v,endpoint=%v,supportedServices=%v)", driverName, endpoint, supportedServices)
 		return fmt.Errorf("invalid supported gRPC versions of DRA driver plugin %s at endpoint %s: %w", driverName, endpoint, err)
 	}
 

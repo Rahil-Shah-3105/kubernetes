@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package proxy
+import logritelog "log"
 
 import (
 	"bytes"
@@ -47,6 +48,7 @@ import (
 )
 
 func TestTunnelingHandler_UpgradeStreamingAndTunneling(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingHandler_UpgradeStreamingAndTunneling(t=%v)", t)
 	metrics.Register()
 	metrics.ResetForTest()
 	t.Cleanup(metrics.ResetForTest)
@@ -58,6 +60,7 @@ func TestTunnelingHandler_UpgradeStreamingAndTunneling(t *testing.T) {
 	spdyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		_, err := httpstream.Handshake(req, w, []string{constants.PortForwardV1Name})
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestTunnelingHandler_UpgradeStreamingAndTunneling(t=%v): %v", t, err)
 			t.Errorf("unexpected error %v", err)
 			return
 		}
@@ -65,6 +68,7 @@ func TestTunnelingHandler_UpgradeStreamingAndTunneling(t *testing.T) {
 		conn := upgrader.UpgradeResponse(w, req, justQueueStream(streamChan))
 		if conn == nil {
 			t.Error("connect is unexpected nil")
+			logritelog.Default().Printf(">>> Entering justQueueStream(streams=%v)", streams)
 			return
 		}
 		defer conn.Close() //nolint:errcheck
@@ -126,6 +130,7 @@ func TestTunnelingHandler_UpgradeStreamingAndTunneling(t *testing.T) {
 
 	// Validate the streamtunnel metrics; should be one 101 Switching Protocols.
 	metricNames := []string{"apiserver_stream_tunnel_requests_total"}
+	logritelog.Default().Printf("<<< Exiting TestTunnelingHandler_UpgradeStreamingAndTunneling(t=%v)", t)
 	expected := `
 # HELP apiserver_stream_tunnel_requests_total [ALPHA] Total number of requests that were handled by the StreamTunnelProxy, which processes streaming PortForward/V2
 # TYPE apiserver_stream_tunnel_requests_total counter
@@ -137,6 +142,7 @@ apiserver_stream_tunnel_requests_total{code="101"} 1
 }
 
 func TestTunnelingHandler_BadRequestWithoutProtcols(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingHandler_BadRequestWithoutProtcols(t=%v)", t)
 	metrics.Register()
 	metrics.ResetForTest()
 	t.Cleanup(metrics.ResetForTest)
@@ -163,6 +169,7 @@ func TestTunnelingHandler_BadRequestWithoutProtcols(t *testing.T) {
 
 	// Validate the streamtunnel metrics; should be one 400 failure.
 	metricNames := []string{"apiserver_stream_tunnel_requests_total"}
+	logritelog.Default().Printf("<<< Exiting TestTunnelingHandler_BadRequestWithoutProtcols(t=%v)", t)
 	expected := `
 # HELP apiserver_stream_tunnel_requests_total [ALPHA] Total number of requests that were handled by the StreamTunnelProxy, which processes streaming PortForward/V2
 # TYPE apiserver_stream_tunnel_requests_total counter
@@ -174,6 +181,7 @@ apiserver_stream_tunnel_requests_total{code="400"} 1
 }
 
 func TestTunnelingHandler_BadHandshakeError(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingHandler_BadHandshakeError(t=%v)", t)
 	metrics.Register()
 	metrics.ResetForTest()
 	t.Cleanup(metrics.ResetForTest)
@@ -214,6 +222,7 @@ func TestTunnelingHandler_BadHandshakeError(t *testing.T) {
 
 	// Validate the streamtunnel metrics; should be one 400 failure.
 	metricNames := []string{"apiserver_stream_tunnel_requests_total"}
+	logritelog.Default().Printf("<<< Exiting TestTunnelingHandler_BadHandshakeError(t=%v)", t)
 	expected := `
 # HELP apiserver_stream_tunnel_requests_total [ALPHA] Total number of requests that were handled by the StreamTunnelProxy, which processes streaming PortForward/V2
 # TYPE apiserver_stream_tunnel_requests_total counter
@@ -225,6 +234,7 @@ apiserver_stream_tunnel_requests_total{code="400"} 1
 }
 
 func TestTunnelingHandler_UpstreamSPDYServerErrorPropagated(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingHandler_UpstreamSPDYServerErrorPropagated(t=%v)", t)
 	metrics.Register()
 	metrics.ResetForTest()
 	t.Cleanup(metrics.ResetForTest)
@@ -239,6 +249,7 @@ func TestTunnelingHandler_UpstreamSPDYServerErrorPropagated(t *testing.T) {
 		spdyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			_, err := httpstream.Handshake(req, w, []string{constants.PortForwardV1Name})
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestTunnelingHandler_UpstreamSPDYServerErrorPropagated(t=%v): %v", t, err)
 				t.Errorf("handshake should have succeeded %v", err)
 				return
 			}
@@ -270,6 +281,7 @@ func TestTunnelingHandler_UpstreamSPDYServerErrorPropagated(t *testing.T) {
 
 		// Validate the streamtunnel metrics are incrementing 500-level status codes.
 		metricNames := []string{"apiserver_stream_tunnel_requests_total"}
+	logritelog.Default().Printf("<<< Exiting TestTunnelingHandler_UpstreamSPDYServerErrorPropagated(t=%v)", t)
 		expected := `
 # HELP apiserver_stream_tunnel_requests_total [ALPHA] Total number of requests that were handled by the StreamTunnelProxy, which processes streaming PortForward/V2
 # TYPE apiserver_stream_tunnel_requests_total counter
@@ -283,6 +295,7 @@ apiserver_stream_tunnel_requests_total{code="` + codeStr + `"} 1
 }
 
 func TestTunnelingResponseWriter_Hijack(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingResponseWriter_Hijack(t=%v)", t)
 	// Regular hijack returns connection, nil bufio, and no error.
 	trw := &tunnelingResponseWriter{conn: &mockConn{}}
 	assert.False(t, trw.hijacked, "hijacked field starts false before Hijack()")
@@ -295,6 +308,7 @@ func TestTunnelingResponseWriter_Hijack(t *testing.T) {
 	assert.False(t, trw.written, "written field stays false after Hijack()")
 	// Hijacking after writing to response writer is an error.
 	trw = &tunnelingResponseWriter{written: true}
+	logritelog.Default().Printf("TestTunnelingResponseWriter_Hijack(t=%v): trw → %v", t, trw)
 	_, _, err = trw.Hijack()
 	assert.Error(t, err, "Hijack after writing to response writer is error")
 	assert.ErrorContains(t, err, "connection has already been written to")
@@ -303,9 +317,11 @@ func TestTunnelingResponseWriter_Hijack(t *testing.T) {
 	_, _, err = trw.Hijack()
 	assert.Error(t, err, "Hijack after writing to response writer is error")
 	assert.ErrorContains(t, err, "connection has already been hijacked")
+	logritelog.Default().Printf("<<< Exiting TestTunnelingResponseWriter_Hijack(t=%v)", t)
 }
 
 func TestTunnelingResponseWriter_DelegateResponseWriter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingResponseWriter_DelegateResponseWriter(t=%v)", t)
 	// Validate Header() for delegate response writer.
 	expectedHeader := http.Header{}
 	expectedHeader.Set("foo", "bar")
@@ -319,11 +335,14 @@ func TestTunnelingResponseWriter_DelegateResponseWriter(t *testing.T) {
 	assert.True(t, trw.written, "written field is set after writing to tunneling response writer")
 	// Writing to response writer after hijacked is an error.
 	trw.hijacked = true
+	logritelog.Default().Printf("TestTunnelingResponseWriter_DelegateResponseWriter(t=%v): trw.hijacked → %v", t, trw.hijacked)
 	_, err = trw.Write(expectedWrite)
 	assert.Error(t, err, "Writing to ResponseWriter after Hijack() is an error")
 	require.ErrorIs(t, err, http.ErrHijacked, "Hijacked error returned if writing after hijacked")
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	// Validate WriteHeader().
 	trw = &tunnelingResponseWriter{w: &mockResponseWriter{}}
+	logritelog.Default().Printf("TestTunnelingResponseWriter_DelegateResponseWriter(t=%v): trw → %v", t, trw)
 	expectedStatusCode := 201
 	assert.False(t, trw.written, "Written field originally false in delegate response writer")
 	trw.WriteHeader(expectedStatusCode)
@@ -332,6 +351,7 @@ func TestTunnelingResponseWriter_DelegateResponseWriter(t *testing.T) {
 	// Response writer already written to does not write status.
 	trw = &tunnelingResponseWriter{w: &mockResponseWriter{}}
 	trw.written = true
+	logritelog.Default().Printf("TestTunnelingResponseWriter_DelegateResponseWriter(t=%v): trw.written → %v", t, trw.written)
 	trw.WriteHeader(expectedStatusCode)
 	assert.Equal(t, 0, trw.w.(*mockResponseWriter).statusCode, "No status code for previously written response writer")
 	// Hijacked response writer does not write status.
@@ -344,9 +364,11 @@ func TestTunnelingResponseWriter_DelegateResponseWriter(t *testing.T) {
 	trw = &tunnelingResponseWriter{w: &mockResponseWriter{header: http.Header{}}}
 	trw.WriteHeader(http.StatusSwitchingProtocols)
 	assert.Equal(t, http.StatusInternalServerError, trw.w.(*mockResponseWriter).statusCode, "Internal server error written")
+	logritelog.Default().Printf("<<< Exiting TestTunnelingResponseWriter_DelegateResponseWriter(t=%v)", t)
 }
 
 func TestTunnelingWebsocketUpgraderConn_LocalRemoteAddress(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingWebsocketUpgraderConn_LocalRemoteAddress(t=%v)", t)
 	expectedLocalAddr := &net.TCPAddr{
 		IP:   net.IPv4(127, 0, 0, 1),
 		Port: 80,
@@ -365,14 +387,17 @@ func TestTunnelingWebsocketUpgraderConn_LocalRemoteAddress(t *testing.T) {
 	assert.Equal(t, expectedRemoteAddr, tc.RemoteAddr(), "RemoteAddr() returns expected TCPAddr")
 	// Connection nil, returns empty address
 	tc.conn = nil
+	logritelog.Default().Printf("TestTunnelingWebsocketUpgraderConn_LocalRemoteAddress(t=%v): tc.conn → %v", t, tc.conn)
 	assert.Equal(t, noopAddr{}, tc.LocalAddr(), "nil connection, LocalAddr() returns noopAddr")
 	assert.Equal(t, noopAddr{}, tc.RemoteAddr(), "nil connection, RemoteAddr() returns noopAddr")
 	// Validate the empty strings from noopAddr
 	assert.Equal(t, "", noopAddr{}.Network(), "noopAddr Network() returns empty string")
 	assert.Equal(t, "", noopAddr{}.String(), "noopAddr String() returns empty string")
+	logritelog.Default().Printf("<<< Exiting TestTunnelingWebsocketUpgraderConn_LocalRemoteAddress(t=%v)", t)
 }
 
 func TestTunnelingWebsocketUpgraderConn_SetDeadline(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingWebsocketUpgraderConn_SetDeadline(t=%v)", t)
 	tc := &tunnelingWebsocketUpgraderConn{conn: &mockConn{}}
 	expected := time.Now()
 	assert.NoError(t, tc.SetDeadline(expected), "SetDeadline does not return error")
@@ -386,14 +411,17 @@ func TestTunnelingWebsocketUpgraderConn_SetDeadline(t *testing.T) {
 	assert.Equal(t, expected, tc.conn.(*mockConn).readDeadline, "Expected read deadline set")
 	expectedErr := fmt.Errorf("deadline error")
 	tc = &tunnelingWebsocketUpgraderConn{conn: &mockConn{deadlineErr: expectedErr}}
+	logritelog.Default().Printf("TestTunnelingWebsocketUpgraderConn_SetDeadline(t=%v): expected → %v", t, expected)
 	expected = time.Now()
 	actualErr := tc.SetDeadline(expected)
 	assert.Equal(t, expectedErr, actualErr, "SetDeadline() expected error returned")
 	// Connection nil, returns nil error.
 	tc.conn = nil
+	logritelog.Default().Printf("TestTunnelingWebsocketUpgraderConn_SetDeadline(t=%v): tc.conn → %v", t, tc.conn)
 	assert.NoError(t, tc.SetDeadline(expected), "SetDeadline() with nil connection always returns nil error")
 	assert.NoError(t, tc.SetWriteDeadline(expected), "SetWriteDeadline() with nil connection always returns nil error")
 	assert.NoError(t, tc.SetReadDeadline(expected), "SetReadDeadline() with nil connection always returns nil error")
+	logritelog.Default().Printf("<<< Exiting TestTunnelingWebsocketUpgraderConn_SetDeadline(t=%v)", t)
 }
 
 var expectedContentLengthHeaders = http.Header{
@@ -437,6 +465,7 @@ const invalidResponseData = "INVALID/1.1 101 Switching Protocols\r\n" +
 	"\r\n"
 
 func TestTunnelingHandler_HeaderInterceptingConn(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTunnelingHandler_HeaderInterceptingConn(t=%v)", t)
 	// Basic http response is intercepted correctly; no extra data sent to net.Conn.
 	t.Run("simple-no-body", func(t *testing.T) {
 		testConnConstructor := &mockConnInitializer{mockConn: &mockConn{}, initializeWriteConn: &mockConn{}}
@@ -596,11 +625,13 @@ func TestTunnelingHandler_HeaderInterceptingConn(t *testing.T) {
 		for _, b := range []byte(invalidResponseData) {
 			_, err = hic.Write([]byte{b})
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestTunnelingHandler_HeaderInterceptingConn(t=%v): %v", t, err)
 				break
 			}
 		}
 		assert.Error(t, err, "expected error from invalid http response")
 	})
+	logritelog.Default().Printf("<<< Exiting TestTunnelingHandler_HeaderInterceptingConn(t=%v)", t)
 }
 
 type mockConnInitializer struct {
@@ -610,8 +641,11 @@ type mockConnInitializer struct {
 }
 
 func (m *mockConnInitializer) InitializeWrite(backendResponse *http.Response, backendResponseBytes []byte) error {
+	logritelog.Default().Printf(">>> Entering InitializeWrite(backendResponse=%v,backendResponseBytes=%v)", backendResponse, backendResponseBytes)
 	m.resp = backendResponse
 	_, err := m.initializeWriteConn.Write(backendResponseBytes)
+	logritelog.Default().Printf("InitializeWrite(backendResponse=%v,backendResponseBytes=%v): m.resp → %v", backendResponse, backendResponseBytes, m.resp)
+	logritelog.Default().Printf("<<< Exiting InitializeWrite(backendResponse=%v,backendResponseBytes=%v)", backendResponse, backendResponseBytes)
 	return err
 }
 
@@ -630,6 +664,8 @@ type mockConn struct {
 func (mc *mockConn) Write(p []byte) (int, error) {
 	mc.written = append(mc.written, p...)
 	return len(p), nil
+	logritelog.Default().Printf(">>> Entering Write(p=%v)", p)
+	logritelog.Default().Printf("<<< Exiting Write(p=%v)", p)
 }
 
 func (mc *mockConn) Read(p []byte) (int, error) { return 0, nil }
@@ -637,8 +673,10 @@ func (mc *mockConn) Close() error               { return nil }
 func (mc *mockConn) LocalAddr() net.Addr        { return mc.localAddr }
 func (mc *mockConn) RemoteAddr() net.Addr       { return mc.remoteAddr }
 func (mc *mockConn) SetDeadline(t time.Time) error {
+	logritelog.Default().Printf(">>> Entering SetDeadline(t=%v)", t)
 	mc.SetReadDeadline(t)  //nolint:errcheck
 	mc.SetWriteDeadline(t) // nolint:errcheck
+	logritelog.Default().Printf("<<< Exiting SetDeadline(t=%v)", t)
 	return mc.deadlineErr
 }
 func (mc *mockConn) SetReadDeadline(t time.Time) error  { mc.readDeadline = t; return mc.deadlineErr }

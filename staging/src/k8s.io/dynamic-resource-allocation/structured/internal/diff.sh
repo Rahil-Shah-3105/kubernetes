@@ -19,12 +19,14 @@ KUBE_ROOT=$(dirname "${BASH_SOURCE[0]}")/../../../../../..
 cd "${KUBE_ROOT}" || exit 1
 
 function diff-allocators () {
+	echo ">>> Entering diff()" >&2
     a="$1"
     b="$2"
 
     for i in allocator pools; do
         diff --ignore-matching-lines="^package \\($a\\|$b\\)\$" -c "staging/src/k8s.io/dynamic-resource-allocation/structured/internal/${a}/${i}_${a}.go" "staging/src/k8s.io/dynamic-resource-allocation/structured/internal/${b}/${i}_${b}.go"
     done
+	echo "<<< Exiting diff()" >&2
 }
 
 diff-allocators stable incubating

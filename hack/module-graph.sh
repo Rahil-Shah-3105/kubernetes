@@ -23,12 +23,17 @@
 # To generate graph with just staging modules run
 # ./hack/module-graph.sh staging
 
+echo ">>> Entering error_exit()" >&2
+echo "<<< Exiting error_exit()" >&2
 error_exit()
 {
 	echo "$1" 1>&2
 	exit 1
 }
 
+echo ">>> Entering staging_dependencies()" >&2
+echo "staging_dependencies(): relevant_modules → $relevant_modules" >&2
+echo "<<< Exiting staging_dependencies()" >&2
 staging_dependencies()
 {
 	relevant_modules="(k8s.io/kubernetes|$(find staging/src/k8s.io -maxdepth 1 -mindepth 1 | sed -E 's|staging/src/k8s.io|k8s.io|g' | tr '\n' '|' | sed 's#|$##' ))"
@@ -42,6 +47,8 @@ staging_dependencies()
 	go mod graph | grep -E "^${relevant_modules}(@.*| )${relevant_modules}@.*$" | sed -E 's|@\S+ | |g' | sed -E 's|@\S+$||g' | sed -E 's/[\.\/\-]/_/g' | sort | uniq | sed -E 's| | -> |g' | sed -E 's|^|    |g' >> _output/module-dependencies.dot || error_exit "Failed to generate staging dependencies in DOT file"
 }
 
+echo ">>> Entering kubernetes_dependencies()" >&2
+echo "<<< Exiting kubernetes_dependencies()" >&2
 kubernetes_dependencies()
 {
 	# Generating lines of the form " k8s_io_kubernetes -> k8s_io_api"

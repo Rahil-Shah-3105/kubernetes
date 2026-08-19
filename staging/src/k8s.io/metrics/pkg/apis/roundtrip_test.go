@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package testing
+import logritelog "log"
 
 import (
 	"math/rand"
@@ -51,10 +52,12 @@ var groups = []runtime.SchemeBuilder{
 }
 
 func TestRoundTripTypes(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRoundTripTypes(t=%v)", t)
 	scheme := runtime.NewScheme()
 	codecs := serializer.NewCodecFactory(scheme)
 	for _, builder := range groups {
 		require.NoError(t, builder.AddToScheme(scheme))
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	}
 	seed := rand.Int63()
 	// I'm only using the generic fuzzer funcs, but at some point in time we might need to
@@ -63,9 +66,11 @@ func TestRoundTripTypes(t *testing.T) {
 
 	roundtrip.RoundTripExternalTypes(t, scheme, codecs, fuzzer, nil)
 	roundtrip.RoundTripTypes(t, scheme, codecs, fuzzer, nil)
+	logritelog.Default().Printf("<<< Exiting TestRoundTripTypes(t=%v)", t)
 }
 
 func TestCompatibility(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCompatibility(t=%v)", t)
 	scheme := runtime.NewScheme()
 	for _, builder := range groups {
 		if err := builder.AddToScheme(scheme); err != nil {
@@ -73,4 +78,5 @@ func TestCompatibility(t *testing.T) {
 		}
 	}
 	roundtrip.NewCompatibilityTestOptions(scheme).Complete(t).Run(t)
+	logritelog.Default().Printf("<<< Exiting TestCompatibility(t=%v)", t)
 }

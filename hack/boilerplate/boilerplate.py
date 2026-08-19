@@ -21,6 +21,8 @@ import glob
 import os
 import re
 import sys
+import logging
+logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
 parser.add_argument(
@@ -47,33 +49,44 @@ verbose_out = sys.stderr if args.verbose else open("/dev/null", "w")
 
 
 def get_refs():
+    logger.debug(">>> Entering get_refs()")
     refs = {}
+    logger.debug("get_refs(): refs → %s", refs)
 
     for path in glob.glob(os.path.join(args.boilerplate_dir, "boilerplate.*.txt")):
         extension = os.path.basename(path).split(".")[1]
+        logger.debug("get_refs(): extension → %s", extension)
 
         with open(path, "r") as ref_file:
+            logger.error("Exception in get_refs()", exc_info=True)
             refs[extension] = ref_file.read().splitlines()
 
+    logger.debug("<<< Exiting get_refs()")
     return refs
 
 
 def is_generated_file(data, regexs):
+    logger.debug(">>> Entering is_generated_file(data=%s,regexs=%s)", data, regexs)
+    logger.debug("<<< Exiting is_generated_file(data=%s,regexs=%s)", data, regexs)
     return regexs["generated"].search(data)
 
 
 def file_passes(filename, refs, regexs):
+    logger.debug(">>> Entering file_passes(filename=%s,refs=%s,regexs=%s)", filename, refs, regexs)
     try:
         with open(filename) as stream:
             data = stream.read()
+            logger.debug("file_passes(filename=%s,refs=%s,regexs=%s): data → %s", filename, refs, regexs, data)
     except OSError as exc:
         print(f"Unable to open {filename}: {exc}", file=verbose_out)
         return False
 
     # determine if the file is automatically generated
     generated = is_generated_file(data, regexs)
+    logger.debug("file_passes(filename=%s,refs=%s,regexs=%s): generated → %s", filename, refs, regexs, generated)
 
     basename = os.path.basename(filename)
+    logger.debug("file_passes(filename=%s,refs=%s,regexs=%s): basename → %s", filename, refs, regexs, basename)
     extension = file_extension(filename)
     if generated:
         if extension == "go":
@@ -81,6 +94,7 @@ def file_passes(filename, refs, regexs):
 
     if extension != "":
         ref = refs[extension]
+        logger.debug("file_passes(filename=%s,refs=%s,regexs=%s): ref → %s", filename, refs, regexs, ref)
     else:
         ref = refs[basename]
 
@@ -94,6 +108,7 @@ def file_passes(filename, refs, regexs):
 
     # if our test file is smaller than the reference it surely fails!
     if len(ref) > len(data):
+        logger.debug("file_passes(filename=%s,refs=%s,regexs=%s): file → %s", filename, refs, regexs, file)
         print(
             f"File {filename} smaller than reference ({len(data)} < {len(ref)})",
             file=verbose_out,
@@ -106,6 +121,7 @@ def file_passes(filename, refs, regexs):
     if not generated:
         # Remove all occurrences of the year (regex "Copyright (2014|2015|2016|2017|2018) ")
         pattern = regexs["date"]
+        logger.debug("file_passes(filename=%s,refs=%s,regexs=%s): pattern → %s", filename, refs, regexs, pattern)
         for i, line in enumerate(data):
             data[i], found = pattern.subn("Copyright ", line)
             if found != 0:
@@ -123,10 +139,13 @@ def file_passes(filename, refs, regexs):
             print(file=verbose_out)
         return False
 
+    logger.debug("<<< Exiting file_passes(filename=%s,refs=%s,regexs=%s)", filename, refs, regexs)
     return True
 
 
 def file_extension(filename):
+    logger.debug(">>> Entering file_extension(filename=%s)", filename)
+    logger.debug("<<< Exiting file_extension(filename=%s)", filename)
     return os.path.splitext(filename)[1].split(".")[-1].lower()
 
 
@@ -144,7 +163,9 @@ skipped_names = [
 
 
 def normalize_files(files):
+    logger.debug(">>> Entering normalize_files(files=%s)", files)
     newfiles = []
+    logger.debug("normalize_files(files=%s): newfiles → %s", files, newfiles)
     for pathname in files:
         if any(x in pathname for x in skipped_names):
             continue
@@ -152,11 +173,14 @@ def normalize_files(files):
     for i, pathname in enumerate(newfiles):
         if not os.path.isabs(pathname):
             newfiles[i] = os.path.join(args.rootdir, pathname)
+    logger.debug("<<< Exiting normalize_files(files=%s)", files)
     return newfiles
 
 
 def get_files(extensions):
+    logger.debug(">>> Entering get_files(extensions=%s)", extensions)
     files = []
+    logger.debug("get_files(extensions=%s): files → %s", extensions, files)
     if len(args.filenames) > 0:
         files = args.filenames
     else:
@@ -175,26 +199,36 @@ def get_files(extensions):
 
             for name in walkfiles:
                 pathname = os.path.join(root, name)
+                logger.debug("get_files(extensions=%s): pathname → %s", extensions, pathname)
                 files.append(pathname)
 
     files = normalize_files(files)
     outfiles = []
+    logger.debug("get_files(extensions=%s): outfiles → %s", extensions, outfiles)
     for pathname in files:
         basename = os.path.basename(pathname)
+        logger.debug("get_files(extensions=%s): basename → %s", extensions, basename)
         extension = file_extension(pathname)
+        logger.debug("get_files(extensions=%s): extension → %s", extensions, extension)
         if extension in extensions or basename in extensions:
             outfiles.append(pathname)
+    logger.debug("<<< Exiting get_files(extensions=%s)", extensions)
     return outfiles
 
 
 def get_dates():
+    logger.debug(">>> Entering get_dates()")
     # After 2025, we no longer allow new files to include the year in the copyright header.
     final_year = 2025
+    logger.debug("get_dates(): final_year → %s", final_year)
+    logger.debug("<<< Exiting get_dates()")
     return " (%s) " % "|".join(str(year) for year in range(2014, final_year + 1))
 
 
 def get_regexs():
+    logger.debug(">>> Entering get_regexs()")
     regexs = {}
+    logger.debug("get_regexs(): regexs → %s", regexs)
     # Search for "YEAR" which exists in the boilerplate, but shouldn't in the real thing
     regexs["year"] = re.compile("YEAR")
     # get_dates return 2014, 2015, 2016, 2017, ..., 2025
@@ -210,18 +244,24 @@ def get_regexs():
     regexs["shebang"] = re.compile(r"^(#!.*\n)\n*", re.MULTILINE)
     # Search for generated files
     regexs["generated"] = re.compile(r"^[/*#]+ +.* DO NOT EDIT\.$", re.MULTILINE)
+    logger.debug("<<< Exiting get_regexs()")
     return regexs
 
 
 def main():
+    logger.debug(">>> Entering main()")
     regexs = get_regexs()
+    logger.debug("main(): regexs → %s", regexs)
     refs = get_refs()
     filenames = get_files(refs)
+    logger.debug("main(): refs → %s", refs)
 
     for filename in filenames:
+        logger.debug("main(): filenames → %s", filenames)
         if not file_passes(filename, refs, regexs):
             print(filename)
 
+    logger.debug("<<< Exiting main()")
     return 0
 
 

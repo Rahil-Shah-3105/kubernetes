@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kubelet
+import logritelog "log"
 
 import (
 	"context"
@@ -72,6 +73,7 @@ import (
 var containerRestartPolicyAlways = v1.ContainerRestartPolicyAlways
 
 func TestNodeHostsFileContent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNodeHostsFileContent(t=%v)", t)
 	testCases := []struct {
 		hostsFileName            string
 		hostAliases              []v1.HostAlias
@@ -192,6 +194,7 @@ fe00::2	ip6-allrouters
 
 			actualContent, fileReadErr := nodeHostsFileContent(filepath.Join(tmpdir, testCase.hostsFileName), testCase.hostAliases)
 			require.NoError(t, fileReadErr, "could not create read hosts file")
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.Equal(t, testCase.expectedHostsFileContent, string(actualContent), "hosts file content not expected")
 		})
 	}
@@ -200,14 +203,17 @@ fe00::2	ip6-allrouters
 // writeHostsFile will write a hosts file into a temporary dir, and return that dir.
 // Caller is responsible for deleting the dir and its contents.
 func writeHostsFile(filename string, cfg string) (string, error) {
+	logritelog.Default().Printf(">>> Entering writeHostsFile(filename=%v,cfg=%v)", filename, cfg)
 	tmpdir, err := os.MkdirTemp("", "kubelet=kubelet_pods_test.go=")
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting writeHostsFile(filename=%v,cfg=%v)", filename, cfg)
 		return "", err
 	}
 	return tmpdir, os.WriteFile(filepath.Join(tmpdir, filename), []byte(cfg), 0644)
 }
 
 func TestManagedHostsFileContent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestManagedHostsFileContent(t=%v)", t)
 	testCases := []struct {
 		hostIPs         []string
 		hostName        string
@@ -311,12 +317,14 @@ fd00::6	podFoo.domainFoo	podFoo
 }
 
 func TestRunInContainerNoSuchPod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunInContainerNoSuchPod(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	testKubelet := newTestKubelet(t, false /* controllerAttachDetachEnabled */)
 	defer testKubelet.Cleanup()
 	kubelet := testKubelet.kubelet
 	fakeRuntime := testKubelet.fakeRuntime
 	fakeRuntime.PodList = []*containertest.FakePod{}
+	logritelog.Default().Printf("TestRunInContainerNoSuchPod(t=%v): fakeRuntime.PodList → %v", t, fakeRuntime.PodList)
 
 	podName := "podFoo"
 	podNamespace := "nsFoo"
@@ -329,9 +337,11 @@ func TestRunInContainerNoSuchPod(t *testing.T) {
 		[]string{"ls"})
 	assert.Error(t, err)
 	assert.Nil(t, output, "output should be nil")
+	logritelog.Default().Printf("<<< Exiting TestRunInContainerNoSuchPod(t=%v)", t)
 }
 
 func TestRunInContainer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunInContainer(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	for _, testError := range []error{nil, errors.New("bar")} {
 		testKubelet := newTestKubelet(t, false /* controllerAttachDetachEnabled */)
@@ -343,6 +353,7 @@ func TestRunInContainer(t *testing.T) {
 			Stdout: "foo",
 		}
 		kubelet.runner = &fakeCommandRunner
+		logritelog.Default().Printf("TestRunInContainer(t=%v): kubelet.runner → %v", t, kubelet.runner)
 
 		containerID := kubecontainer.ContainerID{Type: "test", ID: "abc1234"}
 		fakeRuntime.PodList = []*containertest.FakePod{
@@ -365,6 +376,7 @@ func TestRunInContainer(t *testing.T) {
 		assert.Equal(t, "foo", string(actualOutput), "(testError=%v) output", testError)
 		assert.Equal(t, testError, err, "(testError=%v) err", testError)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunInContainer(t=%v)", t)
 }
 
 type testServiceLister struct {
@@ -372,6 +384,7 @@ type testServiceLister struct {
 }
 
 func (ls testServiceLister) List(labels.Selector) ([]*v1.Service, error) {
+	logritelog.Default().Printf(">>> Entering List()")
 	return ls.services, nil
 }
 
@@ -386,6 +399,7 @@ func (e envs) Swap(i, j int) { e[i], e[j] = e[j], e[i] }
 func (e envs) Less(i, j int) bool { return e[i].Name < e[j].Name }
 
 func buildService(name, namespace, clusterIP, protocol string, port int) *v1.Service {
+	logritelog.Default().Printf(">>> Entering buildService(name=%v,namespace=%v,clusterIP=%v,protocol=%v,port=%v)", name, namespace, clusterIP, protocol, port)
 	return &v1.Service{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: v1.ServiceSpec{
@@ -399,6 +413,7 @@ func buildService(name, namespace, clusterIP, protocol string, port int) *v1.Ser
 }
 
 func TestMakeEnvironmentVariables(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeEnvironmentVariables(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	trueVal := true
 	services := []*v1.Service{
@@ -2034,6 +2049,7 @@ func TestMakeEnvironmentVariables(t *testing.T) {
 			podIP := ""
 			if len(tc.podIPs) > 0 {
 				podIP = tc.podIPs[0]
+				logritelog.Default().Printf("TestMakeEnvironmentVariables(t=%v): podIP → %v", t, podIP)
 			}
 			if tc.staticPod {
 				testPod.Annotations[kubetypes.ConfigSourceAnnotationKey] = "file"
@@ -2058,12 +2074,15 @@ func TestMakeEnvironmentVariables(t *testing.T) {
 		})
 
 	}
+	logritelog.Default().Printf("<<< Exiting TestMakeEnvironmentVariables(t=%v)", t)
 }
 
 func waitingState(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering waitingState(cName=%v)", cName)
 	return waitingStateWithReason(cName, "")
 }
 func waitingStateWithReason(cName, reason string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering waitingStateWithReason(cName=%v,reason=%v)", cName, reason)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2072,6 +2091,7 @@ func waitingStateWithReason(cName, reason string) v1.ContainerStatus {
 	}
 }
 func waitingStateWithLastTermination(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering waitingStateWithLastTermination(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2085,6 +2105,7 @@ func waitingStateWithLastTermination(cName string) v1.ContainerStatus {
 	}
 }
 func waitingStateWithNonZeroTermination(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering waitingStateWithNonZeroTermination(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2098,6 +2119,7 @@ func waitingStateWithNonZeroTermination(cName string) v1.ContainerStatus {
 	}
 }
 func waitingStateWithRestartingAllContainers(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering waitingStateWithRestartingAllContainers(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2116,6 +2138,7 @@ func waitingStateWithRestartingAllContainers(cName string) v1.ContainerStatus {
 	}
 }
 func runningState(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering runningState(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2124,7 +2147,9 @@ func runningState(cName string) v1.ContainerStatus {
 	}
 }
 func startedState(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering startedState(cName=%v)", cName)
 	started := true
+	logritelog.Default().Printf("<<< Exiting startedState(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2134,6 +2159,7 @@ func startedState(cName string) v1.ContainerStatus {
 	}
 }
 func runningStateWithStartedAt(cName string, startedAt time.Time) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering runningStateWithStartedAt(cName=%v,startedAt=%v)", cName, startedAt)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2142,6 +2168,7 @@ func runningStateWithStartedAt(cName string, startedAt time.Time) v1.ContainerSt
 	}
 }
 func stoppedState(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering stoppedState(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2150,6 +2177,7 @@ func stoppedState(cName string) v1.ContainerStatus {
 	}
 }
 func succeededState(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering succeededState(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2160,6 +2188,7 @@ func succeededState(cName string) v1.ContainerStatus {
 	}
 }
 func failedState(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering failedState(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2170,6 +2199,7 @@ func failedState(cName string) v1.ContainerStatus {
 	}
 }
 func failedStateWithExitCode(cName string, exitCode int32) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering failedStateWithExitCode(cName=%v,exitCode=%v)", cName, exitCode)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2180,6 +2210,7 @@ func failedStateWithExitCode(cName string, exitCode int32) v1.ContainerStatus {
 	}
 }
 func waitingWithLastTerminationUnknown(cName string, restartCount int32) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering waitingWithLastTerminationUnknown(cName=%v,restartCount=%v)", cName, restartCount)
 	return v1.ContainerStatus{
 		Name: cName,
 		State: v1.ContainerState{
@@ -2196,23 +2227,36 @@ func waitingWithLastTerminationUnknown(cName string, restartCount int32) v1.Cont
 	}
 }
 func ready(status v1.ContainerStatus) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering ready(status=%v)", status)
+	logritelog.Default().Printf("ready(status=%v): status.Ready → %v", status, status.Ready)
+	logritelog.Default().Printf("<<< Exiting ready(status=%v)", status)
 	status.Ready = true
 	return status
 }
 func withID(status v1.ContainerStatus, id string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering withID(status=%v,id=%v)", status, id)
+	logritelog.Default().Printf("withID(status=%v,id=%v): status.ContainerID → %v", status, id, status.ContainerID)
+	logritelog.Default().Printf("<<< Exiting withID(status=%v,id=%v)", status, id)
 	status.ContainerID = id
 	return status
 }
 func withRestartCount(status v1.ContainerStatus, restartCount int32) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering withRestartCount(status=%v,restartCount=%v)", status, restartCount)
+	logritelog.Default().Printf("withRestartCount(status=%v,restartCount=%v): status.RestartCount → %v", status, restartCount, status.RestartCount)
+	logritelog.Default().Printf("<<< Exiting withRestartCount(status=%v,restartCount=%v)", status, restartCount)
 	status.RestartCount = restartCount
 	return status
 }
 func withLastTerminationState(status v1.ContainerStatus, lastState v1.ContainerState) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering withLastTerminationState(status=%v,lastState=%v)", status, lastState)
+	logritelog.Default().Printf("withLastTerminationState(status=%v,lastState=%v): status.LastTerminationState → %v", status, lastState, status.LastTerminationState)
+	logritelog.Default().Printf("<<< Exiting withLastTerminationState(status=%v,lastState=%v)", status, lastState)
 	status.LastTerminationState = lastState
 	return status
 }
 
 func TestPodPhaseWithRestartAlways(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartAlways(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -2351,9 +2395,11 @@ func TestPodPhaseWithRestartAlways(t *testing.T) {
 		status := getPhase(logger, test.pod, test.pod.Status.ContainerStatuses, test.podIsTerminal, false)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartAlways(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartAlwaysInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartAlwaysInitContainers(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -2456,9 +2502,12 @@ func TestPodPhaseWithRestartAlwaysInitContainers(t *testing.T) {
 		status := getPhase(logger, test.pod, statusInfo, false, false)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+		logritelog.Default().Printf("TestPodPhaseWithRestartAlwaysInitContainers(t=%v): statusInfo → %v", t, statusInfo)
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartAlwaysInitContainers(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartAlwaysRestartableInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartAlwaysRestartableInitContainers(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -2700,9 +2749,12 @@ func TestPodPhaseWithRestartAlwaysRestartableInitContainers(t *testing.T) {
 		status := getPhase(logger, test.pod, statusInfo, test.podIsTerminal, test.podHasInitialized)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+		logritelog.Default().Printf("TestPodPhaseWithRestartAlwaysRestartableInitContainers(t=%v): statusInfo → %v", t, statusInfo)
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartAlwaysRestartableInitContainers(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartAlwaysAndPodHasRun(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartAlwaysAndPodHasRun(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -2814,9 +2866,12 @@ func TestPodPhaseWithRestartAlwaysAndPodHasRun(t *testing.T) {
 		status := getPhase(logger, test.pod, statusInfo, false, test.podHasInitialized)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+		logritelog.Default().Printf("TestPodPhaseWithRestartAlwaysAndPodHasRun(t=%v): statusInfo → %v", t, statusInfo)
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartAlwaysAndPodHasRun(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartNever(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartNever(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -2915,9 +2970,11 @@ func TestPodPhaseWithRestartNever(t *testing.T) {
 		status := getPhase(logger, test.pod, test.pod.Status.ContainerStatuses, false, false)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartNever(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartNeverInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartNeverInitContainers(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -3020,9 +3077,12 @@ func TestPodPhaseWithRestartNeverInitContainers(t *testing.T) {
 		status := getPhase(logger, test.pod, statusInfo, false, false)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+		logritelog.Default().Printf("TestPodPhaseWithRestartNeverInitContainers(t=%v): statusInfo → %v", t, statusInfo)
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartNeverInitContainers(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartNeverRestartableInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartNeverRestartableInitContainers(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -3233,9 +3293,12 @@ func TestPodPhaseWithRestartNeverRestartableInitContainers(t *testing.T) {
 		status := getPhase(logger, test.pod, statusInfo, false, test.podHasInitialized)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+		logritelog.Default().Printf("TestPodPhaseWithRestartNeverRestartableInitContainers(t=%v): statusInfo → %v", t, statusInfo)
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartNeverRestartableInitContainers(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartOnFailure(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartOnFailure(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -3347,9 +3410,11 @@ func TestPodPhaseWithRestartOnFailure(t *testing.T) {
 		status := getPhase(logger, test.pod, test.pod.Status.ContainerStatuses, false, false)
 		assert.Equal(t, test.status, status, "[test %s]", test.test)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartOnFailure(t=%v)", t)
 }
 
 func TestPodPhaseWithContainerRestartPolicy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithContainerRestartPolicy(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	var (
 		containerRestartPolicyAlways    = v1.ContainerRestartPolicyAlways
@@ -3479,9 +3544,11 @@ func TestPodPhaseWithContainerRestartPolicy(t *testing.T) {
 			assert.Equal(t, tc.expectedPhase, phase)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithContainerRestartPolicy(t=%v)", t)
 }
 
 func TestPodPhaseWithContainerRestartPolicyInitContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithContainerRestartPolicyInitContainers(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	var (
 		containerRestartPolicyAlways    = v1.ContainerRestartPolicyAlways
@@ -3553,9 +3620,11 @@ func TestPodPhaseWithContainerRestartPolicyInitContainers(t *testing.T) {
 			assert.Equal(t, tc.expectedPhase, phase)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithContainerRestartPolicyInitContainers(t=%v)", t)
 }
 
 func TestPodPhaseWithRestartAllContainers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodPhaseWithRestartAllContainers(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.ContainerRestartRules:                true,
@@ -3567,6 +3636,8 @@ func TestPodPhaseWithRestartAllContainers(t *testing.T) {
 		containerRestartPolicyNever  = v1.ContainerRestartPolicyNever
 	)
 
+	logritelog.Default().Printf("TestPodPhaseWithRestartAllContainers(t=%v): containerRestartPolicyNever → %v", t, containerRestartPolicyNever)
+	logritelog.Default().Printf("TestPodPhaseWithRestartAllContainers(t=%v): containerRestartPolicyAlways → %v", t, containerRestartPolicyAlways)
 	containerWithRule := v1.Container{
 		Name:          "container",
 		RestartPolicy: &containerRestartPolicyNever,
@@ -3805,9 +3876,11 @@ func TestPodPhaseWithRestartAllContainers(t *testing.T) {
 			assert.Equal(t, tc.expectedPhase, phase)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodPhaseWithRestartAllContainers(t=%v)", t)
 }
 
 func TestConvertToAPIContainerStatuses(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToAPIContainerStatuses(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
@@ -4217,6 +4290,8 @@ func TestConvertToAPIContainerStatuses(t *testing.T) {
 			for i, status := range containerStatuses {
 				// cleanup irrelevant fields
 				status.ContainerID = ""
+				logritelog.Default().Printf("TestConvertToAPIContainerStatuses(t=%v): status.ContainerID → %v", t, status.ContainerID)
+				logritelog.Default().Printf("TestConvertToAPIContainerStatuses(t=%v): status.Resources → %v", t, status.Resources)
 				status.Resources = nil
 				if status.State.Terminated != nil {
 					status.State.Terminated.ContainerID = ""
@@ -4225,6 +4300,7 @@ func TestConvertToAPIContainerStatuses(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertToAPIContainerStatuses(t=%v)", t)
 }
 
 // imageDigestRuntime is a simple wrapper that returns a fixed digest for image volumes
@@ -4234,10 +4310,12 @@ type imageDigestRuntime struct {
 }
 
 func (r *imageDigestRuntime) GetImageRef(ctx context.Context, image kubecontainer.ImageSpec) (string, error) {
+	logritelog.Default().Printf(">>> Entering GetImageRef(ctx=%v,image=%v)", ctx, image)
 	return r.digest, nil
 }
 
 func TestConvertToAPIContainerStatusesWithImageVolumeDigest(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	const (
 		imageVolumeName      = "image-volume"
@@ -4246,6 +4324,10 @@ func TestConvertToAPIContainerStatusesWithImageVolumeDigest(t *testing.T) {
 		imageDigest          = "sha256:abcd1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcd"
 	)
 
+	logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): imageVolumeMountPath → %v", t, imageVolumeMountPath)
+	logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): imageDigest → %v", t, imageDigest)
+	logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): imageVolumeName → %v", t, imageVolumeName)
+	logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): imageVolumeRef → %v", t, imageVolumeRef)
 	now := metav1.Now()
 
 	tests := []struct {
@@ -4322,6 +4404,10 @@ func TestConvertToAPIContainerStatusesWithImageVolumeDigest(t *testing.T) {
 				func() v1.ContainerStatus {
 					containerStatus := runningState("containerA")
 					containerStatus.Image = imageVolumeRef
+					logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): containerStatus.Image → %v", t, containerStatus.Image)
+					logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): containerStatus.ContainerID → %v", t, containerStatus.ContainerID)
+					logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): containerStatus.Resources → %v", t, containerStatus.Resources)
+					logritelog.Default().Printf("TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v): containerStatus.VolumeMounts → %v", t, containerStatus.VolumeMounts)
 					containerStatus.ContainerID = "test://containerA-id"
 					containerStatus.Resources = &v1.ResourceRequirements{}
 					containerStatus.VolumeMounts = []v1.VolumeMountStatus{
@@ -4406,9 +4492,11 @@ func TestConvertToAPIContainerStatusesWithImageVolumeDigest(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertToAPIContainerStatusesWithImageVolumeDigest(t=%v)", t)
 }
 
 func Test_generateAPIPodStatus(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_generateAPIPodStatus(t=%v)", t)
 	desiredState := v1.PodSpec{
 		NodeName: "machine",
 		Containers: []v1.Container{
@@ -4430,6 +4518,7 @@ func Test_generateAPIPodStatus(t *testing.T) {
 	}
 	withResources := func(cs v1.ContainerStatus) v1.ContainerStatus {
 		cs.Resources = &v1.ResourceRequirements{}
+		logritelog.Default().Printf("Test_generateAPIPodStatus(t=%v): cs.Resources → %v", t, cs.Resources)
 		return cs
 	}
 
@@ -5832,9 +5921,11 @@ func Test_generateAPIPodStatus(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_generateAPIPodStatus(t=%v)", t)
 }
 
 func Test_generateAPIPodStatusForInPlaceVPAEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_generateAPIPodStatusForInPlaceVPAEnabled(t=%v)", t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("InPlacePodVerticalScaling cgroup resource reporting is only supported on Linux")
 	}
@@ -5946,9 +6037,11 @@ func Test_generateAPIPodStatusForInPlaceVPAEnabled(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_generateAPIPodStatusForInPlaceVPAEnabled(t=%v)", t)
 }
 
 func findContainerStatusByName(status v1.PodStatus, name string) *v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering findContainerStatusByName(status=%v,name=%v)", status, name)
 	for i, c := range status.InitContainerStatuses {
 		if c.Name == name {
 			return &status.InitContainerStatuses[i]
@@ -5964,10 +6057,12 @@ func findContainerStatusByName(status v1.PodStatus, name string) *v1.ContainerSt
 			return &status.EphemeralContainerStatuses[i]
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting findContainerStatusByName(status=%v,name=%v)", status, name)
 	return nil
 }
 
 func TestGetExec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetExec(t=%v)", t)
 	const (
 		podName                = "podFoo"
 		podNamespace           = "nsFoo"
@@ -5979,6 +6074,11 @@ func TestGetExec(t *testing.T) {
 		podFullName = kubecontainer.GetPodFullName(podWithUIDNameNs(podUID, podName, podNamespace))
 	)
 
+	logritelog.Default().Printf("TestGetExec(t=%v): podNamespace → %v", t, podNamespace)
+	logritelog.Default().Printf("TestGetExec(t=%v): podName → %v", t, podName)
+	logritelog.Default().Printf("TestGetExec(t=%v): tty → %v", t, tty)
+	logritelog.Default().Printf("TestGetExec(t=%v): containerID → %v", t, containerID)
+	logritelog.Default().Printf("TestGetExec(t=%v): podFullName → %v", t, podFullName)
 	testcases := []struct {
 		description string
 		podFullName string
@@ -6038,6 +6138,8 @@ func TestGetExec(t *testing.T) {
 			description := "streaming - " + tc.description
 			fakeRuntime := &containertest.FakeStreamingRuntime{FakeRuntime: testKubelet.fakeRuntime}
 			kubelet.containerRuntime = fakeRuntime
+			logritelog.Default().Printf("TestGetExec(t=%v): kubelet.containerRuntime → %v", t, kubelet.containerRuntime)
+			logritelog.Default().Printf("TestGetExec(t=%v): kubelet.streamingRuntime → %v", t, kubelet.streamingRuntime)
 			kubelet.streamingRuntime = fakeRuntime
 
 			redirect, err := kubelet.GetExec(tCtx, tc.podFullName, podUID, tc.container, tc.command, remotecommand.Options{})
@@ -6049,9 +6151,11 @@ func TestGetExec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetExec(t=%v)", t)
 }
 
 func TestGetPortForward(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetPortForward(t=%v)", t)
 	const (
 		podName                = "podFoo"
 		podNamespace           = "nsFoo"
@@ -6059,6 +6163,8 @@ func TestGetPortForward(t *testing.T) {
 		port         int32     = 5000
 	)
 
+	logritelog.Default().Printf("TestGetPortForward(t=%v): podNamespace → %v", t, podNamespace)
+	logritelog.Default().Printf("TestGetPortForward(t=%v): podName → %v", t, podName)
 	testcases := []struct {
 		description string
 		podName     string
@@ -6093,6 +6199,8 @@ func TestGetPortForward(t *testing.T) {
 		description := "streaming - " + tc.description
 		fakeRuntime := &containertest.FakeStreamingRuntime{FakeRuntime: testKubelet.fakeRuntime}
 		kubelet.containerRuntime = fakeRuntime
+		logritelog.Default().Printf("TestGetPortForward(t=%v): kubelet.containerRuntime → %v", t, kubelet.containerRuntime)
+		logritelog.Default().Printf("TestGetPortForward(t=%v): kubelet.streamingRuntime → %v", t, kubelet.streamingRuntime)
 		kubelet.streamingRuntime = fakeRuntime
 
 		redirect, err := kubelet.GetPortForward(tCtx, tc.podName, podNamespace, podUID, portforward.V4Options{})
@@ -6103,9 +6211,11 @@ func TestGetPortForward(t *testing.T) {
 			assert.Equal(t, containertest.FakeHost, redirect.Host, description+": redirect")
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetPortForward(t=%v)", t)
 }
 
 func TestTruncatePodHostname(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTruncatePodHostname(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	for c, test := range map[string]struct {
 		input  string
@@ -6133,9 +6243,11 @@ func TestTruncatePodHostname(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, test.output, output)
 	}
+	logritelog.Default().Printf("<<< Exiting TestTruncatePodHostname(t=%v)", t)
 }
 
 func TestGenerateAPIPodStatusHostNetworkPodIPs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateAPIPodStatusHostNetworkPodIPs(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	testcases := []struct {
 		name          string
@@ -6266,9 +6378,11 @@ func TestGenerateAPIPodStatusHostNetworkPodIPs(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateAPIPodStatusHostNetworkPodIPs(t=%v)", t)
 }
 
 func TestNodeAddressUpdatesGenerateAPIPodStatusHostNetworkPodIPs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNodeAddressUpdatesGenerateAPIPodStatusHostNetworkPodIPs(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	testcases := []struct {
 		name           string
@@ -6381,6 +6495,7 @@ func TestNodeAddressUpdatesGenerateAPIPodStatusHostNetworkPodIPs(t *testing.T) {
 				Namespace: pod.Namespace,
 			}
 			podStatus.IPs = tc.nodeIPs
+			logritelog.Default().Printf("TestNodeAddressUpdatesGenerateAPIPodStatusHostNetworkPodIPs(t=%v): podStatus.IPs → %v", t, podStatus.IPs)
 
 			status := kl.generateAPIPodStatus(tCtx, pod, podStatus, false)
 			if !reflect.DeepEqual(status.PodIPs, tc.expectedPodIPs) {
@@ -6391,9 +6506,11 @@ func TestNodeAddressUpdatesGenerateAPIPodStatusHostNetworkPodIPs(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNodeAddressUpdatesGenerateAPIPodStatusHostNetworkPodIPs(t=%v)", t)
 }
 
 func TestGenerateAPIPodStatusPodIPs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateAPIPodStatusPodIPs(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	testcases := []struct {
 		name      string
@@ -6525,9 +6642,11 @@ func TestGenerateAPIPodStatusPodIPs(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateAPIPodStatusPodIPs(t=%v)", t)
 }
 
 func TestSortPodIPs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSortPodIPs(t=%v)", t)
 	testcases := []struct {
 		name        string
 		nodeIP      string
@@ -6623,9 +6742,11 @@ func TestSortPodIPs(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSortPodIPs(t=%v)", t)
 }
 
 func TestConvertToAPIContainerStatusesDataRace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToAPIContainerStatusesDataRace(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	pod := podWithUIDNameNs("12345", "test-pod", "test-namespace")
 
@@ -6649,6 +6770,7 @@ func TestConvertToAPIContainerStatusesDataRace(t *testing.T) {
 	// as there are no synchronisation events in that function (no locks, no channels, ...) each test routine
 	// should have its own vector clock increased independently. Golang race detector uses pure happens-before
 	// detection, so would catch a race condition consistently, despite only spawning 2 goroutines
+	logritelog.Default().Printf("<<< Exiting TestConvertToAPIContainerStatusesDataRace(t=%v)", t)
 	for i := 0; i < 2; i++ {
 		go func() {
 			kl.convertToAPIContainerStatuses(tCtx, pod, criStatus, []v1.ContainerStatus{}, []v1.Container{}, nil, false, false, false)
@@ -6657,6 +6779,7 @@ func TestConvertToAPIContainerStatusesDataRace(t *testing.T) {
 }
 
 func TestConvertToAPIContainerStatusesForResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToAPIContainerStatusesForResources(t=%v)", t)
 	logger, tCtx := ktesting.NewTestContext(t)
 	if goruntime.GOOS != "linux" {
 		t.Skip("InPlacePodVerticalScaling cgroup resource reporting is only supported on Linux")
@@ -6700,9 +6823,11 @@ func TestConvertToAPIContainerStatusesForResources(t *testing.T) {
 		switch state {
 		case kubecontainer.ContainerStateRunning:
 			cStatus.StartedAt = nowTime
+			logritelog.Default().Printf("TestConvertToAPIContainerStatusesForResources(t=%v): cStatus.StartedAt → %v", t, cStatus.StartedAt)
 		case kubecontainer.ContainerStateExited:
 			cStatus.StartedAt = nowTime
 			cStatus.FinishedAt = nowTime
+			logritelog.Default().Printf("TestConvertToAPIContainerStatusesForResources(t=%v): cStatus.FinishedAt → %v", t, cStatus.FinishedAt)
 		}
 		return &kubecontainer.PodStatus{
 			ID:                testPod.UID,
@@ -7120,6 +7245,7 @@ func TestConvertToAPIContainerStatusesForResources(t *testing.T) {
 			if tc.State != "" {
 				state = tc.State
 			}
+			logritelog.Default().Printf("TestConvertToAPIContainerStatusesForResources(t=%v): state → %v", t, state)
 			podStatus := testPodStatus(state, resources)
 			cStatuses := kubelet.convertToAPIContainerStatuses(tCtx, tPod, podStatus, []v1.ContainerStatus{tc.OldStatus}, tPod.Spec.Containers, nil, false, false, false)
 			actual := cStatuses[0]
@@ -7130,9 +7256,11 @@ func TestConvertToAPIContainerStatusesForResources(t *testing.T) {
 			assert.Equal(t, tc.Expected, cStatuses[0])
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertToAPIContainerStatusesForResources(t=%v)", t)
 }
 
 func TestConvertToAPIContainerStatusesForUser(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertToAPIContainerStatusesForUser(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	nowTime := time.Now()
 	testContainerName := "ctr0"
@@ -7253,9 +7381,11 @@ func TestConvertToAPIContainerStatusesForUser(t *testing.T) {
 
 		assert.Equal(t, tc.expectedContainerStatus, cStatuses)
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertToAPIContainerStatusesForUser(t=%v)", t)
 }
 
 func TestKubelet_HandlePodCleanups(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestKubelet_HandlePodCleanups(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	one := int64(1)
 	two := int64(2)
@@ -8070,6 +8200,7 @@ func TestKubelet_HandlePodCleanups(t *testing.T) {
 				})
 				pod = staticPod()
 				pod.Annotations["version"] = "2"
+				logritelog.Default().Printf("TestKubelet_HandlePodCleanups(t=%v): pod → %v", t, pod)
 				w.UpdatePod(tCtx, UpdatePodOptions{
 					UpdateType: kubetypes.SyncPodCreate,
 					StartTime:  time.Unix(3, 0).UTC(),
@@ -8288,6 +8419,7 @@ func TestKubelet_HandlePodCleanups(t *testing.T) {
 				func() *v1.Pod {
 					pod := staticPod()
 					pod.Annotations = map[string]string{"version": "2"}
+					logritelog.Default().Printf("TestKubelet_HandlePodCleanups(t=%v): pod.Annotations → %v", t, pod.Annotations)
 					return pod
 				}(),
 			},
@@ -8306,6 +8438,7 @@ func TestKubelet_HandlePodCleanups(t *testing.T) {
 				})
 				pod2 := simplePod()
 				pod2.Annotations = map[string]string{"version": "2"}
+				logritelog.Default().Printf("TestKubelet_HandlePodCleanups(t=%v): pod2.Annotations → %v", t, pod2.Annotations)
 				w.UpdatePod(tCtx, UpdatePodOptions{
 					UpdateType: kubetypes.SyncPodCreate,
 					Pod:        pod2,
@@ -8398,9 +8531,11 @@ func TestKubelet_HandlePodCleanups(t *testing.T) {
 			logger, _ := ktesting.NewTestContext(t)
 			podWorkers, _, processed := createPodWorkers(logger)
 			kl.podWorkers = podWorkers
+			logritelog.Default().Printf("TestKubelet_HandlePodCleanups(t=%v): kl.podWorkers → %v", t, kl.podWorkers)
 			originalPodSyncer := podWorkers.podSyncer
 			syncFuncs := newPodSyncerFuncs(originalPodSyncer)
 			podWorkers.podSyncer = &syncFuncs
+			logritelog.Default().Printf("TestKubelet_HandlePodCleanups(t=%v): podWorkers.podSyncer → %v", t, podWorkers.podSyncer)
 			if tt.terminatingErr != nil {
 				syncFuncs.syncTerminatingPod = func(ctx context.Context, pod *v1.Pod, podStatus *kubecontainer.PodStatus, gracePeriod *int64, podStatusFn func(*v1.PodStatus)) error {
 					t.Logf("called syncTerminatingPod")
@@ -8458,17 +8593,21 @@ func TestKubelet_HandlePodCleanups(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestKubelet_HandlePodCleanups(t=%v)", t)
 }
 
 func testMetric(t *testing.T, metricName string, expectedMetric string) {
+	logritelog.Default().Printf(">>> Entering testMetric(t=%v,metricName=%v,expectedMetric=%v)", t, metricName, expectedMetric)
 	t.Helper()
 	err := testutil.GatherAndCompare(metrics.GetGather(), strings.NewReader(expectedMetric), metricName)
 	if err != nil {
 		t.Error(err)
 	}
+	logritelog.Default().Printf("<<< Exiting testMetric(t=%v,metricName=%v,expectedMetric=%v)", t, metricName, expectedMetric)
 }
 
 func TestGetNonExistentImagePullSecret(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetNonExistentImagePullSecret(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	secrets := make([]*v1.Secret, 0)
 	testKubelet := newTestKubelet(t, false /* controllerAttachDetachEnabled */)
@@ -8491,9 +8630,11 @@ func TestGetNonExistentImagePullSecret(t *testing.T) {
 	pullSecrets, missingPullSecrets := testKubelet.kubelet.getPullSecretsForPod(logger, testPod)
 	assert.Empty(t, pullSecrets)
 	assert.Equal(t, []string{"secretFoo"}, missingPullSecrets)
+	logritelog.Default().Printf("<<< Exiting TestGetNonExistentImagePullSecret(t=%v)", t)
 }
 
 func TestParseGetSubIdsOutput(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseGetSubIdsOutput(t=%v)", t)
 	tests := []struct {
 		name         string
 		input        string
@@ -8557,6 +8698,7 @@ func TestParseGetSubIdsOutput(t *testing.T) {
 				}
 			} else {
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in TestParseGetSubIdsOutput(t=%v): %v", t, err)
 					t.Errorf("%s: unexpected error: %v", tc.name, err)
 				}
 				if gotFirstID != tc.wantFirstID || gotRangeLen != tc.wantRangeLen {
@@ -8565,9 +8707,11 @@ func TestParseGetSubIdsOutput(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseGetSubIdsOutput(t=%v)", t)
 }
 
 func TestResolveRecursiveReadOnly(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResolveRecursiveReadOnly(t=%v)", t)
 	testCases := []struct {
 		m                  v1.VolumeMount
 		runtimeSupportsRRO bool
@@ -8688,6 +8832,7 @@ func TestResolveRecursiveReadOnly(t *testing.T) {
 			assert.ErrorContains(t, err, tc.expectedErr)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestResolveRecursiveReadOnly(t=%v)", t)
 }
 
 // testVolumeMounter is a mock volume mounter for testing FileKeyRef functionality
@@ -8696,26 +8841,32 @@ type testVolumeMounter struct {
 }
 
 func (tvm *testVolumeMounter) GetMetrics() (*volume.Metrics, error) {
+	logritelog.Default().Printf(">>> Entering GetMetrics()")
 	return &volume.Metrics{}, nil
 }
 
 func (tvm *testVolumeMounter) SetUp(mounterArgs volume.MounterArgs) error {
+	logritelog.Default().Printf(">>> Entering SetUp(mounterArgs=%v)", mounterArgs)
 	return nil
 }
 
 func (tvm *testVolumeMounter) SetUpAt(dir string, mounterArgs volume.MounterArgs) error {
+	logritelog.Default().Printf(">>> Entering SetUpAt(dir=%v,mounterArgs=%v)", dir, mounterArgs)
 	return nil
 }
 
 func (tvm *testVolumeMounter) GetAttributes() volume.Attributes {
+	logritelog.Default().Printf(">>> Entering GetAttributes()")
 	return volume.Attributes{}
 }
 
 func (tvm *testVolumeMounter) GetPath() string {
+	logritelog.Default().Printf(">>> Entering GetPath()")
 	return tvm.path
 }
 
 func TestMakeEnvironmentVariablesWithFileKeyRef(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeEnvironmentVariablesWithFileKeyRef(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	// Create a temporary directory for test files
 	tmpDir, err := os.MkdirTemp("", "filekeyref-test")
@@ -9090,6 +9241,7 @@ func TestMakeEnvironmentVariablesWithFileKeyRef(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMakeEnvironmentVariablesWithFileKeyRef(t=%v)", t)
 }
 
 type Envs []kubecontainer.EnvVar
@@ -9099,6 +9251,7 @@ func (e Envs) Swap(i, j int)      { e[i], e[j] = e[j], e[i] }
 func (e Envs) Less(i, j int) bool { return e[i].Name < e[j].Name }
 
 func TestGeneratePodHostNameAndDomain(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGeneratePodHostNameAndDomain(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	kubelet := &Kubelet{}
 	kubelet.dnsConfigurer = &dns.Configurer{
@@ -9242,6 +9395,7 @@ func TestGeneratePodHostNameAndDomain(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGeneratePodHostNameAndDomain(t=%v)", t)
 }
 
 // trackingSubpath is a mock subpath.Interface that returns non-nil cleanup
@@ -9255,6 +9409,7 @@ type trackingSubpath struct {
 }
 
 func (ts *trackingSubpath) PrepareSafeSubpath(sub subpath.Subpath) (string, func(), error) {
+	logritelog.Default().Printf(">>> Entering PrepareSafeSubpath(sub=%v)", sub)
 	subPathName := filepath.Base(sub.Path)
 	if ts.errorOnSubPath != "" && subPathName == ts.errorOnSubPath {
 		return "", nil, fmt.Errorf("mock PrepareSafeSubpath error on subpath %s", subPathName)
@@ -9262,18 +9417,22 @@ func (ts *trackingSubpath) PrepareSafeSubpath(sub subpath.Subpath) (string, func
 	cleanup := func() {
 		ts.cleanedSubPaths = append(ts.cleanedSubPaths, subPathName)
 	}
+	logritelog.Default().Printf("<<< Exiting PrepareSafeSubpath(sub=%v)", sub)
 	return sub.Path, cleanup, nil
 }
 
 func (ts *trackingSubpath) CleanSubPaths(podDir string, volumeName string) error {
+	logritelog.Default().Printf(">>> Entering CleanSubPaths(podDir=%v,volumeName=%v)", podDir, volumeName)
 	return nil
 }
 
 func (ts *trackingSubpath) SafeMakeDir(pathname string, base string, perm os.FileMode) error {
+	logritelog.Default().Printf(">>> Entering SafeMakeDir(pathname=%v,base=%v,perm=%v)", pathname, base, perm)
 	return ts.safeMakeDirErr
 }
 
 func TestMakemountsSubpathCleanupAccumulation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakemountsSubpathCleanupAccumulation(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 
 	podDir := t.TempDir()
@@ -9383,12 +9542,15 @@ func TestMakemountsSubpathCleanupAccumulation(t *testing.T) {
 				"expected cleaned subpaths %v but got %v", tc.expectedCleanedSubPaths, tracker.cleanedSubPaths)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMakemountsSubpathCleanupAccumulation(t=%v)", t)
 }
 
 func TestRecordPodLevelResourcesAdmission(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRecordPodLevelResourcesAdmission(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.PodLevelResources, true)
 	_ = legacyregistry.Register(metrics.PodLevelResourcesAdmissionTotal)
 
+	logritelog.Default().Printf("<<< Exiting TestRecordPodLevelResourcesAdmission(t=%v)", t)
 	metricHeader := `
 # HELP kubelet_pod_level_resources_admission_total [ALPHA] Total number of pods admitted during Kubelet admission, categorized by resource configuration mode (pod_and_container_level, pod_level, container_level, or empty for unconfigured/BestEffort) and QoS class.
 # TYPE kubelet_pod_level_resources_admission_total counter
@@ -9483,6 +9645,7 @@ func TestRecordPodLevelResourcesAdmission(t *testing.T) {
 }
 
 func TestMakeMountsBindMountOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMakeMountsBindMountOptions(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 
 	podDir := t.TempDir()
@@ -9509,4 +9672,5 @@ func TestMakeMountsBindMountOptions(t *testing.T) {
 	require.Len(t, mounts, 3) // 2 volume mounts + /etc/hosts
 	assert.Equal(t, []string{"noexec", "nosuid"}, mounts[0].BindMountOptions)
 	assert.Empty(t, mounts[1].BindMountOptions)
+	logritelog.Default().Printf("<<< Exiting TestMakeMountsBindMountOptions(t=%v)", t)
 }

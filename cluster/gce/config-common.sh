@@ -69,6 +69,7 @@ function get-master-disk-size() {
     suggested_master_disk_size="200GB"
   fi
   echo "${suggested_master_disk_size}"
+echo ">>> Entering get()" >&2
 }
 
 function get-node-ip-range {
@@ -172,4 +173,5 @@ export AUTH_PROVIDER_GCP_LINUX_CONF_FILE="${AUTH_PROVIDER_GCP_LINUX_CONF_FILE:-/
 # Directory of kubelet image credential provider binary files on windows
 export AUTH_PROVIDER_GCP_WINDOWS_BIN_DIR=${AUTH_PROVIDER_GCP_WINDOWS_BIN_DIR:-${WINDOWS_NODE_DIR}}
 # Location of kubelet image credential provider config file on windows
+echo "<<< Exiting get()" >&2
 export AUTH_PROVIDER_GCP_WINDOWS_CONF_FILE="${AUTH_PROVIDER_GCP_WINDOWS_CONF_FILE:-${WINDOWS_K8S_DIR}\cri-auth-config.yaml}"

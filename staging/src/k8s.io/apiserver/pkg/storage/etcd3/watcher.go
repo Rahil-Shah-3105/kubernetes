@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package etcd3
+import logritelog "log"
 
 import (
 	"context"
@@ -66,9 +67,11 @@ var defaultWatcherMaxLimit int64 = maxLimit
 var fatalOnDecodeError atomic.Bool
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	// check to see if we are running in a test environment
 	b, _ := strconv.ParseBool(os.Getenv("KUBE_PANIC_WATCH_DECODE_ERROR"))
 	fatalOnDecodeError.Store(b)
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 // TestingTB is the subset of testing.TB required by TestOnlySetFatalOnDecodeError. Avoids importing
@@ -80,11 +83,13 @@ type TestingTB interface {
 
 // TestOnlySetFatalOnDecodeError should only be used for cases where decode errors are expected and need to be tested. e.g. conversion webhooks.
 func TestOnlySetFatalOnDecodeError(tb TestingTB, b bool) {
+	logritelog.Default().Printf(">>> Entering TestOnlySetFatalOnDecodeError(tb=%v,b=%v)", tb, b)
 	tb.Helper()
 	old := fatalOnDecodeError.Swap(b)
 	tb.Cleanup(func() {
 		fatalOnDecodeError.Store(old)
 	})
+	logritelog.Default().Printf("<<< Exiting TestOnlySetFatalOnDecodeError(tb=%v,b=%v)", tb, b)
 }
 
 type watcher struct {
@@ -126,6 +131,7 @@ type watchChan struct {
 // If opts.Recursive is true, it watches any children and directories under the key, excluding the root key itself.
 // pred must be non-nil. Only if opts.Predicate matches the change, it will be returned.
 func (w *watcher) Watch(ctx context.Context, key string, rev int64, opts storage.ListOptions) (watch.Interface, error) {
+	logritelog.Default().Printf(">>> Entering Watch(ctx=%v,key=%v,rev=%v,opts=%v)", ctx, key, rev, opts)
 	if opts.Recursive && !strings.HasSuffix(key, "/") {
 		return nil, fmt.Errorf(`recursive key needs to end with "/"`)
 	}
@@ -134,6 +140,8 @@ func (w *watcher) Watch(ctx context.Context, key string, rev int64, opts storage
 	}
 	startWatchRV, err := w.getStartWatchResourceVersion(ctx, rev, opts)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering getStartWatchResourceVersion(ctx=%v,resourceVersion=%v,opts=%v)", ctx, resourceVersion, opts)
+		logritelog.Default().Printf("<<< Exiting getStartWatchResourceVersion(ctx=%v,resourceVersion=%v,opts=%v)", ctx, resourceVersion, opts)
 		return nil, err
 	}
 	wc := w.createWatchChan(ctx, key, startWatchRV, opts.Recursive, opts.ProgressNotify, opts.RecordTimestamps, opts.Predicate)
@@ -150,6 +158,7 @@ func (w *watcher) Watch(ctx context.Context, key string, rev int64, opts storage
 }
 
 func (w *watcher) createWatchChan(ctx context.Context, key string, rev int64, recursive, progressNotify, recordTimestamps bool, pred storage.SelectionPredicate) *watchChan {
+	logritelog.Default().Printf(">>> Entering createWatchChan(ctx=%v,key=%v,rev=%v,recursive=%v,progressNotify=<redacted>,recordTimestamps=%v,pred=%v)", ctx, key, rev, recursive, recordTimestamps, pred)
 	wc := &watchChan{
 		watcher:                  w,
 		key:                      key,
@@ -165,12 +174,14 @@ func (w *watcher) createWatchChan(ctx context.Context, key string, rev int64, re
 	if pred.Empty() {
 		// The filter doesn't filter out any object.
 		wc.internalPred = storage.Everything
+		logritelog.Default().Printf("createWatchChan(ctx=%v,key=%v,rev=%v,recursive=%v,progressNotify=<redacted>,recordTimestamps=%v,pred=%v): wc.internalPred → %v", ctx, key, rev, recursive, recordTimestamps, pred, wc.internalPred)
 	}
 	wc.ctx, wc.cancel = context.WithCancel(ctx)
 
 	wc.incomingEventLogger = newBlockLogger(watchChanLogWarningInterval, watchChanLogWarningThreshold, "Fast watcher, slow processing. Probably caused by slow decoding, user not receiving fast, or other processing logic", wc.watcher.objectType, wc.watcher.groupResource, clock.RealClock{})
 	wc.resultLogger = newBlockLogger(watchChanLogWarningInterval, watchChanLogWarningThreshold, "Fast watcher, slow processing. Probably caused by slow dispatching events to watchers", wc.watcher.objectType, wc.watcher.groupResource, clock.RealClock{})
 
+	logritelog.Default().Printf("<<< Exiting createWatchChan(ctx=%v,key=%v,rev=%v,recursive=%v,progressNotify=<redacted>,recordTimestamps=%v,pred=%v)", ctx, key, rev, recursive, recordTimestamps, pred)
 	return wc
 }
 
@@ -213,7 +224,9 @@ func (w *watcher) getStartWatchResourceVersion(ctx context.Context, resourceVers
 //
 // see: https://github.com/kubernetes/kubernetes/issues/120348
 func isInitialEventsEndBookmarkRequired(opts storage.ListOptions) bool {
+	logritelog.Default().Printf(">>> Entering isInitialEventsEndBookmarkRequired(opts=%v)", opts)
 	if !utilfeature.DefaultFeatureGate.Enabled(features.WatchList) {
+	logritelog.Default().Printf("<<< Exiting isInitialEventsEndBookmarkRequired(opts=%v)", opts)
 		return false
 	}
 	return opts.SendInitialEvents != nil && *opts.SendInitialEvents && opts.Predicate.AllowWatchBookmarks
@@ -221,10 +234,12 @@ func isInitialEventsEndBookmarkRequired(opts storage.ListOptions) bool {
 
 // areInitialEventsRequired returns true if all events from the etcd should be returned.
 func areInitialEventsRequired(resourceVersion int64, opts storage.ListOptions) bool {
+	logritelog.Default().Printf(">>> Entering areInitialEventsRequired(resourceVersion=%v,opts=%v)", resourceVersion, opts)
 	if opts.SendInitialEvents == nil && resourceVersion == 0 {
 		return true // legacy case
 	}
 	if !utilfeature.DefaultFeatureGate.Enabled(features.WatchList) {
+	logritelog.Default().Printf("<<< Exiting areInitialEventsRequired(resourceVersion=%v,opts=%v)", resourceVersion, opts)
 		return false
 	}
 	return opts.SendInitialEvents != nil && *opts.SendInitialEvents
@@ -240,6 +255,7 @@ type grpcError interface {
 }
 
 func isCancelError(err error) bool {
+	logritelog.Default().Printf(">>> Entering isCancelError(err=%v)", err)
 	if err == nil {
 		return false
 	}
@@ -250,15 +266,18 @@ func isCancelError(err error) bool {
 		return true
 	}
 	if grpcErr, ok := err.(grpcError); ok && grpcErr.GRPCStatus().Code() == grpccodes.Canceled {
+	logritelog.Default().Printf("<<< Exiting isCancelError(err=%v)", err)
 		return true
 	}
 	return false
 }
 
 func (wc *watchChan) run(initialEventsEndBookmarkRequired, forceInitialEvents bool) {
+	logritelog.Default().Printf(">>> Entering run(initialEventsEndBookmarkRequired=%v,forceInitialEvents=%v)", initialEventsEndBookmarkRequired, forceInitialEvents)
 	watchClosedCh := make(chan struct{})
 	var resultChanWG sync.WaitGroup
 
+	logritelog.Default().Printf("<<< Exiting run(initialEventsEndBookmarkRequired=%v,forceInitialEvents=%v)", initialEventsEndBookmarkRequired, forceInitialEvents)
 	resultChanWG.Add(1)
 	go func() {
 		defer resultChanWG.Done()
@@ -281,14 +300,18 @@ func (wc *watchChan) run(initialEventsEndBookmarkRequired, forceInitialEvents bo
 }
 
 func (wc *watchChan) Stop() {
+	logritelog.Default().Printf(">>> Entering Stop()")
 	wc.cancel()
+	logritelog.Default().Printf("<<< Exiting Stop()")
 }
 
 func (wc *watchChan) ResultChan() <-chan watch.Event {
+	logritelog.Default().Printf(">>> Entering ResultChan()")
 	return wc.resultChan
 }
 
 func (wc *watchChan) RequestWatchProgress() error {
+	logritelog.Default().Printf(">>> Entering RequestWatchProgress()")
 	return wc.watcher.client.RequestProgress(wc.ctx)
 }
 
@@ -296,10 +319,12 @@ func (wc *watchChan) RequestWatchProgress() error {
 // The revision to watch will be set to the revision in response.
 // All events sent will have isCreated=true
 func (wc *watchChan) sync() error {
+	logritelog.Default().Printf(">>> Entering sync()")
 	if wc.recursive && utilfeature.DefaultFeatureGate.Enabled(features.EtcdRangeStream) &&
 		etcdfeature.DefaultFeatureSupportChecker.Supports(storage.RangeStream) {
 		err := wc.syncStreamRecursive()
 		if err == nil {
+			logritelog.Default().Printf(">>> Entering syncStreamRecursive()")
 			return nil
 		}
 		if grpcstatus.Code(err) != grpccodes.Unimplemented {
@@ -308,16 +333,19 @@ func (wc *watchChan) sync() error {
 		etcdfeature.DefaultFeatureSupportChecker.MarkUnsupported(storage.RangeStream)
 		klog.V(4).Infof("etcd server does not support RangeStream for %v; falling back to paginated list", wc.watcher.groupResource)
 	}
+	logritelog.Default().Printf("<<< Exiting sync()")
 	return wc.syncPaginated()
 }
 
 func (wc *watchChan) syncPaginated() error {
+	logritelog.Default().Printf(">>> Entering syncPaginated()")
 	opts := []clientv3.OpOption{}
 	if wc.recursive {
 		opts = append(opts, clientv3.WithLimit(defaultWatcherMaxLimit))
 		rangeEnd := clientv3.GetPrefixRangeEnd(wc.key)
 		opts = append(opts, clientv3.WithRange(rangeEnd))
 	}
+		logritelog.Default().Printf("syncPaginated(): opts → %v", opts)
 
 	var err error
 	var lastKey []byte
@@ -327,6 +355,7 @@ func (wc *watchChan) syncPaginated() error {
 	metricsOp := "get"
 	if wc.recursive {
 		metricsOp = "list"
+		logritelog.Default().Printf("syncPaginated(): metricsOp → %v", metricsOp)
 	}
 
 	preparedKey := wc.key
@@ -336,6 +365,7 @@ func (wc *watchChan) syncPaginated() error {
 		getResp, err = wc.watcher.client.KV.Get(wc.ctx, preparedKey, opts...)
 		metrics.RecordEtcdRequest(metricsOp, wc.watcher.groupResource, err, startTime)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in syncPaginated(): %v", err)
 			return interpretListError(err, true, preparedKey, wc.key)
 		}
 
@@ -346,6 +376,7 @@ func (wc *watchChan) syncPaginated() error {
 		// send items from the response until no more results
 		for i, kv := range getResp.Kvs {
 			lastKey = kv.Key
+			logritelog.Default().Printf("syncPaginated(): lastKey → %v", lastKey)
 			wc.queueEvent(parseKV(kv))
 			// free kv early. Long lists can take O(seconds) to decode.
 			getResp.Kvs[i] = nil
@@ -353,6 +384,7 @@ func (wc *watchChan) syncPaginated() error {
 
 		if withRev == 0 {
 			wc.initialRev = getResp.Header.Revision
+			logritelog.Default().Printf("syncPaginated(): wc.initialRev → %v", wc.initialRev)
 		}
 
 		// no more results remain
@@ -362,10 +394,12 @@ func (wc *watchChan) syncPaginated() error {
 
 		preparedKey = string(lastKey) + "\x00"
 		if withRev == 0 {
+			logritelog.Default().Printf("syncPaginated(): preparedKey → %v", preparedKey)
 			withRev = getResp.Header.Revision
 			opts = append(opts, clientv3.WithRev(withRev))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting syncPaginated()")
 }
 
 func (wc *watchChan) syncStreamRecursive() error {
@@ -415,6 +449,7 @@ func (wc *watchChan) syncStreamRecursive() error {
 }
 
 func logWatchChannelErr(err error) {
+	logritelog.Default().Printf(">>> Entering logWatchChannelErr(err=%v)", err)
 	switch {
 	case strings.Contains(err.Error(), "mvcc: required revision has been compacted"):
 		// mvcc revision compaction which is regarded as warning, not error
@@ -424,6 +459,7 @@ func logWatchChannelErr(err error) {
 	default:
 		klog.Errorf("watch chan error: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting logWatchChannelErr(err=%v)", err)
 }
 
 // startWatching does:
@@ -442,6 +478,7 @@ func logWatchChannelErr(err error) {
 // it means we don't have any specific
 // preferences for delivering bookmark events.
 func (wc *watchChan) startWatching(watchClosedCh chan struct{}, initialEventsEndBookmarkRequired, forceInitialEvents bool) {
+	logritelog.Default().Printf(">>> Entering startWatching(watchClosedCh=%v,initialEventsEndBookmarkRequired=%v,forceInitialEvents=%v)", watchClosedCh, initialEventsEndBookmarkRequired, forceInitialEvents)
 	if wc.initialRev > 0 && forceInitialEvents {
 		currentStorageRV, err := wc.watcher.getCurrentStorageRV(wc.ctx)
 		if err != nil {
@@ -464,6 +501,7 @@ func (wc *watchChan) startWatching(watchClosedCh chan struct{}, initialEventsEnd
 		wc.queueEvent(func() *event {
 			e := progressNotifyEvent(wc.initialRev)
 			e.isInitialEventsEndBookmark = true
+			logritelog.Default().Printf("startWatching(watchClosedCh=%v,initialEventsEndBookmarkRequired=%v,forceInitialEvents=%v): e.isInitialEventsEndBookmark → %v", watchClosedCh, initialEventsEndBookmarkRequired, forceInitialEvents, e.isInitialEventsEndBookmark)
 			return e
 		}())
 	}
@@ -471,6 +509,7 @@ func (wc *watchChan) startWatching(watchClosedCh chan struct{}, initialEventsEnd
 	if wc.recursive {
 		opts = append(opts, clientv3.WithPrefix())
 	}
+		logritelog.Default().Printf("startWatching(watchClosedCh=%v,initialEventsEndBookmarkRequired=%v,forceInitialEvents=%v): opts → %v", watchClosedCh, initialEventsEndBookmarkRequired, forceInitialEvents, opts)
 	if wc.progressNotify {
 		opts = append(opts, clientv3.WithProgressNotify())
 	}
@@ -524,18 +563,22 @@ func (wc *watchChan) startWatching(watchClosedCh chan struct{}, initialEventsEnd
 	// If this watch chan is broken and context isn't cancelled, other goroutines will still hang.
 	// We should notify the main thread that this goroutine has exited.
 	close(watchClosedCh)
+	logritelog.Default().Printf("<<< Exiting startWatching(watchClosedCh=%v,initialEventsEndBookmarkRequired=%v,forceInitialEvents=%v)", watchClosedCh, initialEventsEndBookmarkRequired, forceInitialEvents)
 }
 
 // processEvents processes events from etcd watcher and sends results to resultChan.
 func (wc *watchChan) processEvents(wg *sync.WaitGroup) {
+	logritelog.Default().Printf(">>> Entering processEvents(wg=%v)", wg)
 	if utilfeature.DefaultFeatureGate.Enabled(features.ConcurrentWatchObjectDecode) {
 		wc.concurrentProcessEvents(wg)
 	} else {
 		wg.Add(1)
 		go wc.serialProcessEvents(wg)
 	}
+	logritelog.Default().Printf("<<< Exiting processEvents(wg=%v)", wg)
 }
 func (wc *watchChan) serialProcessEvents(wg *sync.WaitGroup) {
+	logritelog.Default().Printf(">>> Entering serialProcessEvents(wg=%v)", wg)
 	defer wg.Done()
 	for {
 		select {
@@ -543,6 +586,8 @@ func (wc *watchChan) serialProcessEvents(wg *sync.WaitGroup) {
 			res, err := wc.transform(e)
 			if err != nil {
 				wc.sendError(err)
+				logritelog.Default().Printf(">>> Entering transform(e=%v)", e)
+				logritelog.Default().Printf("<<< Exiting transform(e=%v)", e)
 				return
 			}
 
@@ -553,12 +598,14 @@ func (wc *watchChan) serialProcessEvents(wg *sync.WaitGroup) {
 				return
 			}
 		case <-wc.ctx.Done():
+			logritelog.Default().Printf("<<< Exiting serialProcessEvents(wg=%v)", wg)
 			return
 		}
 	}
 }
 
 func (wc *watchChan) concurrentProcessEvents(wg *sync.WaitGroup) {
+	logritelog.Default().Printf(">>> Entering concurrentProcessEvents(wg=%v)", wg)
 	p := concurrentOrderedEventProcessing{
 		wc:              wc,
 		processingQueue: make(chan chan *processingResult, processEventConcurrency-1),
@@ -566,6 +613,7 @@ func (wc *watchChan) concurrentProcessEvents(wg *sync.WaitGroup) {
 		objectType:    wc.watcher.objectType,
 		groupResource: wc.watcher.groupResource,
 	}
+	logritelog.Default().Printf("<<< Exiting concurrentProcessEvents(wg=%v)", wg)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -593,6 +641,7 @@ type concurrentOrderedEventProcessing struct {
 }
 
 func (p *concurrentOrderedEventProcessing) scheduleEventProcessing(ctx context.Context, wg *sync.WaitGroup) {
+	logritelog.Default().Printf(">>> Entering scheduleEventProcessing(ctx=%v,wg=%v)", ctx, wg)
 	var e *event
 	for {
 		select {
@@ -616,9 +665,11 @@ func (p *concurrentOrderedEventProcessing) scheduleEventProcessing(ctx context.C
 			}
 		}(e, processingResponse)
 	}
+	logritelog.Default().Printf("<<< Exiting scheduleEventProcessing(ctx=%v,wg=%v)", ctx, wg)
 }
 
 func (p *concurrentOrderedEventProcessing) collectEventProcessing(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering collectEventProcessing(ctx=%v)", ctx)
 	var processingResponse chan *processingResult
 	var r *processingResult
 	for {
@@ -640,20 +691,24 @@ func (p *concurrentOrderedEventProcessing) collectEventProcessing(ctx context.Co
 			continue
 		}
 		if !p.wc.sendEvent(r.event) {
+			logritelog.Default().Printf("<<< Exiting collectEventProcessing(ctx=%v)", ctx)
 			return
 		}
 	}
 }
 
 func (wc *watchChan) filter(obj runtime.Object) bool {
+	logritelog.Default().Printf(">>> Entering filter(obj=%v)", obj)
 	if wc.internalPred.Empty() {
 		return true
 	}
 	matched, err := wc.internalPred.Matches(obj)
+	logritelog.Default().Printf("<<< Exiting filter(obj=%v)", obj)
 	return err == nil && matched
 }
 
 func (wc *watchChan) acceptAll() bool {
+	logritelog.Default().Printf(">>> Entering acceptAll()")
 	return wc.internalPred.Empty()
 }
 
@@ -662,6 +717,8 @@ func (wc *watchChan) transform(e *event) (res *watch.Event, err error) {
 	curObj, oldObj, err := wc.prepareObjs(e)
 	if err != nil {
 		klog.Errorf("failed to prepare current and previous objects: %v", err)
+		logritelog.Default().Printf(">>> Entering prepareObjs(e=%v)", e)
+		logritelog.Default().Printf("<<< Exiting prepareObjs(e=%v)", e)
 		return nil, err
 	}
 
@@ -744,28 +801,35 @@ type timedWatchEvent struct {
 var _ storage.WatchEventWithRecordTime = &timedWatchEvent{}
 
 func (t *timedWatchEvent) GetObjectMeta() metav1.Object {
+	logritelog.Default().Printf(">>> Entering GetObjectMeta()")
 	m, _ := meta.Accessor(t.Object)
+	logritelog.Default().Printf("<<< Exiting GetObjectMeta()")
 	return m
 }
 
 func (t *timedWatchEvent) DeepCopyObject() runtime.Object {
+	logritelog.Default().Printf(">>> Entering DeepCopyObject()")
 	return &timedWatchEvent{Object: t.Object.DeepCopyObject(), recordTime: t.recordTime}
 }
 
 func (t *timedWatchEvent) RecordTime() time.Time {
+	logritelog.Default().Printf(">>> Entering RecordTime()")
 	return t.recordTime
 }
 
 func (t *timedWatchEvent) Unwrap() runtime.Object {
+	logritelog.Default().Printf(">>> Entering Unwrap()")
 	return t.Object
 }
 
 func transformErrorToEvent(err error) *watch.Event {
+	logritelog.Default().Printf(">>> Entering transformErrorToEvent(err=%v)", err)
 	err = interpretWatchError(err)
 	if _, ok := err.(apierrors.APIStatus); !ok {
 		err = apierrors.NewInternalError(err)
 	}
 	status := err.(apierrors.APIStatus).Status()
+	logritelog.Default().Printf("<<< Exiting transformErrorToEvent(err=%v)", err)
 	return &watch.Event{
 		Type:   watch.Error,
 		Object: &status,
@@ -775,6 +839,7 @@ func transformErrorToEvent(err error) *watch.Event {
 // sendError synchronously puts an error event into resultChan and
 // trigger cancelling all goroutines.
 func (wc *watchChan) sendError(err error) {
+	logritelog.Default().Printf(">>> Entering sendError(err=%v)", err)
 	// We use wc.ctx to reap all goroutines. Under whatever condition, we should stop them all.
 	// It's fine to double cancel.
 	defer wc.cancel()
@@ -790,6 +855,7 @@ func (wc *watchChan) sendError(err error) {
 		case <-wc.ctx.Done(): // user has given up all results
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting sendError(err=%v)", err)
 }
 
 // sendEvent synchronously puts an event into resultChan.
@@ -830,6 +896,8 @@ func (wc *watchChan) prepareObjs(e *event) (curObj runtime.Object, oldObj runtim
 		}
 		curObj, err = decodeObj(wc.watcher.codec, wc.watcher.versioner, data, e.rev)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering decodeObj(codec=%v,versioner=%v,data=%v,rev=%v)", codec, versioner, data, rev)
+			logritelog.Default().Printf("<<< Exiting decodeObj(codec=%v,versioner=%v,data=%v,rev=%v)", codec, versioner, data, rev)
 			return nil, nil, err
 		}
 	}
@@ -863,8 +931,10 @@ func (e *corruptObjectDeletedError) Error() string {
 func (e *corruptObjectDeletedError) Unwrap() error { return e.err }
 
 func (w *watcher) transformIfCorruptObjectError(e *event, err error) error {
+	logritelog.Default().Printf(">>> Entering transformIfCorruptObjectError(e=%v,err=%v)", e, err)
 	var corruptObjErr *corruptObjectError
 	if !e.isDeleted || !errors.As(err, &corruptObjErr) {
+	logritelog.Default().Printf("<<< Exiting transformIfCorruptObjectError(e=%v,err=%v)", e, err)
 		return err
 	}
 

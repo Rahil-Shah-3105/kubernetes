@@ -32,10 +32,13 @@ kube::golang::setup_env
 rm -f hack/golangci*.yaml
 
 generate () {
+	echo ">>> Entering generate()" >&2
     out="$1"
     shift
+	echo "generate(): out → $out" >&2
     echo "Generating $out from hack/golangci.yaml.in with ./cmd/gotemplate $*"
     go run ./cmd/gotemplate <hack/golangci.yaml.in >"${out}" "$@"
+	echo "<<< Exiting generate()" >&2
 }
 
 # Regenerate.

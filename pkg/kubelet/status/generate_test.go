@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package status
+import logritelog "log"
 
 import (
 	"reflect"
@@ -38,6 +39,7 @@ var (
 )
 
 func TestGenerateContainersReadyCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateContainersReadyCondition(t=%v)", t)
 	tests := []struct {
 		spec              v1.PodSpec
 		containerStatuses []v1.ContainerStatus
@@ -196,9 +198,11 @@ func TestGenerateContainersReadyCondition(t *testing.T) {
 			t.Errorf("On test case %v, expectReady:\n%+v\ngot\n%+v\n", i, test.expectReady, ready)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateContainersReadyCondition(t=%v)", t)
 }
 
 func TestGeneratePodReadyCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGeneratePodReadyCondition(t=%v)", t)
 	tests := []struct {
 		spec              v1.PodSpec
 		conditions        []v1.PodCondition
@@ -394,9 +398,11 @@ func TestGeneratePodReadyCondition(t *testing.T) {
 			t.Errorf("On test case %v, expectReady:\n%+v\ngot\n%+v\n", i, test.expectReady, ready)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGeneratePodReadyCondition(t=%v)", t)
 }
 
 func TestGeneratePodInitializedCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGeneratePodInitializedCondition(t=%v)", t)
 	noInitContainer := &v1.PodSpec{}
 	oneInitContainer := &v1.PodSpec{
 		InitContainers: []v1.Container{
@@ -578,9 +584,11 @@ func TestGeneratePodInitializedCondition(t *testing.T) {
 		assert.Equal(t, test.expected.Reason, condition.Reason)
 
 	}
+	logritelog.Default().Printf("<<< Exiting TestGeneratePodInitializedCondition(t=%v)", t)
 }
 
 func TestGeneratePodReadyToStartContainersCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGeneratePodReadyToStartContainersCondition(t=%v)", t)
 	for desc, test := range map[string]struct {
 		pod      *v1.Pod
 		status   *kubecontainer.PodStatus
@@ -713,9 +721,11 @@ func TestGeneratePodReadyToStartContainersCondition(t *testing.T) {
 			require.Equal(t, test.expected.Message, condition.Message)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGeneratePodReadyToStartContainersCondition(t=%v)", t)
 }
 
 func TestGenerateAllContainersRestartingCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGenerateAllContainersRestartingCondition(t=%v)", t)
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.ContainerRestartRules:                true,
 		features.NodeDeclaredFeatures:                 true,
@@ -833,14 +843,18 @@ func TestGenerateAllContainersRestartingCondition(t *testing.T) {
 			podStatus := &kubecontainer.PodStatus{}
 			if test.podStatus != nil {
 				podStatus = test.podStatus
+				logritelog.Default().Printf("TestGenerateAllContainersRestartingCondition(t=%v): podStatus → %v", t, podStatus)
 			}
 			condition := GenerateAllContainersRestartingCondition(defaultPod, podStatus, test.oldAPIStatus, test.phase)
 			require.Equal(t, test.expected, condition)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGenerateAllContainersRestartingCondition(t=%v)", t)
 }
 
 func getPodCondition(conditionType v1.PodConditionType, status v1.ConditionStatus, reason, message string) v1.PodCondition {
+	logritelog.Default().Printf(">>> Entering getPodCondition(conditionType=%v,status=%v,reason=%v,message=%v)", conditionType, status, reason, message)
 	return v1.PodCondition{
 		Type:    conditionType,
 		Status:  status,
@@ -850,6 +864,7 @@ func getPodCondition(conditionType v1.PodConditionType, status v1.ConditionStatu
 }
 
 func getReadyStatus(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering getReadyStatus(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name:  cName,
 		Ready: true,
@@ -857,6 +872,7 @@ func getReadyStatus(cName string) v1.ContainerStatus {
 }
 
 func getNotReadyStatus(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering getNotReadyStatus(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name:  cName,
 		Ready: false,
@@ -864,6 +880,7 @@ func getNotReadyStatus(cName string) v1.ContainerStatus {
 }
 
 func getStartedStatus(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering getStartedStatus(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name:    cName,
 		Started: ptr.To(true),
@@ -871,6 +888,7 @@ func getStartedStatus(cName string) v1.ContainerStatus {
 }
 
 func getNotStartedStatus(cName string) v1.ContainerStatus {
+	logritelog.Default().Printf(">>> Entering getNotStartedStatus(cName=%v)", cName)
 	return v1.ContainerStatus{
 		Name:    cName,
 		Started: ptr.To(false),

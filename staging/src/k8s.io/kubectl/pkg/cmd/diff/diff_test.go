@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package diff
+import logritelog "log"
 
 import (
 	"bytes"
@@ -41,26 +42,32 @@ type FakeObject struct {
 var _ Object = &FakeObject{}
 
 func (f *FakeObject) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return f.name
 }
 
 func (f *FakeObject) Merged() (runtime.Object, error) {
+	logritelog.Default().Printf(">>> Entering Merged()")
 	// Return nil if merged object does not exist
 	if f.merged == nil {
+	logritelog.Default().Printf("<<< Exiting Merged()")
 		return nil, nil
 	}
 	return &unstructured.Unstructured{Object: f.merged}, nil
 }
 
 func (f *FakeObject) Live() runtime.Object {
+	logritelog.Default().Printf(">>> Entering Live()")
 	// Return nil if live object does not exist
 	if f.live == nil {
+	logritelog.Default().Printf("<<< Exiting Live()")
 		return nil
 	}
 	return &unstructured.Unstructured{Object: f.live}
 }
 
 func TestDiffProgram(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiffProgram(t=%v)", t)
 	externalDiffCommands := [3]string{"diff", "diff -ruN", "diff --report-identical-files"}
 
 	t.Setenv("LANG", "C")
@@ -86,9 +93,11 @@ func TestDiffProgram(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiffProgram(t=%v)", t)
 }
 
 func TestPrinter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPrinter(t=%v)", t)
 	printer := Printer{}
 
 	obj := &unstructured.Unstructured{Object: map[string]interface{}{
@@ -98,6 +107,7 @@ func TestPrinter(t *testing.T) {
 	}}
 	buf := bytes.Buffer{}
 	printer.Print(obj, &buf)
+	logritelog.Default().Printf("<<< Exiting TestPrinter(t=%v)", t)
 	want := `int: 12
 list:
 - 1
@@ -111,6 +121,7 @@ string: string
 }
 
 func TestDiffVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiffVersion(t=%v)", t)
 	diff, err := NewDiffVersion("MERGED")
 	if err != nil {
 		t.Fatal(err)
@@ -128,6 +139,7 @@ func TestDiffVersion(t *testing.T) {
 	}
 	err = diff.Print(obj.Name(), rObj, Printer{})
 	if err != nil {
+	logritelog.Default().Printf("TestDiffVersion(t=%v): err → %v", t, err)
 		t.Fatal(err)
 	}
 	fcontent, err := os.ReadFile(filepath.Join(diff.Dir.Name, obj.Name()))
@@ -138,9 +150,11 @@ func TestDiffVersion(t *testing.T) {
 	if string(fcontent) != econtent {
 		t.Fatalf("File has %q, expected %q", string(fcontent), econtent)
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiffVersion(t=%v)", t)
 }
 
 func TestDirectory(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDirectory(t=%v)", t)
 	dir, err := CreateDirectory("prefix")
 	defer dir.Delete()
 	if err != nil {
@@ -183,9 +197,11 @@ func TestDirectory(t *testing.T) {
 	if err == nil {
 		t.Fatal("Directory should be gone, still present.")
 	}
+	logritelog.Default().Printf("<<< Exiting TestDirectory(t=%v)", t)
 }
 
 func TestDiffer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiffer(t=%v)", t)
 	diff, err := NewDiffer("LIVE", "MERGED")
 	if err != nil {
 		t.Fatal(err)
@@ -199,6 +215,7 @@ func TestDiffer(t *testing.T) {
 	}
 	err = diff.Diff(&obj, Printer{}, true, false)
 	if err != nil {
+	logritelog.Default().Printf("TestDiffer(t=%v): err → %v", t, err)
 		t.Fatal(err)
 	}
 	fcontent, err := os.ReadFile(filepath.Join(diff.From.Dir.Name, obj.Name()))
@@ -215,12 +232,15 @@ func TestDiffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	econtent = "merged: true\n"
+	logritelog.Default().Printf("TestDiffer(t=%v): econtent → %v", t, econtent)
 	if string(fcontent) != econtent {
 		t.Fatalf("File has %q, expected %q", string(fcontent), econtent)
 	}
+	logritelog.Default().Printf("<<< Exiting TestDiffer(t=%v)", t)
 }
 
 func TestShowManagedFields(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShowManagedFields(t=%v)", t)
 	diff, err := NewDiffer("LIVE", "MERGED")
 	if err != nil {
 		t.Fatal(err)
@@ -283,6 +303,7 @@ metadata:
 
 			err = diff.Diff(&obj, Printer{}, tc.showManagedFields, false)
 			if err != nil {
+			logritelog.Default().Printf("TestShowManagedFields(t=%v): err → %v", t, err)
 				t.Fatal(err)
 			}
 
@@ -300,6 +321,7 @@ metadata:
 }
 
 func TestMasker(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMasker(t=%v)", t)
 	type diff struct {
 		from runtime.Object
 		to   runtime.Object
@@ -619,6 +641,7 @@ func TestMasker(t *testing.T) {
 				t.Fatal(err)
 			}
 			from, to := m.From(), m.To()
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			if from != nil && tc.want.from != nil {
 				if diff := cmp.Diff(from, tc.want.from); diff != "" {
 					t.Errorf("from: (-want +got):\n%s", diff)
@@ -631,9 +654,11 @@ func TestMasker(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMasker(t=%v)", t)
 }
 
 func TestShowSecrets(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShowSecrets(t=%v)", t)
 	diff, err := NewDiffer("LIVE", "MERGED")
 	if err != nil {
 		t.Fatal(err)
@@ -705,6 +730,7 @@ metadata:
 
 			err = diff.Diff(&obj, Printer{}, false, tc.showSecrets)
 			if err != nil {
+			logritelog.Default().Printf("TestShowSecrets(t=%v): err → %v", t, err)
 				t.Fatal(err)
 			}
 

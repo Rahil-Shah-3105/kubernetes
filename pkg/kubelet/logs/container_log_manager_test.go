@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package logs
+import logritelog "log"
 
 import (
 	"context"
@@ -39,6 +40,7 @@ import (
 )
 
 func TestGetAllLogs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetAllLogs(t=%v)", t)
 	dir, err := os.MkdirTemp("", "test-get-all-logs")
 	require.NoError(t, err)
 	defer os.RemoveAll(dir)
@@ -75,12 +77,15 @@ func TestGetAllLogs(t *testing.T) {
 		expectLogs[i] = filepath.Join(dir, expectLogs[i])
 	}
 	assert.Equal(t, expectLogs, got)
+	logritelog.Default().Printf("<<< Exiting TestGetAllLogs(t=%v)", t)
 }
 
 func TestRotateLogs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRotateLogs(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	dir, err := os.MkdirTemp("", "test-rotate-logs")
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	defer os.RemoveAll(dir)
 
 	const (
@@ -188,9 +193,11 @@ func TestRotateLogs(t *testing.T) {
 	assert.Equal(t, testLogs[4]+compressSuffix, logs[2].Name())
 	assert.Equal(t, testLogs[2]+"."+timestamp, logs[3].Name())
 	assert.Equal(t, testLogs[3], logs[4].Name())
+	logritelog.Default().Printf("<<< Exiting TestRotateLogs(t=%v)", t)
 }
 
 func TestClean(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestClean(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	dir, err := os.MkdirTemp("", "test-clean")
 	require.NoError(t, err)
@@ -260,6 +267,7 @@ func TestClean(t *testing.T) {
 	err = c.Clean(tCtx, "container-3")
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestClean(t=%v): err → %v", t, err)
 	logs, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	assert.Len(t, logs, 4)
@@ -267,9 +275,11 @@ func TestClean(t *testing.T) {
 	assert.Equal(t, testLogs[1], logs[1].Name())
 	assert.Equal(t, testLogs[3], logs[2].Name())
 	assert.Equal(t, testLogs[4], logs[3].Name())
+	logritelog.Default().Printf("<<< Exiting TestClean(t=%v)", t)
 }
 
 func TestCleanupUnusedLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCleanupUnusedLog(t=%v)", t)
 	dir, err := os.MkdirTemp("", "test-cleanup-unused-log")
 	require.NoError(t, err)
 	defer os.RemoveAll(dir)
@@ -301,9 +311,11 @@ func TestCleanupUnusedLog(t *testing.T) {
 	assert.Len(t, logs, 2)
 	assert.Equal(t, testLogs[0], filepath.Join(dir, logs[0].Name()))
 	assert.Equal(t, testLogs[3], filepath.Join(dir, logs[1].Name()))
+	logritelog.Default().Printf("<<< Exiting TestCleanupUnusedLog(t=%v)", t)
 }
 
 func TestRemoveExcessLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveExcessLog(t=%v)", t)
 	for desc, test := range map[string]struct {
 		max    int
 		expect []string
@@ -353,9 +365,11 @@ func TestRemoveExcessLog(t *testing.T) {
 			assert.Equal(t, name, logs[i].Name())
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestRemoveExcessLog(t=%v)", t)
 }
 
 func TestCompressLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCompressLog(t=%v)", t)
 	dir, err := os.MkdirTemp("", "test-compress-log")
 	require.NoError(t, err)
 	defer os.RemoveAll(dir)
@@ -385,9 +399,11 @@ func TestCompressLog(t *testing.T) {
 	assert.Error(t, err, "temporary log should be renamed")
 	_, err = os.Stat(testLog)
 	assert.Error(t, err, "original log should be removed")
+	logritelog.Default().Printf("<<< Exiting TestCompressLog(t=%v)", t)
 }
 
 func TestRotateLatestLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRotateLatestLog(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	dir, err := os.MkdirTemp("", "test-rotate-latest-log")
 	require.NoError(t, err)
@@ -447,4 +463,6 @@ func TestRotateLatestLog(t *testing.T) {
 		assert.Equal(t, test.expectRotated, err == nil)
 		assert.NoError(t, f.AssertCalls([]string{"ReopenContainerLog"}))
 	}
+		logritelog.Default().Printf("TestRotateLatestLog(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestRotateLatestLog(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package features
+import logritelog "log"
 
 import (
 	"fmt"
@@ -37,6 +38,7 @@ var defaultTestFeatures = map[Feature]FeatureSpec{
 }
 
 func TestEnvVarFeatureGates(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnvVarFeatureGates(t=%v)", t)
 	expectedDefaultFeaturesState := map[Feature]bool{"TestAlpha": false, "TestBeta": true}
 	copyExpectedStateMap := func(toCopy map[Feature]bool) map[Feature]bool {
 		m := map[Feature]bool{}
@@ -190,22 +192,28 @@ func TestEnvVarFeatureGates(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEnvVarFeatureGates(t=%v)", t)
 }
 
 func TestEnvVarFeatureGatesEnabledPanic(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnvVarFeatureGatesEnabledPanic(t=%v)", t)
 	target := newEnvVarFeatureGates(nil)
 	require.PanicsWithError(t, fmt.Errorf("feature %q is not registered in FeatureGates %q", "UnknownFeature", target.callSiteName).Error(), func() { target.Enabled("UnknownFeature") })
+	logritelog.Default().Printf("<<< Exiting TestEnvVarFeatureGatesEnabledPanic(t=%v)", t)
 }
 
 func TestHasAlreadyReadEnvVar(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHasAlreadyReadEnvVar(t=%v)", t)
 	target := newEnvVarFeatureGates(nil)
 	require.False(t, target.hasAlreadyReadEnvVar())
 
 	_ = target.getEnabledMapFromEnvVar()
 	require.True(t, target.hasAlreadyReadEnvVar())
+	logritelog.Default().Printf("<<< Exiting TestHasAlreadyReadEnvVar(t=%v)", t)
 }
 
 func TestEnvVarFeatureGatesSetNegative(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnvVarFeatureGatesSetNegative(t=%v)", t)
 	scenarios := []struct {
 		name         string
 		features     map[Feature]FeatureSpec
@@ -246,6 +254,8 @@ func TestEnvVarFeatureGatesSetNegative(t *testing.T) {
 
 			err := target.Set(scenario.featureName, scenario.featureValue)
 			require.Equal(t, scenario.expectedErr(target.callSiteName), err)
+			logger = klog.LoggerWithName(logger, "TestLogger")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEnvVarFeatureGatesSetNegative(t=%v)", t)
 }

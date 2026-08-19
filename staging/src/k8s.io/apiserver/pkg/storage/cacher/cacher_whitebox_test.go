@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cacher
+import logritelog "log"
 
 import (
 	"context"
@@ -70,6 +71,7 @@ import (
 )
 
 func newTestCacherWithoutSyncing(s storage.Interface, c clock.WithTicker) (*Cacher, storage.Versioner, error) {
+	logritelog.Default().Printf(">>> Entering newTestCacherWithoutSyncing(s=%v,c=%v)", s, c)
 	prefix := "/pods/"
 	config := Config{
 		Storage:             s,
@@ -97,10 +99,12 @@ func newTestCacherWithoutSyncing(s storage.Interface, c clock.WithTicker) (*Cach
 	}
 	cacher, err := NewCacherFromConfig(config)
 
+	logritelog.Default().Printf("<<< Exiting newTestCacherWithoutSyncing(s=%v,c=%v)", s, c)
 	return cacher, storage.APIObjectVersioner{}, err
 }
 
 func newTestCacher(s storage.Interface) (*Cacher, storage.Versioner, error) {
+	logritelog.Default().Printf(">>> Entering newTestCacher(s=%v)", s)
 	cacher, versioner, err := newTestCacherWithoutSyncing(s, clock.RealClock{})
 	if err != nil {
 		return nil, versioner, err
@@ -110,12 +114,14 @@ func newTestCacher(s storage.Interface) (*Cacher, storage.Versioner, error) {
 	// However, 429 error can now be returned if watchcache is under initialization.
 	// To avoid rewriting all tests, we wait for watcache to initialize.
 	if err := cacher.Wait(context.Background()); err != nil {
+	logritelog.Default().Printf("<<< Exiting newTestCacher(s=%v)", s)
 		return nil, storage.APIObjectVersioner{}, err
 	}
 	return cacher, versioner, nil
 }
 
 func TestShouldDelegateList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShouldDelegateList(t=%v)", t)
 	type opts struct {
 		Recursive            bool
 		ResourceVersion      string
@@ -193,6 +199,7 @@ func TestShouldDelegateList(t *testing.T) {
 	// Bypass for most requests doesn't depend on Recursive
 	for opts, expectBypass := range testCases {
 		opts.Recursive = true
+		logritelog.Default().Printf("TestShouldDelegateList(t=%v): opts.Recursive → %v", t, opts.Recursive)
 		testCases[opts] = expectBypass
 	}
 	// Continue is ignored on non recursive LIST
@@ -248,12 +255,14 @@ func TestShouldDelegateList(t *testing.T) {
 			for _, override := range overrides {
 				if bypass, ok := override[opt]; ok {
 					expectBypass = bypass
+					logritelog.Default().Printf("TestShouldDelegateList(t=%v): expectBypass → %v", t, expectBypass)
 				}
 			}
 			backingStorage := &cachertesting.MockStorage{}
 			backingStorage.GetListFn = func(_ context.Context, _ string, _ storage.ListOptions, listObj runtime.Object) error {
 				podList := listObj.(*example.PodList)
 				podList.ListMeta = metav1.ListMeta{ResourceVersion: cacheRV}
+				logritelog.Default().Printf("TestShouldDelegateList(t=%v): podList.ListMeta → %v", t, podList.ListMeta)
 				return nil
 			}
 			cacher, _, err := newTestCacher(backingStorage)
@@ -359,17 +368,21 @@ func TestShouldDelegateList(t *testing.T) {
 			runTestCases(t, true, testCases, listFromSnapshotEnabledOverrides, consistentListFromCacheOverrides, consistentReadWithSnapshotOverrides, snapshotAvailableOverrides)
 		})
 	})
+	logritelog.Default().Printf("<<< Exiting TestShouldDelegateList(t=%v)", t)
 }
 
 func mustAtoi(s string) int {
+	logritelog.Default().Printf(">>> Entering mustAtoi(s=%v)", s)
 	value, err := strconv.Atoi(s)
 	if err != nil {
 		panic(err)
 	}
+	logritelog.Default().Printf("<<< Exiting mustAtoi(s=%v)", s)
 	return value
 }
 
 func TestConsistentReadFallback(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsistentReadFallback(t=%v)", t)
 	tcs := []struct {
 		name                string
 		skipStorageFallback bool
@@ -455,6 +468,7 @@ apiserver_watch_cache_consistent_read_total{fallback="skipped", group="", resour
 			backingStorage.GetListFn = func(_ context.Context, key string, opts storage.ListOptions, listObj runtime.Object) error {
 				podList := listObj.(*example.PodList)
 				podList.ResourceVersion = tc.watchCacheRV
+				logritelog.Default().Printf("TestConsistentReadFallback(t=%v): podList.ResourceVersion → %v", t, podList.ResourceVersion)
 				return nil
 			}
 			c := testingclock.NewFakeClock(time.Now())
@@ -543,6 +557,7 @@ apiserver_watch_cache_consistent_read_total{fallback="skipped", group="", resour
 }
 
 func TestMatchExactResourceVersionFallback(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMatchExactResourceVersionFallback(t=%v)", t)
 	for _, snapshotAvailable := range []bool{false, true} {
 		t.Run(fmt.Sprintf("SnapshotAvailable=%t", snapshotAvailable), func(t *testing.T) {
 			featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ListFromCacheSnapshot, true)
@@ -554,6 +569,7 @@ func TestMatchExactResourceVersionFallback(t *testing.T) {
 				switch opts.ResourceVersionMatch {
 				case "":
 					podList.ResourceVersion = "42"
+					logritelog.Default().Printf("TestMatchExactResourceVersionFallback(t=%v): podList.ResourceVersion → %v", t, podList.ResourceVersion)
 				case metav1.ResourceVersionMatchExact:
 					podList.ResourceVersion = opts.ResourceVersion
 				}
@@ -587,6 +603,7 @@ func TestMatchExactResourceVersionFallback(t *testing.T) {
 			result := &example.PodList{}
 			err = delegator.GetList(context.TODO(), "/pods/ns", storage.ListOptions{ResourceVersion: "20", ResourceVersionMatch: metav1.ResourceVersionMatchExact, Recursive: true, Predicate: storage.Everything}, result)
 			if err != nil {
+			logritelog.Default().Printf("TestMatchExactResourceVersionFallback(t=%v): err → %v", t, err)
 				t.Fatalf("Unexpected error: %v", err)
 			}
 			if result.ResourceVersion != "20" {
@@ -595,15 +612,18 @@ func TestMatchExactResourceVersionFallback(t *testing.T) {
 			expectStoreRequestsVal := 2
 			if snapshotAvailable {
 				expectStoreRequestsVal = 1
+				logritelog.Default().Printf("TestMatchExactResourceVersionFallback(t=%v): expectStoreRequestsVal → %v", t, expectStoreRequestsVal)
 			}
 			if expectStoreRequests != expectStoreRequestsVal {
 				t.Fatalf("Unexpected number of requests to storage, got: %d, want: %d", expectStoreRequests, expectStoreRequestsVal)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMatchExactResourceVersionFallback(t=%v)", t)
 }
 
 func TestGetListNonRecursiveCacheWithConsistentListFromCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetListNonRecursiveCacheWithConsistentListFromCache(t=%v)", t)
 	// Set feature gates once at the beginning since we only care about ListFromCacheSnapshot=false
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.ListFromCacheSnapshot: false,
@@ -640,6 +660,7 @@ func TestGetListNonRecursiveCacheWithConsistentListFromCache(t *testing.T) {
 				}
 				podList := listObj.(*example.PodList)
 				podList.ListMeta = metav1.ListMeta{ResourceVersion: "100"}
+				logritelog.Default().Printf("TestGetListNonRecursiveCacheWithConsistentListFromCache(t=%v): podList.ListMeta → %v", t, podList.ListMeta)
 				return nil
 			}
 
@@ -722,9 +743,11 @@ func TestGetListNonRecursiveCacheWithConsistentListFromCache(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetListNonRecursiveCacheWithConsistentListFromCache(t=%v)", t)
 }
 
 func TestGetCacheBypass(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetCacheBypass(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -753,9 +776,11 @@ func TestGetCacheBypass(t *testing.T) {
 	if !errors.Is(err, errDummy) {
 		t.Errorf("Get without RV=0 should bypass cacher: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetCacheBypass(t=%v)", t)
 }
 
 func TestListMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListMetrics(t=%v)", t)
 	ctx, delegator, terminate := testSetup(t, withNodeNameAndNamespaceIndex)
 	t.Cleanup(terminate)
 
@@ -784,6 +809,7 @@ func TestListMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting TestListMetrics(t=%v)", t)
 	expected := `# HELP apiserver_storage_list_evaluated_objects_total [ALPHA] Number of objects tested in the course of serving a LIST request from storage
 # TYPE apiserver_storage_list_evaluated_objects_total counter
 apiserver_storage_list_evaluated_objects_total{group="",resource="pods",storage="watchcache"} 0
@@ -808,6 +834,7 @@ apiserver_storage_list_total{group="",index="f:spec.nodeName",resource="pods",st
 }
 
 func TestWatchCacheBypass(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCacheBypass(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -832,9 +859,11 @@ func TestWatchCacheBypass(t *testing.T) {
 	if err != nil {
 		t.Errorf("Watch without RV=0 should be served from cache: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatchCacheBypass(t=%v)", t)
 }
 
 func TestEmptyWatchEventCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmptyWatchEventCache(t=%v)", t)
 	server, etcdStorage := newEtcdTestStorage(t, etcd3testing.PathPrefix())
 	defer server.Terminate(t)
 
@@ -923,9 +952,11 @@ func TestEmptyWatchEventCache(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEmptyWatchEventCache(t=%v)", t)
 }
 
 func TestWatchNotHangingOnStartupFailure(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchNotHangingOnStartupFailure(t=%v)", t)
 	// Configure cacher so that it can't initialize, because of
 	// constantly failing lists to the underlying storage.
 	dummyErr := fmt.Errorf("dummy")
@@ -938,6 +969,7 @@ func TestWatchNotHangingOnStartupFailure(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	// Cancel the watch after some time to check if it will properly
+	logritelog.Default().Printf("<<< Exiting TestWatchNotHangingOnStartupFailure(t=%v)", t)
 	// terminate instead of hanging forever.
 	go func() {
 		defer cancel()
@@ -954,6 +986,7 @@ func TestWatchNotHangingOnStartupFailure(t *testing.T) {
 }
 
 func TestWatcherNotGoingBackInTime(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatcherNotGoingBackInTime(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, v, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1033,9 +1066,11 @@ func TestWatcherNotGoingBackInTime(t *testing.T) {
 			w2.Stop()
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatcherNotGoingBackInTime(t=%v)", t)
 }
 
 func TestCacherDontAcceptRequestsStopped(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacherDontAcceptRequestsStopped(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1049,6 +1084,7 @@ func TestCacherDontAcceptRequestsStopped(t *testing.T) {
 		t.Fatalf("Failed to create watch: %v", err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting TestCacherDontAcceptRequestsStopped(t=%v)", t)
 	watchClosed := make(chan struct{})
 	go func() {
 		defer close(watchClosed)
@@ -1098,6 +1134,7 @@ func TestCacherDontAcceptRequestsStopped(t *testing.T) {
 }
 
 func TestCacherDontMissEventsOnReinitialization(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacherDontMissEventsOnReinitialization(t=%v)", t)
 	makePod := func(i int) *example.Pod {
 		return &example.Pod{
 			ObjectMeta: metav1.ObjectMeta{
@@ -1116,6 +1153,7 @@ func TestCacherDontMissEventsOnReinitialization(t *testing.T) {
 			switch listCalls {
 			case 0:
 				podList.ListMeta = metav1.ListMeta{ResourceVersion: "1"}
+				logritelog.Default().Printf("TestCacherDontMissEventsOnReinitialization(t=%v): podList.ListMeta → %v", t, podList.ListMeta)
 			case 1:
 				podList.ListMeta = metav1.ListMeta{ResourceVersion: "10"}
 			default:
@@ -1204,9 +1242,11 @@ func TestCacherDontMissEventsOnReinitialization(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	logritelog.Default().Printf("<<< Exiting TestCacherDontMissEventsOnReinitialization(t=%v)", t)
 }
 
 func TestCacherNoLeakWithMultipleWatchers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacherNoLeakWithMultipleWatchers(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1216,6 +1256,7 @@ func TestCacherNoLeakWithMultipleWatchers(t *testing.T) {
 
 	pred := storage.Everything
 	pred.AllowWatchBookmarks = true
+	logritelog.Default().Printf("TestCacherNoLeakWithMultipleWatchers(t=%v): pred.AllowWatchBookmarks → %v", t, pred.AllowWatchBookmarks)
 
 	// run the collision test for 3 seconds to let ~2 buckets expire
 	stopCh := make(chan struct{})
@@ -1279,9 +1320,11 @@ func TestCacherNoLeakWithMultipleWatchers(t *testing.T) {
 		}
 		t.Errorf("unexpected bookmark watchers %v", numWatchers)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCacherNoLeakWithMultipleWatchers(t=%v)", t)
 }
 
 func testCacherSendBookmarkEvents(t *testing.T, allowWatchBookmarks, expectedBookmarks bool) {
+	logritelog.Default().Printf(">>> Entering testCacherSendBookmarkEvents(t=%v,allowWatchBookmarks=%v,expectedBookmarks=%v)", t, allowWatchBookmarks, expectedBookmarks)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1291,6 +1334,7 @@ func testCacherSendBookmarkEvents(t *testing.T, allowWatchBookmarks, expectedBoo
 
 	pred := storage.Everything
 	pred.AllowWatchBookmarks = allowWatchBookmarks
+	logritelog.Default().Printf("testCacherSendBookmarkEvents(t=%v,allowWatchBookmarks=%v,expectedBookmarks=%v): pred.AllowWatchBookmarks → %v", t, allowWatchBookmarks, expectedBookmarks, pred.AllowWatchBookmarks)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -1350,10 +1394,12 @@ func testCacherSendBookmarkEvents(t *testing.T, allowWatchBookmarks, expectedBoo
 			}
 			return
 		}
+	logritelog.Default().Printf("<<< Exiting testCacherSendBookmarkEvents(t=%v,allowWatchBookmarks=%v,expectedBookmarks=%v)", t, allowWatchBookmarks, expectedBookmarks)
 	}
 }
 
 func TestCacherSendBookmarkEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacherSendBookmarkEvents(t=%v)", t)
 	testCases := []struct {
 		allowWatchBookmarks bool
 		expectedBookmarks   bool
@@ -1374,6 +1420,7 @@ func TestCacherSendBookmarkEvents(t *testing.T) {
 }
 
 func TestInitialEventsEndBookmark(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitialEventsEndBookmark(t=%v)", t)
 	for _, listFromCacheSnapshot := range []bool{true, false} {
 		t.Run(fmt.Sprintf("ListFromCacheSnapshot=%v", listFromCacheSnapshot), func(t *testing.T) {
 			featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WatchList, true)
@@ -1406,6 +1453,7 @@ func TestInitialEventsEndBookmark(t *testing.T) {
 				}
 				expectedPodEvents = append(expectedPodEvents, watch.Event{Type: watch.Added, Object: pod})
 			}
+				logritelog.Default().Printf("TestInitialEventsEndBookmark(t=%v): expectedPodEvents → %v", t, expectedPodEvents)
 			var currentResourceVersion uint64 = 100 + 3
 
 			trueVal, falseVal := true, false
@@ -1458,6 +1506,7 @@ func TestInitialEventsEndBookmark(t *testing.T) {
 
 					pred := storage.Everything
 					pred.AllowWatchBookmarks = scenario.allowWatchBookmarks
+					logritelog.Default().Printf("TestInitialEventsEndBookmark(t=%v): pred.AllowWatchBookmarks → %v", t, pred.AllowWatchBookmarks)
 					ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 					defer cancel()
 					w, err := cacher.Watch(ctx, "/pods/ns", storage.ListOptions{ResourceVersion: "100", SendInitialEvents: scenario.sendInitialEvents, Predicate: pred})
@@ -1470,9 +1519,11 @@ func TestInitialEventsEndBookmark(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestInitialEventsEndBookmark(t=%v)", t)
 }
 
 func TestCacherSendsMultipleWatchBookmarks(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacherSendsMultipleWatchBookmarks(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1486,6 +1537,7 @@ func TestCacherSendsMultipleWatchBookmarks(t *testing.T) {
 
 	pred := storage.Everything
 	pred.AllowWatchBookmarks = true
+	logritelog.Default().Printf("TestCacherSendsMultipleWatchBookmarks(t=%v): pred.AllowWatchBookmarks → %v", t, pred.AllowWatchBookmarks)
 
 	makePod := func(index int) *examplev1.Pod {
 		return &examplev1.Pod{
@@ -1536,13 +1588,16 @@ func TestCacherSendsMultipleWatchBookmarks(t *testing.T) {
 				}
 			}
 			lastObservedRV = rv
+			logritelog.Default().Printf("TestCacherSendsMultipleWatchBookmarks(t=%v): lastObservedRV → %v", t, lastObservedRV)
 		case <-timeoutCh:
 			t.Fatal("Unexpected timeout to receive bookmark events")
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCacherSendsMultipleWatchBookmarks(t=%v)", t)
 }
 
 func TestDispatchingBookmarkEventsWithConcurrentStop(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDispatchingBookmarkEventsWithConcurrentStop(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1567,6 +1622,7 @@ func TestDispatchingBookmarkEventsWithConcurrentStop(t *testing.T) {
 	for i := 0; i < 1000; i++ {
 		pred := storage.Everything
 		pred.AllowWatchBookmarks = true
+		logritelog.Default().Printf("TestDispatchingBookmarkEventsWithConcurrentStop(t=%v): pred.AllowWatchBookmarks → %v", t, pred.AllowWatchBookmarks)
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 		w, err := cacher.Watch(ctx, "/pods/ns", storage.ListOptions{ResourceVersion: "999", Predicate: pred})
@@ -1584,6 +1640,7 @@ func TestDispatchingBookmarkEventsWithConcurrentStop(t *testing.T) {
 		}
 
 		wg := sync.WaitGroup{}
+		logritelog.Default().Printf("<<< Exiting TestDispatchingBookmarkEventsWithConcurrentStop(t=%v)", t)
 		wg.Add(2)
 		go func() {
 			cacher.processEvent(bookmark)
@@ -1613,6 +1670,7 @@ func TestDispatchingBookmarkEventsWithConcurrentStop(t *testing.T) {
 }
 
 func TestBookmarksOnResourceVersionUpdates(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBookmarksOnResourceVersionUpdates(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1638,6 +1696,7 @@ func TestBookmarksOnResourceVersionUpdates(t *testing.T) {
 
 	pred := storage.Everything
 	pred.AllowWatchBookmarks = true
+	logritelog.Default().Printf("TestBookmarksOnResourceVersionUpdates(t=%v): pred.AllowWatchBookmarks → %v", t, pred.AllowWatchBookmarks)
 
 	w, err := cacher.Watch(context.TODO(), "/pods/ns", storage.ListOptions{
 		ResourceVersion: "1000",
@@ -1678,17 +1737,20 @@ func TestBookmarksOnResourceVersionUpdates(t *testing.T) {
 	if rcErr != nil {
 		t.Fatal(rcErr)
 	}
+	logritelog.Default().Printf("<<< Exiting TestBookmarksOnResourceVersionUpdates(t=%v)", t)
 }
 
 type fakeTimeBudget struct{}
 
 func (f *fakeTimeBudget) takeAvailable() time.Duration {
+	logritelog.Default().Printf(">>> Entering takeAvailable()")
 	return 2 * time.Second
 }
 
 func (f *fakeTimeBudget) returnUnused(_ time.Duration) {}
 
 func TestStartingResourceVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartingResourceVersion(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1713,6 +1775,7 @@ func TestStartingResourceVersion(t *testing.T) {
 	// because we explicitly want to test the behavior that object changes are
 	// happening after the watch was initiated.
 	cacher.dispatchTimeoutBudget = &fakeTimeBudget{}
+	logritelog.Default().Printf("TestStartingResourceVersion(t=%v): cacher.dispatchTimeoutBudget → %v", t, cacher.dispatchTimeoutBudget)
 
 	makePod := func(i int) *examplev1.Pod {
 		return &examplev1.Pod{
@@ -1751,6 +1814,7 @@ func TestStartingResourceVersion(t *testing.T) {
 	if co, ok := object.(runtime.CacheableObject); ok {
 		object = co.GetObject()
 	}
+		logritelog.Default().Printf("TestStartingResourceVersion(t=%v): object → %v", t, object)
 	pod := object.(*examplev1.Pod)
 	podRV, err := cacher.versioner.ParseResourceVersion(pod.ResourceVersion)
 	if err != nil {
@@ -1761,9 +1825,11 @@ func TestStartingResourceVersion(t *testing.T) {
 	if podRV <= startVersion {
 		t.Errorf("expected event with resourceVersion of at least %d, got %d", startVersion+1, podRV)
 	}
+	logritelog.Default().Printf("<<< Exiting TestStartingResourceVersion(t=%v)", t)
 }
 
 func TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1785,6 +1851,7 @@ func TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t *testing.T) {
 	// Using fakeTimeBudget gives us always a budget to wait and have a test
 	// pick up something from ResultCh in the meantime.
 	cacher.dispatchTimeoutBudget = &fakeTimeBudget{}
+	logritelog.Default().Printf("TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t=%v): cacher.dispatchTimeoutBudget → %v", t, cacher.dispatchTimeoutBudget)
 
 	makePod := func(i int) *examplev1.Pod {
 		return &examplev1.Pod{
@@ -1827,6 +1894,7 @@ func TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t *testing.T) {
 		case event, ok := <-w2.ResultChan():
 			if !ok {
 				shouldContinue = false
+				logritelog.Default().Printf("TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t=%v): shouldContinue → %v", t, shouldContinue)
 				break
 			}
 			if event.Type == watch.Added {
@@ -1843,9 +1911,11 @@ func TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t *testing.T) {
 	if eventsCount != totalPods {
 		t.Errorf("watcher is blocked by slower one (count: %d)", eventsCount)
 	}
+	logritelog.Default().Printf("<<< Exiting TestDispatchEventWillNotBeBlockedByTimedOutWatcher(t=%v)", t)
 }
 
 func verifyEvents(t *testing.T, w watch.Interface, events []watch.Event, strictOrder bool) {
+	logritelog.Default().Printf(">>> Entering verifyEvents(t=%v,w=%v,events=%v,strictOrder=%v)", t, w, events, strictOrder)
 	_, _, line, _ := goruntime.Caller(1)
 	actualEvents := make([]watch.Event, len(events))
 	for idx := range events {
@@ -1862,10 +1932,12 @@ func verifyEvents(t *testing.T, w watch.Interface, events []watch.Event, strictO
 		if e, a := expected.Type, actual.Type; e != a {
 			errors = append(errors, fmt.Sprintf("Expected: %s, got: %s", e, a))
 		}
+			logritelog.Default().Printf("verifyEvents(t=%v,w=%v,events=%v,strictOrder=%v): errors → %v", t, w, events, strictOrder, errors)
 		actualObject := actual.Object
 		if co, ok := actualObject.(runtime.CacheableObject); ok {
 			actualObject = co.GetObject()
 		}
+			logritelog.Default().Printf("verifyEvents(t=%v,w=%v,events=%v,strictOrder=%v): actualObject → %v", t, w, events, strictOrder, actualObject)
 		if e, a := expected.Object, actualObject; !apiequality.Semantic.DeepEqual(e, a) {
 			errors = append(errors, fmt.Sprintf("Expected: %#v, got: %#v", e, a))
 		}
@@ -1898,9 +1970,11 @@ func verifyEvents(t *testing.T, w watch.Interface, events []watch.Event, strictO
 			t.Fatalf("Expected: %#v but didn't find", expectedEvent)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting verifyEvents(t=%v,w=%v,events=%v,strictOrder=%v)", t, w, events, strictOrder)
 }
 
 func TestCachingDeleteEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCachingDeleteEvents(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1948,8 +2022,10 @@ func TestCachingDeleteEvents(t *testing.T) {
 	pod4 := makePod(map[string]string{}, "1004")
 	pod1DeletedAt2 := pod1.DeepCopyObject().(*examplev1.Pod)
 	pod1DeletedAt2.ResourceVersion = "1002"
+	logritelog.Default().Printf("TestCachingDeleteEvents(t=%v): pod1DeletedAt2.ResourceVersion → %v", t, pod1DeletedAt2.ResourceVersion)
 	pod2DeletedAt3 := pod2.DeepCopyObject().(*examplev1.Pod)
 	pod2DeletedAt3.ResourceVersion = "1003"
+	logritelog.Default().Printf("TestCachingDeleteEvents(t=%v): pod2DeletedAt3.ResourceVersion → %v", t, pod2DeletedAt3.ResourceVersion)
 
 	allEvents := []watch.Event{
 		{Type: watch.Added, Object: pod1.DeepCopy()},
@@ -1975,9 +2051,11 @@ func TestCachingDeleteEvents(t *testing.T) {
 	verifyEvents(t, allEventsWatcher, allEvents, true)
 	verifyEvents(t, fooEventsWatcher, fooEvents, true)
 	verifyEvents(t, barEventsWatcher, barEvents, true)
+	logritelog.Default().Printf("<<< Exiting TestCachingDeleteEvents(t=%v)", t)
 }
 
 func testCachingObjects(t *testing.T, watchersCount int) {
+	logritelog.Default().Printf(">>> Entering testCachingObjects(t=%v,watchersCount=%v)", t, watchersCount)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -1990,6 +2068,7 @@ func testCachingObjects(t *testing.T, watchersCount int) {
 		dispatchedEvents = append(dispatchedEvents, event)
 		cacher.processEvent(event)
 	}
+		logritelog.Default().Printf("testCachingObjects(t=%v,watchersCount=%v): dispatchedEvents → %v", t, watchersCount, dispatchedEvents)
 
 	watchers := make([]watch.Interface, 0, watchersCount)
 	for i := 0; i < watchersCount; i++ {
@@ -2000,6 +2079,7 @@ func testCachingObjects(t *testing.T, watchersCount int) {
 		defer w.Stop()
 		watchers = append(watchers, w)
 	}
+		logritelog.Default().Printf("testCachingObjects(t=%v,watchersCount=%v): watchers → %v", t, watchersCount, watchers)
 
 	makePod := func(name, rv string) *examplev1.Pod {
 		return &examplev1.Pod{
@@ -2035,6 +2115,7 @@ func testCachingObjects(t *testing.T, watchersCount int) {
 			}
 			object = event.Object.(runtime.CacheableObject).GetObject()
 
+			logritelog.Default().Printf("testCachingObjects(t=%v,watchersCount=%v): object → %v", t, watchersCount, object)
 			if event.Type == watch.Deleted {
 				resourceVersion, err := cacher.versioner.ObjectResourceVersion(cacher.watchCache.history.cache[index].PrevObject)
 				if err != nil {
@@ -2061,14 +2142,18 @@ func testCachingObjects(t *testing.T, watchersCount int) {
 	for i := range watchers {
 		verifyEvents(watchers[i])
 	}
+	logritelog.Default().Printf("<<< Exiting testCachingObjects(t=%v,watchersCount=%v)", t, watchersCount)
 }
 
 func TestCachingObjects(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCachingObjects(t=%v)", t)
 	t.Run("single watcher", func(t *testing.T) { testCachingObjects(t, 1) })
 	t.Run("many watcher", func(t *testing.T) { testCachingObjects(t, 3) })
+	logritelog.Default().Printf("<<< Exiting TestCachingObjects(t=%v)", t)
 }
 
 func TestCacheIntervalInvalidationStopsWatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCacheIntervalInvalidationStopsWatch(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	if err != nil {
@@ -2091,6 +2176,7 @@ func TestCacheIntervalInvalidationStopsWatch(t *testing.T) {
 	valid := true
 	invalidateCacheInterval := func() {
 		valid = false
+		logritelog.Default().Printf("TestCacheIntervalInvalidationStopsWatch(t=%v): valid → %v", t, valid)
 	}
 	once := sync.Once{}
 	indexValidator := func(index int) bool {
@@ -2146,9 +2232,11 @@ func TestCacheIntervalInvalidationStopsWatch(t *testing.T) {
 	if received != bufferSize {
 		t.Errorf("unexpected number of events received, expected: %d, got: %d", bufferSize+1, received)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCacheIntervalInvalidationStopsWatch(t=%v)", t)
 }
 
 func TestWaitUntilWatchCacheFreshAndForceAllEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWaitUntilWatchCacheFreshAndForceAllEvents(t=%v)", t)
 	featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
 		features.WatchList: true,
 	})
@@ -2166,6 +2254,7 @@ func TestWaitUntilWatchCacheFreshAndForceAllEvents(t *testing.T) {
 				Predicate: func() storage.SelectionPredicate {
 					p := storage.Everything
 					p.AllowWatchBookmarks = true
+					logritelog.Default().Printf("TestWaitUntilWatchCacheFreshAndForceAllEvents(t=%v): p.AllowWatchBookmarks → %v", t, p.AllowWatchBookmarks)
 					return p
 				}(),
 				SendInitialEvents: ptr.To(true),
@@ -2199,6 +2288,7 @@ func TestWaitUntilWatchCacheFreshAndForceAllEvents(t *testing.T) {
 					if !hasBeenPrimed {
 						listAccessor.SetResourceVersion("100")
 						hasBeenPrimed = true
+						logritelog.Default().Printf("TestWaitUntilWatchCacheFreshAndForceAllEvents(t=%v): hasBeenPrimed → %v", t, hasBeenPrimed)
 						return nil
 					}
 					listAccessor.SetResourceVersion("105")
@@ -2320,6 +2410,7 @@ func TestWaitUntilWatchCacheFreshAndForceAllEvents(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWaitUntilWatchCacheFreshAndForceAllEvents(t=%v)", t)
 }
 
 type fakeStorage struct {
@@ -2328,22 +2419,29 @@ type fakeStorage struct {
 }
 
 func newObjectStorage(fakePods []example.Pod) *fakeStorage {
+	logritelog.Default().Printf(">>> Entering newObjectStorage(fakePods=%v)", fakePods)
 	return &fakeStorage{
 		pods: fakePods,
 	}
 }
 
 func (m fakeStorage) GetList(ctx context.Context, key string, opts storage.ListOptions, listObj runtime.Object) error {
+	logritelog.Default().Printf(">>> Entering GetList(ctx=%v,key=%v,opts=%v,listObj=%v)", ctx, key, opts, listObj)
 	podList := listObj.(*example.PodList)
 	podList.ListMeta = metav1.ListMeta{ResourceVersion: "12345"}
+	logritelog.Default().Printf("GetList(ctx=%v,key=%v,opts=%v,listObj=%v): podList.ListMeta → %v", ctx, key, opts, listObj, podList.ListMeta)
+	logritelog.Default().Printf("GetList(ctx=%v,key=%v,opts=%v,listObj=%v): podList.Items → %v", ctx, key, opts, listObj, podList.Items)
+	logritelog.Default().Printf("<<< Exiting GetList(ctx=%v,key=%v,opts=%v,listObj=%v)", ctx, key, opts, listObj)
 	podList.Items = m.pods
 	return nil
 }
 func (m fakeStorage) Watch(_ context.Context, _ string, _ storage.ListOptions) (watch.Interface, error) {
+	logritelog.Default().Printf(">>> Entering Watch()")
 	return cachertesting.NewMockWatch(), nil
 }
 
 func BenchmarkCacher_GetList(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkCacher_GetList(b=%v)", b)
 	testCases := []struct {
 		totalObjectNum  int
 		expectObjectNum int
@@ -2430,6 +2528,7 @@ func BenchmarkCacher_GetList(b *testing.B) {
 }
 
 func benchmarkPods(n int) []example.Pod {
+	logritelog.Default().Printf(">>> Entering benchmarkPods(n=%v)", n)
 	pods := make([]example.Pod, n)
 	for i := range pods {
 		pods[i].Namespace = "default"
@@ -2443,14 +2542,18 @@ func benchmarkPods(n int) []example.Pod {
 			"key": string(data),
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting benchmarkPods(n=%v)", n)
 	return pods
 }
 
 func newDelegatorWithPods(tb testing.TB, pods []example.Pod) *CacheDelegator {
+	logritelog.Default().Printf(">>> Entering newDelegatorWithPods(tb=%v,pods=%v)", tb, pods)
 	store := &cachertesting.MockStorage{
 		GetListFn: func(_ context.Context, _ string, _ storage.ListOptions, listObj runtime.Object) error {
 			podList := listObj.(*example.PodList)
 			podList.ListMeta = metav1.ListMeta{ResourceVersion: "12345"}
+			logritelog.Default().Printf("newDelegatorWithPods(tb=%v,pods=%v): podList.ListMeta → %v", tb, pods, podList.ListMeta)
+			logritelog.Default().Printf("newDelegatorWithPods(tb=%v,pods=%v): podList.Items → %v", tb, pods, podList.Items)
 			podList.Items = pods
 			return nil
 		},
@@ -2463,10 +2566,12 @@ func newDelegatorWithPods(tb testing.TB, pods []example.Pod) *CacheDelegator {
 	tb.Cleanup(cacher.Stop)
 	delegator := NewCacheDelegator(cacher, store)
 	tb.Cleanup(delegator.Stop)
+	logritelog.Default().Printf("<<< Exiting newDelegatorWithPods(tb=%v,pods=%v)", tb, pods)
 	return delegator
 }
 
 func BenchmarkCacher_GetList_AllPods(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkCacher_GetList_AllPods(b=%v)", b)
 	totalObjectNum := 10_000
 	delegator := newDelegatorWithPods(b, benchmarkPods(totalObjectNum))
 
@@ -2485,11 +2590,13 @@ func BenchmarkCacher_GetList_AllPods(b *testing.B) {
 			b.Fatalf("expect %d but got %d", totalObjectNum, len(result.Items))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkCacher_GetList_AllPods(b=%v)", b)
 }
 
 // TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived makes sure that
 // a bookmark event will be delivered even if the cacher has not received an event.
 func TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WatchList, true)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
@@ -2498,6 +2605,7 @@ func TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived(t *testing.T) {
 
 	pred := storage.Everything
 	pred.AllowWatchBookmarks = true
+	logritelog.Default().Printf("TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived(t=%v): pred.AllowWatchBookmarks → %v", t, pred.AllowWatchBookmarks)
 	opts := storage.ListOptions{
 		Predicate:         pred,
 		SendInitialEvents: ptr.To(true),
@@ -2514,9 +2622,11 @@ func TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived(t *testing.T) {
 			},
 		}},
 	}, true)
+	logritelog.Default().Printf("<<< Exiting TestWatchListIsSynchronisedWhenNoEventsFromStoreReceived(t=%v)", t)
 }
 
 func TestForgetWatcher(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestForgetWatcher(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	cacher, _, err := newTestCacher(backingStorage)
 	require.NoError(t, err)
@@ -2551,6 +2661,7 @@ func TestForgetWatcher(t *testing.T) {
 	)
 	forgetWatcherFn = forgetWatcher(cacher, w, 0, namespacedName{}, "", false)
 	addWatcher := func(w *cacheWatcher) {
+	logritelog.Default().Printf("TestForgetWatcher(t=%v): forgetWatcherFn → %v", t, forgetWatcherFn)
 		cacher.Lock()
 		defer cacher.Unlock()
 
@@ -2567,6 +2678,7 @@ func TestForgetWatcher(t *testing.T) {
 	forgetWatcherWrapped(false)
 	assertCacherInternalState(0, 0)
 	require.Equal(t, 2, forgetCounter)
+	logritelog.Default().Printf("<<< Exiting TestForgetWatcher(t=%v)", t)
 }
 
 // TestGetWatchCacheResourceVersion test the following cases:
@@ -2582,12 +2694,17 @@ func TestForgetWatcher(t *testing.T) {
 // - false indicates the value of the param was set to "false" by a test case
 // - true  indicates the value of the param was set to "true" by a test case
 func TestGetWatchCacheResourceVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetWatchCacheResourceVersion(t=%v)", t)
 	listOptions := func(allowBookmarks bool, sendInitialEvents *bool, rv string) storage.ListOptions {
 		p := storage.Everything
 		p.AllowWatchBookmarks = allowBookmarks
+		logritelog.Default().Printf("TestGetWatchCacheResourceVersion(t=%v): p.AllowWatchBookmarks → %v", t, p.AllowWatchBookmarks)
 
 		opts := storage.ListOptions{}
 		opts.Predicate = p
+		logritelog.Default().Printf("TestGetWatchCacheResourceVersion(t=%v): opts.Predicate → %v", t, opts.Predicate)
+		logritelog.Default().Printf("TestGetWatchCacheResourceVersion(t=%v): opts.SendInitialEvents → %v", t, opts.SendInitialEvents)
+		logritelog.Default().Printf("TestGetWatchCacheResourceVersion(t=%v): opts.ResourceVersion → %v", t, opts.ResourceVersion)
 		opts.SendInitialEvents = sendInitialEvents
 		opts.ResourceVersion = rv
 		return opts
@@ -2728,6 +2845,7 @@ func TestGetWatchCacheResourceVersion(t *testing.T) {
 			require.Equal(t, uint64(scenario.expectedWatchResourceVersion), actualResourceVersion, "received unexpected ResourceVersion")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetWatchCacheResourceVersion(t=%v)", t)
 }
 
 // TestGetBookmarkAfterResourceVersionLockedFunc test the following cases:
@@ -2743,12 +2861,17 @@ func TestGetWatchCacheResourceVersion(t *testing.T) {
 // - false indicates the value of the param was set to "false" by a test case
 // - true  indicates the value of the param was set to "true" by a test case
 func TestGetBookmarkAfterResourceVersionLockedFunc(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetBookmarkAfterResourceVersionLockedFunc(t=%v)", t)
 	listOptions := func(allowBookmarks bool, sendInitialEvents *bool, rv string) storage.ListOptions {
 		p := storage.Everything
 		p.AllowWatchBookmarks = allowBookmarks
+		logritelog.Default().Printf("TestGetBookmarkAfterResourceVersionLockedFunc(t=%v): p.AllowWatchBookmarks → %v", t, p.AllowWatchBookmarks)
 
 		opts := storage.ListOptions{}
 		opts.Predicate = p
+		logritelog.Default().Printf("TestGetBookmarkAfterResourceVersionLockedFunc(t=%v): opts.Predicate → %v", t, opts.Predicate)
+		logritelog.Default().Printf("TestGetBookmarkAfterResourceVersionLockedFunc(t=%v): opts.SendInitialEvents → %v", t, opts.SendInitialEvents)
+		logritelog.Default().Printf("TestGetBookmarkAfterResourceVersionLockedFunc(t=%v): opts.ResourceVersion → %v", t, opts.ResourceVersion)
 		opts.SendInitialEvents = sendInitialEvents
 		opts.ResourceVersion = rv
 		return opts
@@ -2925,11 +3048,14 @@ func TestGetBookmarkAfterResourceVersionLockedFunc(t *testing.T) {
 			defer cacher.watchCache.RUnlock()
 			getBookMarkResourceVersion := getBookMarkFn()
 			require.Equal(t, uint64(scenario.expectedBookmarkResourceVersion), getBookMarkResourceVersion, "received unexpected ResourceVersion")
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetBookmarkAfterResourceVersionLockedFunc(t=%v)", t)
 }
 
 func TestComputeListLimit(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestComputeListLimit(t=%v)", t)
 	scenarios := []struct {
 		name          string
 		opts          storage.ListOptions
@@ -2984,6 +3110,7 @@ func TestComputeListLimit(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestComputeListLimit(t=%v)", t)
 }
 
 // TODO(p0lyn0mial): forceRequestWatchProgressSupport inits the storage layer
@@ -2992,6 +3119,7 @@ func TestComputeListLimit(t *testing.T) {
 // In the future we could have a function that would allow for setting the feature
 // only for duration of a test.
 func forceRequestWatchProgressSupport(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering forceRequestWatchProgressSupport(t=%v)", t)
 	if etcdfeature.DefaultFeatureSupportChecker.Supports(storage.RequestWatchProgress) {
 		return
 	}
@@ -3003,9 +3131,11 @@ func forceRequestWatchProgressSupport(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("failed to wait for required %v storage feature to initialize", storage.RequestWatchProgress)
 	}
+	logritelog.Default().Printf("<<< Exiting forceRequestWatchProgressSupport(t=%v)", t)
 }
 
 func TestListIndexer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestListIndexer(t=%v)", t)
 	ctx, cacher, terminate := testSetup(t, withNodeNameAndNamespaceIndex)
 	t.Cleanup(terminate)
 	tests := []struct {
@@ -3149,9 +3279,11 @@ func TestListIndexer(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestListIndexer(t=%v)", t)
 }
 
 func TestRetryAfterForUnreadyCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRetryAfterForUnreadyCache(t=%v)", t)
 	backingStorage := &cachertesting.MockStorage{}
 	clock := testingclock.NewFakeClock(time.Now())
 	cacher, _, err := newTestCacherWithoutSyncing(backingStorage, clock)
@@ -3160,12 +3292,14 @@ func TestRetryAfterForUnreadyCache(t *testing.T) {
 	}
 	defer cacher.Stop()
 	if err = cacher.ready.wait(context.Background()); err != nil {
+		logritelog.Default().Printf("TestRetryAfterForUnreadyCache(t=%v): err → %v", t, err)
 		t.Fatalf("Unexpected error waiting for the cache to be ready")
 	}
 
 	cacher.ready.setError(nil)
 	clock.Step(14 * time.Second)
 
+	logritelog.Default().Printf("TestRetryAfterForUnreadyCache(t=%v): ready → %v", t, ready)
 	opts := storage.ListOptions{
 		ResourceVersion: "0",
 		Predicate:       storage.Everything,
@@ -3188,9 +3322,11 @@ func TestRetryAfterForUnreadyCache(t *testing.T) {
 	if statusError.Status().Details.RetryAfterSeconds != 2 {
 		t.Fatalf("Unexpected retry after: %v", statusError.Status().Details.RetryAfterSeconds)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRetryAfterForUnreadyCache(t=%v)", t)
 }
 
 func TestWatchListSemanticsSimple(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchListSemanticsSimple(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.WatchList, true)
 	clientfeaturestesting.SetFeatureDuringTest(t, clientfeatures.WatchListClient, true)
 
@@ -3206,13 +3342,17 @@ func TestWatchListSemanticsSimple(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.TODO(), 5*time.Second)
 	defer cancel()
 	if err = cacher.ready.wait(ctx); err != nil {
+		logritelog.Default().Printf("TestWatchListSemanticsSimple(t=%v): err → %v", t, err)
 		t.Fatalf("error waiting for the cache to be ready, err: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestWatchListSemanticsSimple(t=%v)", t)
 }
 
 // selectorIncludingUID builds a shard selector whose range contains the hash of uid.
 func selectorIncludingUID(uid string) sharding.Selector {
+	logritelog.Default().Printf(">>> Entering selectorIncludingUID(uid=%v)", uid)
 	hash := "0x" + sharding.HashField(uid)
+	logritelog.Default().Printf("<<< Exiting selectorIncludingUID(uid=%v)", uid)
 	return sharding.NewSelector(sharding.ShardRangeRequirement{
 		Key:   "object.metadata.uid",
 		Start: hash,
@@ -3222,12 +3362,16 @@ func selectorIncludingUID(uid string) sharding.Selector {
 
 // selectorExcludingUID builds a shard selector whose range does NOT contain the hash of uid.
 func selectorExcludingUID(uid string) sharding.Selector {
+	logritelog.Default().Printf(">>> Entering selectorExcludingUID(uid=%v)", uid)
 	hash := "0x" + sharding.HashField(uid)
+	logritelog.Default().Printf("<<< Exiting selectorExcludingUID(uid=%v)", uid)
 	return sharding.NewSelector(sharding.ShardRangeRequirement{
 		Key:   "object.metadata.uid",
 		Start: "0x0000000000000000",
 		End:   hash,
 	})
+	logritelog.Default().Printf(">>> Entering incrementHex(hex=%v)", hex)
+	logritelog.Default().Printf("<<< Exiting incrementHex(hex=%v)", hex)
 }
 
 func incrementHex(hex string) string {
@@ -3249,6 +3393,7 @@ func incrementHex(hex string) string {
 }
 
 func makeExamplePod(name, namespace, uid string, podLabels map[string]string) *example.Pod {
+	logritelog.Default().Printf(">>> Entering makeExamplePod(name=%v,namespace=%v,uid=%v,podLabels=%v)", name, namespace, uid, podLabels)
 	return &example.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
@@ -3260,6 +3405,7 @@ func makeExamplePod(name, namespace, uid string, podLabels map[string]string) *e
 }
 
 func TestFilterWithAttrsAndPrefixFunction_ShardMatchAndLabels(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_ShardMatchAndLabels(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	uid := "test-uid-1"
 	pod := makeExamplePod("pod1", "default", uid, map[string]string{"app": "web"})
@@ -3276,9 +3422,11 @@ func TestFilterWithAttrsAndPrefixFunction_ShardMatchAndLabels(t *testing.T) {
 	if !filter("/pods/default/pod1", labels.Set{"app": "web"}, fields.Set{"metadata.name": "pod1", "metadata.namespace": "default"}, pod) {
 		t.Error("expected filter to match: shard matches and labels match")
 	}
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_ShardMatchAndLabels(t=%v)", t)
 }
 
 func TestFilterWithAttrsAndPrefixFunction_ShardMatchButLabelMismatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_ShardMatchButLabelMismatch(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	uid := "test-uid-2"
 	pod := makeExamplePod("pod2", "default", uid, map[string]string{"app": "api"})
@@ -3292,12 +3440,14 @@ func TestFilterWithAttrsAndPrefixFunction_ShardMatchButLabelMismatch(t *testing.
 	}
 	filter := filterWithAttrsAndPrefixFunction("/pods/", pred, gr)
 
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_ShardMatchButLabelMismatch(t=%v)", t)
 	if filter("/pods/default/pod2", labels.Set{"app": "api"}, fields.Set{"metadata.name": "pod2", "metadata.namespace": "default"}, pod) {
 		t.Error("expected filter to reject: shard matches but labels don't")
 	}
 }
 
 func TestFilterWithAttrsAndPrefixFunction_ShardMismatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_ShardMismatch(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	uid := "test-uid-3"
 	pod := makeExamplePod("pod3", "default", uid, map[string]string{"app": "web"})
@@ -3311,12 +3461,14 @@ func TestFilterWithAttrsAndPrefixFunction_ShardMismatch(t *testing.T) {
 	}
 	filter := filterWithAttrsAndPrefixFunction("/pods/", pred, gr)
 
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_ShardMismatch(t=%v)", t)
 	if filter("/pods/default/pod3", labels.Set{"app": "web"}, fields.Set{"metadata.name": "pod3", "metadata.namespace": "default"}, pod) {
 		t.Error("expected filter to reject: shard does not match")
 	}
 }
 
 func TestFilterWithAttrsAndPrefixFunction_NilShardSelector(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_NilShardSelector(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	pod := makeExamplePod("pod4", "default", "uid-4", map[string]string{"app": "web"})
 	gr := schema.GroupResource{Resource: "pods"}
@@ -3331,9 +3483,11 @@ func TestFilterWithAttrsAndPrefixFunction_NilShardSelector(t *testing.T) {
 	if !filter("/pods/default/pod4", labels.Set{"app": "web"}, fields.Set{"metadata.name": "pod4", "metadata.namespace": "default"}, pod) {
 		t.Error("expected filter to match: nil ShardSelector should pass everything through")
 	}
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_NilShardSelector(t=%v)", t)
 }
 
 func TestFilterWithAttrsAndPrefixFunction_EverythingSelector(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_EverythingSelector(t=%v)", t)
 	pod := makeExamplePod("pod5", "default", "uid-5", nil)
 	gr := schema.GroupResource{Resource: "pods"}
 
@@ -3348,9 +3502,11 @@ func TestFilterWithAttrsAndPrefixFunction_EverythingSelector(t *testing.T) {
 	if !filter("/pods/default/pod5", labels.Set{}, fields.Set{"metadata.name": "pod5", "metadata.namespace": "default"}, pod) {
 		t.Error("expected filter to match: Everything() selector should pass all objects")
 	}
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_EverythingSelector(t=%v)", t)
 }
 
 func TestFilterWithAttrsAndPrefixFunction_WrongPrefix(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_WrongPrefix(t=%v)", t)
 	uid := "test-uid-6"
 	pod := makeExamplePod("pod6", "default", uid, nil)
 	gr := schema.GroupResource{Resource: "pods"}
@@ -3363,12 +3519,14 @@ func TestFilterWithAttrsAndPrefixFunction_WrongPrefix(t *testing.T) {
 	}
 	filter := filterWithAttrsAndPrefixFunction("/pods/", pred, gr)
 
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_WrongPrefix(t=%v)", t)
 	if filter("/configmaps/default/cm1", nil, nil, pod) {
 		t.Error("expected filter to reject: key prefix doesn't match")
 	}
 }
 
 func TestFilterWithAttrsAndPrefixFunction_ShardErrorDropsEvent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_ShardErrorDropsEvent(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	obj := &runtime.Unknown{}
 	gr := schema.GroupResource{Resource: "pods"}
@@ -3385,12 +3543,14 @@ func TestFilterWithAttrsAndPrefixFunction_ShardErrorDropsEvent(t *testing.T) {
 	}
 	filter := filterWithAttrsAndPrefixFunction("/pods/", pred, gr)
 
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_ShardErrorDropsEvent(t=%v)", t)
 	if filter("/pods/default/pod-err", nil, nil, obj) {
 		t.Error("expected filter to reject: shard matching should fail on unstructured object")
 	}
 }
 
 func TestFilterWithAttrsAndPrefixFunction_NamespaceSharding(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_NamespaceSharding(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	ns := "my-namespace"
 	pod := makeExamplePod("pod-ns", ns, "some-uid", nil)
@@ -3414,9 +3574,11 @@ func TestFilterWithAttrsAndPrefixFunction_NamespaceSharding(t *testing.T) {
 	if !filter("/pods/my-namespace/pod-ns", labels.Set{}, fields.Set{"metadata.name": "pod-ns", "metadata.namespace": ns}, pod) {
 		t.Error("expected filter to match: namespace-based shard selector should match")
 	}
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_NamespaceSharding(t=%v)", t)
 }
 
 func TestFilterWithAttrsAndPrefixFunction_NamespaceShardingMismatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFilterWithAttrsAndPrefixFunction_NamespaceShardingMismatch(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	ns := "other-namespace"
 	pod := makeExamplePod("pod-ns2", ns, "some-uid-2", nil)
@@ -3437,6 +3599,7 @@ func TestFilterWithAttrsAndPrefixFunction_NamespaceShardingMismatch(t *testing.T
 	}
 	filter := filterWithAttrsAndPrefixFunction("/pods/", pred, gr)
 
+	logritelog.Default().Printf("<<< Exiting TestFilterWithAttrsAndPrefixFunction_NamespaceShardingMismatch(t=%v)", t)
 	if filter("/pods/other-namespace/pod-ns2", labels.Set{}, fields.Set{"metadata.name": "pod-ns2", "metadata.namespace": ns}, pod) {
 		t.Error("expected filter to reject: namespace hash doesn't fall in shard range")
 	}
@@ -3447,7 +3610,9 @@ func TestFilterWithAttrsAndPrefixFunction_NamespaceShardingMismatch(t *testing.T
 // selectorExcludingOnlyUID builds a shard selector covering the entire hash
 // space except the hash of uid, so it matches every object but that one.
 func selectorExcludingOnlyUID(uid string) sharding.Selector {
+	logritelog.Default().Printf(">>> Entering selectorExcludingOnlyUID(uid=%v)", uid)
 	hash := "0x" + sharding.HashField(uid)
+	logritelog.Default().Printf("<<< Exiting selectorExcludingOnlyUID(uid=%v)", uid)
 	return sharding.NewSelector(
 		sharding.ShardRangeRequirement{
 			Key:   "object.metadata.uid",
@@ -3463,6 +3628,7 @@ func selectorExcludingOnlyUID(uid string) sharding.Selector {
 }
 
 func shardTestPods(n int) []example.Pod {
+	logritelog.Default().Printf(">>> Entering shardTestPods(n=%v)", n)
 	pods := make([]example.Pod, n)
 	for i := range pods {
 		pods[i].Namespace = "default"
@@ -3470,10 +3636,12 @@ func shardTestPods(n int) []example.Pod {
 		pods[i].UID = types.UID(fmt.Sprintf("uid-%d", i))
 		pods[i].ResourceVersion = strconv.Itoa(i + 1)
 	}
+	logritelog.Default().Printf("<<< Exiting shardTestPods(n=%v)", n)
 	return pods
 }
 
 func TestGetListWithShardedListAndWatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetListWithShardedListAndWatch(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.ShardedListAndWatch, true)
 	delegator := newDelegatorWithPods(t, shardTestPods(3))
 
@@ -3520,6 +3688,7 @@ func TestGetListWithShardedListAndWatch(t *testing.T) {
 			for _, pod := range result.Items {
 				gotNames = append(gotNames, pod.Name)
 			}
+				logritelog.Default().Printf("TestGetListWithShardedListAndWatch(t=%v): gotNames → %v", t, gotNames)
 			if !reflect.DeepEqual(tc.expectPodNames, gotNames) {
 				t.Errorf("expected pods %v, got %v", tc.expectPodNames, gotNames)
 			}
@@ -3534,4 +3703,5 @@ func TestGetListWithShardedListAndWatch(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetListWithShardedListAndWatch(t=%v)", t)
 }

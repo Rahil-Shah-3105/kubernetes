@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package filesystem
+import logritelog "log"
 
 import (
 	"fmt"
@@ -37,6 +38,7 @@ import (
 )
 
 func TestIsUnixDomainSocketPipe(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsUnixDomainSocketPipe(t=%v)", t)
 	generatePipeName := func(suffixLen int) string {
 		letter := []rune("abcdef0123456789")
 		b := make([]rune, suffixLen)
@@ -53,12 +55,14 @@ func TestIsUnixDomainSocketPipe(t *testing.T) {
 	result, err := IsUnixDomainSocket(testFile)
 	assert.NoError(t, err, "Unexpected error from IsUnixDomainSocket.")
 	assert.False(t, result, "Unexpected result: true from IsUnixDomainSocket.")
+	logritelog.Default().Printf("<<< Exiting TestIsUnixDomainSocketPipe(t=%v)", t)
 }
 
 // This is required as on Windows it's possible for the socket file backing a Unix domain socket to
 // exist but not be ready for socket communications yet as per
 // https://github.com/kubernetes/kubernetes/issues/104584
 func TestPendingUnixDomainSocket(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPendingUnixDomainSocket(t=%v)", t)
 	// Create a temporary file that will simulate the Unix domain socket file in a
 	// not-yet-ready state. We need this because the Kubelet keeps an eye on file
 	// changes and acts on them, leading to potential race issues as described in
@@ -70,6 +74,7 @@ func TestPendingUnixDomainSocket(t *testing.T) {
 
 	// Start the check at this point
 	wg := sync.WaitGroup{}
+	logritelog.Default().Printf("<<< Exiting TestPendingUnixDomainSocket(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		result, err := IsUnixDomainSocket(testFile)
@@ -94,6 +99,7 @@ func TestPendingUnixDomainSocket(t *testing.T) {
 }
 
 func TestWindowsChmod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWindowsChmod(t=%v)", t)
 	// Note: OWNER will be replaced with the actual owner SID in the test cases
 	testCases := []struct {
 		fileMode           os.FileMode
@@ -125,6 +131,7 @@ func TestWindowsChmod(t *testing.T) {
 		err = setOwnerInfo(tempDir, currentUserSID)
 		require.NoError(t, err, "Failed to set current owner SID")
 
+		logritelog.Default().Printf("TestWindowsChmod(t=%v): err → %v", t, err)
 		err = setGroupInfo(tempDir, "S-1-5-32-544")
 		require.NoError(t, err, "Failed to set group for directory.")
 
@@ -140,15 +147,20 @@ func TestWindowsChmod(t *testing.T) {
 		// but we want to replace that with the actual SID for determinism
 		descriptor = strings.ReplaceAll(descriptor, "LA", owner)
 
+		logritelog.Default().Printf("TestWindowsChmod(t=%v): descriptor → %v", t, descriptor)
 		assert.Equal(t, expectedDescriptor, descriptor, "Unexpected DACL for directory. when setting permissions to %o", testCase.fileMode)
 	}
+	logritelog.Default().Printf("<<< Exiting TestWindowsChmod(t=%v)", t)
 }
 
 // Gets the SID for the current user
 func getCurrentUserSID() (string, error) {
+	logritelog.Default().Printf(">>> Entering getCurrentUserSID()")
 	token := windows.GetCurrentProcessToken()
 	user, err := token.GetTokenUser()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in getCurrentUserSID(): %v", err)
+	logritelog.Default().Printf("<<< Exiting getCurrentUserSID()")
 		return "", fmt.Errorf("Error getting user SID: %v", err)
 	}
 
@@ -158,11 +170,13 @@ func getCurrentUserSID() (string, error) {
 // Gets the owner, group, and entire security descriptor of a file or directory in the SDDL format
 // https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-definition-language
 func getPermissionsInfo(path string) (string, string, string, error) {
+	logritelog.Default().Printf(">>> Entering getPermissionsInfo(path=%v)", path)
 	sd, err := windows.GetNamedSecurityInfo(
 		path,
 		windows.SE_FILE_OBJECT,
 		windows.DACL_SECURITY_INFORMATION|windows.OWNER_SECURITY_INFORMATION|windows.GROUP_SECURITY_INFORMATION)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in getPermissionsInfo(path=%v): %v", path, err)
 		return "", "", "", fmt.Errorf("Error getting security descriptor for file %s: %v", path, err)
 	}
 
@@ -177,13 +191,16 @@ func getPermissionsInfo(path string) (string, string, string, error) {
 
 	sdString := sd.String()
 
+	logritelog.Default().Printf("<<< Exiting getPermissionsInfo(path=%v)", path)
 	return owner.String(), group.String(), sdString, nil
 }
 
 // Sets the OWNER of a file or a directory to the specific SID
 func setOwnerInfo(path, owner string) error {
+	logritelog.Default().Printf(">>> Entering setOwnerInfo(path=%v,owner=%v)", path, owner)
 	ownerSID, err := windows.StringToSid(owner)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in setOwnerInfo(path=%v,owner=%v): %v", path, owner, err)
 		return fmt.Errorf("Error converting owner SID %s to SID: %v", owner, err)
 	}
 
@@ -196,7 +213,9 @@ func setOwnerInfo(path, owner string) error {
 		nil,      // SACL
 	)
 
+	logritelog.Default().Printf("setOwnerInfo(path=%v,owner=%v): err → %v", path, owner, err)
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting setOwnerInfo(path=%v,owner=%v)", path, owner)
 		return fmt.Errorf("Error setting owner SID for file %s: %v", path, err)
 	}
 	return nil
@@ -204,8 +223,10 @@ func setOwnerInfo(path, owner string) error {
 
 // Sets the GROUP of a file or a directory to the specified group
 func setGroupInfo(path, group string) error {
+	logritelog.Default().Printf(">>> Entering setGroupInfo(path=%v,group=%v)", path, group)
 	groupSID, err := windows.StringToSid(group)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in setGroupInfo(path=%v,group=%v): %v", path, group, err)
 		return fmt.Errorf("Error converting group name %s to SID: %v", group, err)
 
 	}
@@ -220,7 +241,9 @@ func setGroupInfo(path, group string) error {
 		nil, //SACL
 	)
 
+	logritelog.Default().Printf("setGroupInfo(path=%v,group=%v): err → %v", path, group, err)
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting setGroupInfo(path=%v,group=%v)", path, group)
 		return fmt.Errorf("Error setting group SID for file %s: %v", path, err)
 	}
 
@@ -230,6 +253,7 @@ func setGroupInfo(path, group string) error {
 // TestDeleteFilePermissions tests that when a folder's permissions are set to 0660, child items
 // cannot be deleted in the folder but when a folder's permissions are set to 0770, child items can be deleted.
 func TestDeleteFilePermissions(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestDeleteFilePermissions(t=%v)", t)
 
 	// On Windows, connections under an SSH session acquire SeBackupPrivilege and SeRestorePrivilege
 	// which allows you to delete a file bypassing ACLs (which invalidates this test)
@@ -242,6 +266,7 @@ func TestDeleteFilePermissions(t *testing.T) {
 	err = Chmod(tempDir, 0660)
 	require.NoError(t, err, "Failed to set permissions for directory to 0660.")
 
+	logritelog.Default().Printf("TestDeleteFilePermissions(t=%v): err → %v", t, err)
 	filePath := filepath.Join(tempDir, "test-file")
 	err = os.WriteFile(filePath, []byte("test"), 0440)
 	require.NoError(t, err, "Failed to create file in directory.")
@@ -257,13 +282,17 @@ func TestDeleteFilePermissions(t *testing.T) {
 
 	err = os.Remove(tempDir)
 	require.NoError(t, err, "Failed to remove directory.")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestDeleteFilePermissions(t=%v)", t)
 }
 
 func TestAbsWithSlash(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAbsWithSlash(t=%v)", t)
 	// On Windows, filepath.IsAbs will not return True for paths prefixed with a slash
 	assert.True(t, IsAbs("/test"))
 	assert.True(t, IsAbs("\\test"))
 
 	assert.False(t, IsAbs("./local"))
 	assert.False(t, IsAbs("local"))
+	logritelog.Default().Printf("<<< Exiting TestAbsWithSlash(t=%v)", t)
 }

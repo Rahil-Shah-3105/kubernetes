@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cel
+import logritelog "log"
 
 import (
 	"testing"
@@ -24,6 +25,7 @@ import (
 )
 
 func TestTypes_ListType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypes_ListType(t=%v)", t)
 	list := NewListType(StringType, -1)
 	if !list.IsList() {
 		t.Error("list type not identifiable as list")
@@ -39,14 +41,17 @@ func TestTypes_ListType(t *testing.T) {
 	}
 	expT, err := list.ExprType()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestTypes_ListType(t=%v): %v", t, err)
 		t.Errorf("fail to get cel type: %s", err)
 	}
 	if expT.GetListType() == nil {
 		t.Errorf("got %v, wanted CEL list type", expT)
 	}
+	logritelog.Default().Printf("<<< Exiting TestTypes_ListType(t=%v)", t)
 }
 
 func TestTypes_MapType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTypes_MapType(t=%v)", t)
 	mp := NewMapType(StringType, IntType, -1)
 	if !mp.IsMap() {
 		t.Error("map type not identifiable as map")
@@ -65,23 +70,29 @@ func TestTypes_MapType(t *testing.T) {
 	}
 	expT, err := mp.ExprType()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestTypes_MapType(t=%v): %v", t, err)
 		t.Errorf("fail to get cel type: %s", err)
 	}
 	if expT.GetMapType() == nil {
 		t.Errorf("got %v, wanted CEL map type", expT)
 	}
+	logritelog.Default().Printf("<<< Exiting TestTypes_MapType(t=%v)", t)
 }
 
 func testValue(t *testing.T, id int64, val interface{}) *DynValue {
+	logritelog.Default().Printf(">>> Entering testValue(t=%v,id=%v,val=%v)", t, id, val)
 	t.Helper()
 	dv, err := NewDynValue(id, val)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in testValue(t=%v,id=%v,val=%v): %v", t, id, val, err)
 		t.Fatalf("NewDynValue(%d, %v) failed: %v", id, val, err)
 	}
+	logritelog.Default().Printf("<<< Exiting testValue(t=%v,id=%v,val=%v)", t, id, val)
 	return dv
 }
 
 func TestDeclTypeProvider_FindStructType(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDeclTypeProvider_FindStructType(t=%v)", t)
 	obj := NewObjectType("foo", map[string]*DeclField{
 		"bar": NewDeclField("bar", StringType, true, nil, nil),
 	})
@@ -92,4 +103,6 @@ func TestDeclTypeProvider_FindStructType(t *testing.T) {
 	wrappedType, found := provider.FindStructType("foo")
 	require.True(t, found)
 	require.Equal(t, types.TypeKind, wrappedType.Kind())
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting TestDeclTypeProvider_FindStructType(t=%v)", t)
 }

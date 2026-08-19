@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package testing
+import logritelog "log"
 
 import (
 	"bytes"
@@ -39,12 +40,15 @@ var (
 )
 
 func DefaultHeader() http.Header {
+	logritelog.Default().Printf(">>> Entering DefaultHeader()")
 	header := http.Header{}
 	header.Set("Content-Type", runtime.ContentTypeJSON)
+	logritelog.Default().Printf("<<< Exiting DefaultHeader()")
 	return header
 }
 
 func DefaultClientConfig() *restclient.Config {
+	logritelog.Default().Printf(">>> Entering DefaultClientConfig()")
 	return &restclient.Config{
 		APIPath: "/api",
 		ContentConfig: restclient.ContentConfig{
@@ -56,18 +60,22 @@ func DefaultClientConfig() *restclient.Config {
 }
 
 func ObjBody(codec runtime.Codec, obj runtime.Object) io.ReadCloser {
+	logritelog.Default().Printf(">>> Entering ObjBody(codec=%v,obj=%v)", codec, obj)
 	return io.NopCloser(bytes.NewReader([]byte(runtime.EncodeOrDie(codec, obj))))
 }
 
 func BytesBody(bodyBytes []byte) io.ReadCloser {
+	logritelog.Default().Printf(">>> Entering BytesBody(bodyBytes=%v)", bodyBytes)
 	return io.NopCloser(bytes.NewReader(bodyBytes))
 }
 
 func StringBody(body string) io.ReadCloser {
+	logritelog.Default().Printf(">>> Entering StringBody(body=%v)", body)
 	return io.NopCloser(bytes.NewReader([]byte(body)))
 }
 
 func TestData() (*corev1.PodList, *corev1.ServiceList, *corev1.ReplicationControllerList) {
+	logritelog.Default().Printf(">>> Entering TestData()")
 	pods := &corev1.PodList{
 		ListMeta: metav1.ListMeta{
 			ResourceVersion: "15",
@@ -124,11 +132,13 @@ func TestData() (*corev1.PodList, *corev1.ServiceList, *corev1.ReplicationContro
 			},
 		},
 	}
+	logritelog.Default().Printf("<<< Exiting TestData()")
 	return pods, svc, rc
 }
 
 // EmptyTestData returns no pod, service, or replication controller
 func EmptyTestData() (*corev1.PodList, *corev1.ServiceList, *corev1.ReplicationControllerList) {
+	logritelog.Default().Printf(">>> Entering EmptyTestData()")
 	pods := &corev1.PodList{
 		ListMeta: metav1.ListMeta{
 			ResourceVersion: "15",
@@ -148,10 +158,12 @@ func EmptyTestData() (*corev1.PodList, *corev1.ServiceList, *corev1.ReplicationC
 		},
 		Items: []corev1.ReplicationController{},
 	}
+	logritelog.Default().Printf("<<< Exiting EmptyTestData()")
 	return pods, svc, rc
 }
 
 func SubresourceTestData() *corev1.Pod {
+	logritelog.Default().Printf(">>> Entering SubresourceTestData()")
 	return &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: "foo", Namespace: "test", ResourceVersion: "10"},
 		Spec: corev1.PodSpec{
@@ -168,22 +180,28 @@ func SubresourceTestData() *corev1.Pod {
 }
 
 func GenResponseWithJsonEncodedBody(bodyStruct interface{}) (*http.Response, error) {
+	logritelog.Default().Printf(">>> Entering GenResponseWithJsonEncodedBody(bodyStruct=%v)", bodyStruct)
 	jsonBytes, err := json.Marshal(bodyStruct)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in GenResponseWithJsonEncodedBody(bodyStruct=%v): %v", bodyStruct, err)
+	logritelog.Default().Printf("<<< Exiting GenResponseWithJsonEncodedBody(bodyStruct=%v)", bodyStruct)
 		return nil, err
 	}
 	return &http.Response{StatusCode: http.StatusOK, Header: DefaultHeader(), Body: BytesBody(jsonBytes)}, nil
 }
 
 func InitTestErrorHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering InitTestErrorHandler(t=%v)", t)
 	cmdutil.BehaviorOnFatal(func(str string, code int) {
 		t.Errorf("Error running command (exit code %d): %s", code, str)
 	})
+	logritelog.Default().Printf("<<< Exiting InitTestErrorHandler(t=%v)", t)
 }
 
 // WithAlphaEnvs calls func f with the given env-var-based feature gates enabled,
 // and then restores the original values of those variables.
 func WithAlphaEnvs(features []cmdutil.FeatureGate, t *testing.T, f func(*testing.T)) {
+	logritelog.Default().Printf(">>> Entering WithAlphaEnvs(features=%v,t=%v,f=%v)", features, t, f)
 	for _, feature := range features {
 		key := string(feature)
 		if key != "" {
@@ -194,19 +212,23 @@ func WithAlphaEnvs(features []cmdutil.FeatureGate, t *testing.T, f func(*testing
 		}
 	}
 	f(t)
+	logritelog.Default().Printf("<<< Exiting WithAlphaEnvs(features=%v,t=%v,f=%v)", features, t, f)
 }
 
 // WithAlphaEnvs calls func f with the given env-var-based feature gates disabled,
 // and then restores the original values of those variables.
 func WithAlphaEnvsDisabled(features []cmdutil.FeatureGate, t *testing.T, f func(*testing.T)) {
+	logritelog.Default().Printf(">>> Entering WithAlphaEnvsDisabled(features=%v,t=%v,f=%v)", features, t, f)
 	for _, feature := range features {
 		key := string(feature)
 		if key != "" {
 			oldValue := os.Getenv(key)
 			err := os.Setenv(key, "false")
 			require.NoError(t, err, "unexpected error setting alpha env")
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			defer os.Setenv(key, oldValue)
 		}
 	}
 	f(t)
+	logritelog.Default().Printf("<<< Exiting WithAlphaEnvsDisabled(features=%v,t=%v,f=%v)", features, t, f)
 }

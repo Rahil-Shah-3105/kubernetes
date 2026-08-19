@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package state
+import logritelog "log"
 
 import (
 	"testing"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestPodResourceInfoMap_Clone(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodResourceInfoMap_Clone(t=%v)", t)
 	tests := []struct {
 		name     string
 		original PodResourceInfoMap
@@ -126,6 +128,7 @@ func TestPodResourceInfoMap_Clone(t *testing.T) {
 				cloned = test.original.Clone()
 			})
 
+				logritelog.Default().Printf("TestPodResourceInfoMap_Clone(t=%v): cloned → %v", t, cloned)
 			assert.NotNil(t, cloned)
 			diff := cmp.Diff(test.expected, cloned, cmp.Comparer(func(x, y resource.Quantity) bool {
 				return x.Equal(y)
@@ -134,11 +137,13 @@ func TestPodResourceInfoMap_Clone(t *testing.T) {
 				t.Errorf("PodResourceInfoMap mismatch (-want +got):\n%s", diff)
 			}
 		})
+	logritelog.Default().Printf("<<< Exiting TestPodResourceInfoMap_Clone(t=%v)", t)
 	}
 
 }
 
 func TestPodResourceInfoMap_Clone_DeepCopyIsolation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodResourceInfoMap_Clone_DeepCopyIsolation(t=%v)", t)
 	newBaseMap := func() PodResourceInfoMap {
 		return PodResourceInfoMap{
 			types.UID("pod"): {
@@ -220,4 +225,5 @@ func TestPodResourceInfoMap_Clone_DeepCopyIsolation(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodResourceInfoMap_Clone_DeepCopyIsolation(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package state
+import logritelog "log"
 
 import (
 	"errors"
@@ -42,6 +43,7 @@ type stateCheckpoint struct {
 
 // NewCheckpointState creates new State for keeping track of memory/pod assignment with checkpoint backend
 func NewCheckpointState(logger klog.Logger, stateDir, checkpointName, policyName string) (State, error) {
+	logritelog.Default().Printf(">>> Entering NewCheckpointState(logger=%v,stateDir=%v,checkpointName=%v,policyName=%v)", logger, stateDir, checkpointName, policyName)
 	logger = klog.LoggerWithName(logger, "Memory Manager state checkpoint")
 	checkpointManager, err := checkpointmanager.NewCheckpointManager(stateDir)
 	if err != nil {
@@ -57,6 +59,7 @@ func NewCheckpointState(logger klog.Logger, stateDir, checkpointName, policyName
 
 	if err := stateCheckpoint.restoreState(); err != nil {
 		//nolint:staticcheck // ST1005 user-facing error message
+	logritelog.Default().Printf("<<< Exiting NewCheckpointState(logger=%v,stateDir=%v,checkpointName=%v,policyName=%v)", logger, stateDir, checkpointName, policyName)
 		return nil, fmt.Errorf("could not restore state from checkpoint: %v, please drain this node and delete the memory manager checkpoint file %q before restarting Kubelet",
 			err, filepath.Join(stateDir, checkpointName))
 	}
@@ -66,21 +69,27 @@ func NewCheckpointState(logger klog.Logger, stateDir, checkpointName, policyName
 
 // migrateV1CheckpointToV2Checkpoint converts checkpoints from the v1 format to the v2 format
 func (sc *stateCheckpoint) migrateV1CheckpointToV2Checkpoint(src *MemoryManagerCheckpointV1, dst *MemoryManagerCheckpointV2) {
+	logritelog.Default().Printf(">>> Entering migrateV1CheckpointToV2Checkpoint(src=%v,dst=%v)", src, dst)
 	dst.PolicyName = src.PolicyName
 	dst.MachineState = src.MachineState.Clone()
 	dst.Entries = src.Entries.Clone()
+	logritelog.Default().Printf("migrateV1CheckpointToV2Checkpoint(src=%v,dst=%v): dst.PolicyName → %v", src, dst, dst.PolicyName)
+	logritelog.Default().Printf("<<< Exiting migrateV1CheckpointToV2Checkpoint(src=%v,dst=%v)", src, dst)
 }
 
 // migrateV2CheckpointToV3Checkpoint converts checkpoints from the v2 format to the v3 format
 func (sc *stateCheckpoint) migrateV2CheckpointToV3Checkpoint(src *MemoryManagerCheckpointV2, dst *MemoryManagerCheckpointV3) {
+	logritelog.Default().Printf(">>> Entering migrateV2CheckpointToV3Checkpoint(src=%v,dst=%v)", src, dst)
 	dst.CheckpointData.PolicyName = src.PolicyName
 	dst.CheckpointData.MachineState = src.MachineState.Clone()
 	dst.CheckpointData.Entries = src.Entries.Clone()
 	dst.CheckpointData.PodEntries = src.PodEntries.Clone()
+	logritelog.Default().Printf("<<< Exiting migrateV2CheckpointToV3Checkpoint(src=%v,dst=%v)", src, dst)
 }
 
 // restores state from a checkpoint and creates it if it doesn't exist
 func (sc *stateCheckpoint) restoreState() error {
+	logritelog.Default().Printf(">>> Entering restoreState()")
 	sc.Lock()
 	defer sc.Unlock()
 	cp, err := sc.loadAndMigrateCheckpointV3()
@@ -88,6 +97,9 @@ func (sc *stateCheckpoint) restoreState() error {
 		if errors.Is(err, cperrors.ErrCheckpointNotFound) {
 			return sc.storeState()
 		}
+		logritelog.Default().Printf(">>> Entering loadAndMigrateCheckpointV3()")
+		logritelog.Default().Printf("loadAndMigrateCheckpointV3(): checkpointV3 → %v", checkpointV3)
+		logritelog.Default().Printf("<<< Exiting loadAndMigrateCheckpointV3()")
 		return err
 	}
 
@@ -102,6 +114,9 @@ func (sc *stateCheckpoint) restoreState() error {
 
 	sc.logger.V(2).Info("State checkpoint: restored state from checkpoint")
 
+	logritelog.Default().Printf("<<< Exiting restoreState()")
+	logritelog.Default().Printf(">>> Entering storeState()")
+	logritelog.Default().Printf("<<< Exiting storeState()")
 	return nil
 }
 
@@ -130,6 +145,9 @@ func (sc *stateCheckpoint) loadAndMigrateCheckpointV3() (*MemoryManagerCheckpoin
 	// Try to load as V2.
 	checkpointV2, err := sc.loadAndMigrateCheckpointV2()
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering loadAndMigrateCheckpointV2()")
+		logritelog.Default().Printf("loadAndMigrateCheckpointV2(): checkpointV2 → %v", checkpointV2)
+		logritelog.Default().Printf("<<< Exiting loadAndMigrateCheckpointV2()")
 		return nil, err
 	}
 
@@ -163,6 +181,8 @@ func (sc *stateCheckpoint) loadAndMigrateCheckpointV2() (*MemoryManagerCheckpoin
 	checkpointV1, err := sc.loadCheckpointV1()
 	if err != nil {
 		// This will return ErrCheckpointNotFound if it's not found, or a corruption error.
+		logritelog.Default().Printf(">>> Entering loadCheckpointV1()")
+		logritelog.Default().Printf("<<< Exiting loadCheckpointV1()")
 		return nil, err
 	}
 
@@ -206,46 +226,57 @@ func (sc *stateCheckpoint) storeState() error {
 
 // GetMemoryState returns Memory Map stored in the State
 func (sc *stateCheckpoint) GetMachineState() NUMANodeMap {
+	logritelog.Default().Printf(">>> Entering GetMachineState()")
 	sc.RLock()
 	defer sc.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetMachineState()")
 	return sc.cache.GetMachineState()
 }
 
 // GetMemoryBlocks returns memory assignments of a container
 func (sc *stateCheckpoint) GetMemoryBlocks(podUID string, containerName string) []Block {
+	logritelog.Default().Printf(">>> Entering GetMemoryBlocks(podUID=%v,containerName=%v)", podUID, containerName)
 	sc.RLock()
 	defer sc.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetMemoryBlocks(podUID=%v,containerName=%v)", podUID, containerName)
 	return sc.cache.GetMemoryBlocks(podUID, containerName)
 }
 
 // GetMemoryAssignments returns ContainerMemoryAssignments
 func (sc *stateCheckpoint) GetMemoryAssignments() ContainerMemoryAssignments {
+	logritelog.Default().Printf(">>> Entering GetMemoryAssignments()")
 	sc.RLock()
 	defer sc.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetMemoryAssignments()")
 	return sc.cache.GetMemoryAssignments()
 }
 
 // GetPodMemoryBlocks returns memory assignments of a pod
 func (sc *stateCheckpoint) GetPodMemoryBlocks(podUID string) []Block {
+	logritelog.Default().Printf(">>> Entering GetPodMemoryBlocks(podUID=%v)", podUID)
 	sc.RLock()
 	defer sc.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetPodMemoryBlocks(podUID=%v)", podUID)
 	return sc.cache.GetPodMemoryBlocks(podUID)
 }
 
 // GetPodMemoryAssignments returns all pod-level memory assignments
 func (sc *stateCheckpoint) GetPodMemoryAssignments() PodMemoryAssignments {
+	logritelog.Default().Printf(">>> Entering GetPodMemoryAssignments()")
 	sc.RLock()
 	defer sc.RUnlock()
 
+	logritelog.Default().Printf("<<< Exiting GetPodMemoryAssignments()")
 	return sc.cache.GetPodMemoryAssignments()
 }
 
 // SetMachineState stores NUMANodeMap in State
 func (sc *stateCheckpoint) SetMachineState(memoryMap NUMANodeMap) {
+	logritelog.Default().Printf(">>> Entering SetMachineState(memoryMap=%v)", memoryMap)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -254,10 +285,12 @@ func (sc *stateCheckpoint) SetMachineState(memoryMap NUMANodeMap) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetMachineState(memoryMap=%v)", memoryMap)
 }
 
 // SetMemoryBlocks stores memory assignments of container
 func (sc *stateCheckpoint) SetMemoryBlocks(podUID string, containerName string, blocks []Block) {
+	logritelog.Default().Printf(">>> Entering SetMemoryBlocks(podUID=%v,containerName=%v,blocks=%v)", podUID, containerName, blocks)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -266,10 +299,12 @@ func (sc *stateCheckpoint) SetMemoryBlocks(podUID string, containerName string, 
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID, "containerName", containerName)
 	}
+	logritelog.Default().Printf("<<< Exiting SetMemoryBlocks(podUID=%v,containerName=%v,blocks=%v)", podUID, containerName, blocks)
 }
 
 // SetMemoryAssignments sets ContainerMemoryAssignments by using the passed parameter
 func (sc *stateCheckpoint) SetMemoryAssignments(assignments ContainerMemoryAssignments) {
+	logritelog.Default().Printf(">>> Entering SetMemoryAssignments(assignments=%v)", assignments)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -278,9 +313,11 @@ func (sc *stateCheckpoint) SetMemoryAssignments(assignments ContainerMemoryAssig
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetMemoryAssignments(assignments=%v)", assignments)
 }
 
 func (sc *stateCheckpoint) SetPodMemoryAssignments(assignments PodMemoryAssignments) {
+	logritelog.Default().Printf(">>> Entering SetPodMemoryAssignments(assignments=%v)", assignments)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -289,10 +326,12 @@ func (sc *stateCheckpoint) SetPodMemoryAssignments(assignments PodMemoryAssignme
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting SetPodMemoryAssignments(assignments=%v)", assignments)
 }
 
 // SetPodMemoryBlocks stores memory assignments of a pod
 func (sc *stateCheckpoint) SetPodMemoryBlocks(podUID string, blocks []Block) {
+	logritelog.Default().Printf(">>> Entering SetPodMemoryBlocks(podUID=%v,blocks=%v)", podUID, blocks)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -301,10 +340,12 @@ func (sc *stateCheckpoint) SetPodMemoryBlocks(podUID string, blocks []Block) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID)
 	}
+	logritelog.Default().Printf("<<< Exiting SetPodMemoryBlocks(podUID=%v,blocks=%v)", podUID, blocks)
 }
 
 // Delete deletes corresponding Blocks from ContainerMemoryAssignments
 func (sc *stateCheckpoint) Delete(podUID string, containerName string) {
+	logritelog.Default().Printf(">>> Entering Delete(podUID=%v,containerName=%v)", podUID, containerName)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -313,11 +354,13 @@ func (sc *stateCheckpoint) Delete(podUID string, containerName string) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID, "containerName", containerName)
 	}
+	logritelog.Default().Printf("<<< Exiting Delete(podUID=%v,containerName=%v)", podUID, containerName)
 }
 
 // DeletePod deletes pod-level CPU assignments for specified pod. It does not
 // affect container-level assignments.
 func (sc *stateCheckpoint) DeletePod(podUID string) {
+	logritelog.Default().Printf(">>> Entering DeletePod(podUID=%v)", podUID)
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -326,10 +369,12 @@ func (sc *stateCheckpoint) DeletePod(podUID string) {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint", "podUID", podUID)
 	}
+	logritelog.Default().Printf("<<< Exiting DeletePod(podUID=%v)", podUID)
 }
 
 // ClearState clears machineState and ContainerMemoryAssignments
 func (sc *stateCheckpoint) ClearState() {
+	logritelog.Default().Printf(">>> Entering ClearState()")
 	sc.Lock()
 	defer sc.Unlock()
 
@@ -338,4 +383,5 @@ func (sc *stateCheckpoint) ClearState() {
 	if err != nil {
 		sc.logger.Error(err, "Failed to store state to checkpoint")
 	}
+	logritelog.Default().Printf("<<< Exiting ClearState()")
 }

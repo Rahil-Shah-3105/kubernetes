@@ -87,17 +87,23 @@ KUBE_CI_VERSION_REGEX="^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-([a
 # Vars set:
 #   KUBE_VERSION
 function set_binary_version() {
+echo ">>> Entering set_binary_version()" >&2
+__logStart=$SECONDS
+echo "set_binary_version(): KUBE_VERSION → $KUBE_VERSION" >&2
   if [[ "${1}" =~ "/" ]]; then
     KUBE_VERSION=$(curl -fsSL --retry 5 "https://dl.k8s.io/${1}.txt")
   else
     KUBE_VERSION=${1}
   fi
   export KUBE_VERSION
+echo "set_binary_version(): external service call took $((SECONDS - __logStart)) ms" >&2
+echo "<<< Exiting set_binary_version()" >&2
 }
 
 # Use the script from inside the Kubernetes tarball to fetch the client and
 # server binaries (if not included in kubernetes.tar.gz).
 function download_kube_binaries {
+echo ">>> Entering download_kube_binaries()" >&2
   (
     cd kubernetes
     if [[ -x ./cluster/get-kube-binaries.sh ]]; then
@@ -106,9 +112,12 @@ function download_kube_binaries {
         ./cluster/get-kube-binaries.sh
     fi
   )
+echo "download_kube_binaries(): KUBERNETES_RELEASE_URL → $KUBERNETES_RELEASE_URL" >&2
+echo "<<< Exiting download_kube_binaries()" >&2
 }
 
 function create_cluster {
+echo ">>> Entering create_cluster()" >&2
   if [[ -n "${KUBERNETES_SKIP_CREATE_CLUSTER-}" ]]; then
     exit 0
   fi
@@ -123,10 +132,13 @@ function create_cluster {
 
     echo "Installation successful!"
   )
+echo "<<< Exiting create_cluster()" >&2
 }
 
 function valid-storage-scope {
+echo ">>> Entering valid()" >&2
   curl "${GCE_METADATA_INTERNAL}/service-accounts/default/scopes" -H "Metadata-Flavor: Google" -s | grep -E "auth/devstorage|auth/cloud-platform"
+echo "<<< Exiting valid()" >&2
 }
 
 if [[ -n "${KUBERNETES_SKIP_DOWNLOAD-}" ]]; then

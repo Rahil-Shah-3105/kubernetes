@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package disk
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -45,6 +46,7 @@ import (
 )
 
 func TestCachedDiscoveryClient_Fresh(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCachedDiscoveryClient_Fresh(t=%v)", t)
 	assert := assert.New(t)
 
 	d, err := os.MkdirTemp("", "")
@@ -76,6 +78,7 @@ func TestCachedDiscoveryClient_Fresh(t *testing.T) {
 	assert.False(cdc.Fresh(), "should NOT be fresh after recreation with existing groups cache")
 	assert.Equal(1, c.groupCalls)
 
+	logritelog.Default().Printf("TestCachedDiscoveryClient_Fresh(t=%v): cdc → %v", t, cdc)
 	cdc.ServerGroupsAndResources()
 	assert.False(cdc.Fresh(), "should NOT be fresh after recreation with existing resources cache")
 	assert.Equal(1, c.resourceCalls)
@@ -86,9 +89,11 @@ func TestCachedDiscoveryClient_Fresh(t *testing.T) {
 	cdc.ServerGroupsAndResources()
 	assert.True(cdc.Fresh(), "should ignore existing resources cache after invalidation")
 	assert.Equal(2, c.resourceCalls)
+	logritelog.Default().Printf("<<< Exiting TestCachedDiscoveryClient_Fresh(t=%v)", t)
 }
 
 func TestNewCachedDiscoveryClient_TTL(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewCachedDiscoveryClient_TTL(t=%v)", t)
 	assert := assert.New(t)
 
 	d, err := os.MkdirTemp("", "")
@@ -104,9 +109,11 @@ func TestNewCachedDiscoveryClient_TTL(t *testing.T) {
 
 	cdc.ServerGroups()
 	assert.Equal(2, c.groupCalls)
+	logritelog.Default().Printf("<<< Exiting TestNewCachedDiscoveryClient_TTL(t=%v)", t)
 }
 
 func TestNewCachedDiscoveryClient_PathPerm(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewCachedDiscoveryClient_PathPerm(t=%v)", t)
 	assert := assert.New(t)
 
 	d, err := os.MkdirTemp("", "")
@@ -119,7 +126,9 @@ func TestNewCachedDiscoveryClient_PathPerm(t *testing.T) {
 	cdc.ServerGroups()
 
 	err = filepath.Walk(d, func(path string, info os.FileInfo, err error) error {
+		logritelog.Default().Printf("TestNewCachedDiscoveryClient_PathPerm(t=%v): err → %v", t, err)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestNewCachedDiscoveryClient_PathPerm(t=%v): %v", t, err)
 			return err
 		}
 		if info.IsDir() {
@@ -130,11 +139,13 @@ func TestNewCachedDiscoveryClient_PathPerm(t *testing.T) {
 		return nil
 	})
 	assert.NoError(err)
+	logritelog.Default().Printf("<<< Exiting TestNewCachedDiscoveryClient_PathPerm(t=%v)", t)
 }
 
 // Tests that schema instances returned by openapi cached and returned after
 // successive calls
 func TestOpenAPIDiskCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIDiskCache(t=%v)", t)
 	// Create discovery cache dir (unused)
 	discoCache, err := os.MkdirTemp("", "test-cached-discovery-client-disco-*")
 	require.NoError(t, err)
@@ -218,12 +229,14 @@ func TestOpenAPIDiskCache(t *testing.T) {
 				assert.Equal(t, 1, fakeServer.RequestCounters[path])
 			}
 		})
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIDiskCache(t=%v)", t)
 	}
 
 }
 
 // Tests function "ServerGroups" when the "unaggregated" discovery is returned.
 func TestCachedDiscoveryClientUnaggregatedServerGroups(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCachedDiscoveryClientUnaggregatedServerGroups(t=%v)", t)
 	tests := []struct {
 		name                  string
 		corev1                *metav1.APIVersions
@@ -343,6 +356,7 @@ func TestCachedDiscoveryClientUnaggregatedServerGroups(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				body = test.corev1
+				logritelog.Default().Printf("TestCachedDiscoveryClientUnaggregatedServerGroups(t=%v): body → %v", t, body)
 			case "/apis":
 				body = test.apis
 			default:
@@ -351,6 +365,7 @@ func TestCachedDiscoveryClientUnaggregatedServerGroups(t *testing.T) {
 			}
 			output, err := json.Marshal(body)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestCachedDiscoveryClientUnaggregatedServerGroups(t=%v): %v", t, err)
 				t.Errorf("unexpected error %v", err)
 				return
 			}
@@ -385,10 +400,12 @@ func TestCachedDiscoveryClientUnaggregatedServerGroups(t *testing.T) {
 		assert.True(t, expectedGroupVersions.Equal(actualGroupVersions),
 			"%s: Expected group/versions (%s), got (%s)", test.name, expectedGroupVersions.List(), actualGroupVersions.List())
 	}
+	logritelog.Default().Printf("<<< Exiting TestCachedDiscoveryClientUnaggregatedServerGroups(t=%v)", t)
 }
 
 // Aggregated discovery format returned
 func TestCachedDiscoveryClientAggregatedServerGroups(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCachedDiscoveryClientAggregatedServerGroups(t=%v)", t)
 	tests := []struct {
 		name                      string
 		corev1                    *apidiscovery.APIGroupDiscoveryList
@@ -634,6 +651,7 @@ func TestCachedDiscoveryClientAggregatedServerGroups(t *testing.T) {
 			switch req.URL.Path {
 			case "/api":
 				agg = test.corev1
+				logritelog.Default().Printf("TestCachedDiscoveryClientAggregatedServerGroups(t=%v): agg → %v", t, agg)
 			case "/apis":
 				agg = test.apis
 			default:
@@ -642,6 +660,7 @@ func TestCachedDiscoveryClientAggregatedServerGroups(t *testing.T) {
 			}
 			output, err := json.Marshal(agg)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestCachedDiscoveryClientAggregatedServerGroups(t=%v): %v", t, err)
 				t.Fatalf("unexpected encoding error: %v", err)
 				return
 			}
@@ -660,6 +679,7 @@ func TestCachedDiscoveryClientAggregatedServerGroups(t *testing.T) {
 		require.NoError(t, err)
 		apiGroupList, err := client.ServerGroups()
 		require.NoError(t, err)
+		logger = klog.LoggerWithName(logger, "TestLogger")
 		// Discovery groups cached in servergroups.json file.
 		numFound, err := numFilesFound(discoCache, "servergroups.json")
 		assert.NoError(t, err)
@@ -681,12 +701,15 @@ func TestCachedDiscoveryClientAggregatedServerGroups(t *testing.T) {
 		assert.True(t, expectedPreferredVersions.Equal(actualPreferredVersions),
 			"%s: Expected preferred group/version (%s), got (%s)", test.name, expectedPreferredVersions.List(), actualPreferredVersions.List())
 	}
+	logritelog.Default().Printf("<<< Exiting TestCachedDiscoveryClientAggregatedServerGroups(t=%v)", t)
 }
 
 func numFilesFound(dir string, filename string) (int, error) {
+	logritelog.Default().Printf(">>> Entering numFilesFound(dir=%v,filename=%v)", dir, filename)
 	numFound := 0
 	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in numFilesFound(dir=%v,filename=%v): %v", dir, filename, err)
 			return err
 		}
 		if info.Name() == filename {
@@ -695,6 +718,7 @@ func numFilesFound(dir string, filename string) (int, error) {
 		return nil
 	})
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting numFilesFound(dir=%v,filename=%v)", dir, filename)
 		return 0, err
 	}
 	return numFound, nil
@@ -712,12 +736,17 @@ type fakeDiscoveryClient struct {
 var _ discovery.DiscoveryInterface = &fakeDiscoveryClient{}
 
 func (c *fakeDiscoveryClient) RESTClient() restclient.Interface {
+	logritelog.Default().Printf(">>> Entering RESTClient()")
 	return &fake.RESTClient{}
 }
 
 func (c *fakeDiscoveryClient) ServerGroups() (*metav1.APIGroupList, error) {
+	logritelog.Default().Printf(">>> Entering ServerGroups()")
+	logritelog.Default().Printf("ServerGroups(): c.groupCalls → %v", c.groupCalls)
+	logritelog.Default().Printf("<<< Exiting ServerGroups()")
 	c.groupCalls = c.groupCalls + 1
 	return c.serverGroups()
+	logritelog.Default().Printf(">>> Entering serverGroups()")
 }
 
 func (c *fakeDiscoveryClient) serverGroups() (*metav1.APIGroupList, error) {
@@ -741,8 +770,11 @@ func (c *fakeDiscoveryClient) serverGroups() (*metav1.APIGroupList, error) {
 }
 
 func (c *fakeDiscoveryClient) ServerResourcesForGroupVersion(groupVersion string) (*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerResourcesForGroupVersion(groupVersion=%v)", groupVersion)
 	c.resourceCalls = c.resourceCalls + 1
 	if groupVersion == "a/v1" {
+	logritelog.Default().Printf("ServerResourcesForGroupVersion(groupVersion=%v): c.resourceCalls → %v", groupVersion, c.resourceCalls)
+	logritelog.Default().Printf("<<< Exiting ServerResourcesForGroupVersion(groupVersion=%v)", groupVersion)
 		return &metav1.APIResourceList{APIResources: []metav1.APIResource{{Name: "widgets", Kind: "Widget"}}}, nil
 	}
 
@@ -750,72 +782,98 @@ func (c *fakeDiscoveryClient) ServerResourcesForGroupVersion(groupVersion string
 }
 
 func (c *fakeDiscoveryClient) ServerGroupsAndResources() ([]*metav1.APIGroup, []*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerGroupsAndResources()")
 	c.resourceCalls = c.resourceCalls + 1
 
+	logritelog.Default().Printf("ServerGroupsAndResources(): c.resourceCalls → %v", c.resourceCalls)
 	gs, _ := c.serverGroups()
 	resultGroups := []*metav1.APIGroup{}
 	for i := range gs.Groups {
 		resultGroups = append(resultGroups, &gs.Groups[i])
 	}
+		logritelog.Default().Printf("ServerGroupsAndResources(): resultGroups → %v", resultGroups)
 
 	if c.serverResourcesHandler != nil {
 		rs, err := c.serverResourcesHandler()
+	logritelog.Default().Printf("<<< Exiting ServerGroupsAndResources()")
 		return resultGroups, rs, err
 	}
 	return resultGroups, []*metav1.APIResourceList{}, nil
 }
 
 func (c *fakeDiscoveryClient) ServerPreferredResources() ([]*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerPreferredResources()")
+	logritelog.Default().Printf("ServerPreferredResources(): c.resourceCalls → %v", c.resourceCalls)
+	logritelog.Default().Printf("<<< Exiting ServerPreferredResources()")
 	c.resourceCalls = c.resourceCalls + 1
 	return nil, nil
 }
 
 func (c *fakeDiscoveryClient) ServerPreferredNamespacedResources() ([]*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerPreferredNamespacedResources()")
+	logritelog.Default().Printf("ServerPreferredNamespacedResources(): c.resourceCalls → %v", c.resourceCalls)
+	logritelog.Default().Printf("<<< Exiting ServerPreferredNamespacedResources()")
 	c.resourceCalls = c.resourceCalls + 1
 	return nil, nil
 }
 
 func (c *fakeDiscoveryClient) ServerVersion() (*version.Info, error) {
+	logritelog.Default().Printf(">>> Entering ServerVersion()")
+	logritelog.Default().Printf("ServerVersion(): c.versionCalls → %v", c.versionCalls)
+	logritelog.Default().Printf("<<< Exiting ServerVersion()")
 	c.versionCalls = c.versionCalls + 1
 	return &version.Info{}, nil
 }
 
 func (c *fakeDiscoveryClient) OpenAPISchema() (*openapi_v2.Document, error) {
+	logritelog.Default().Printf(">>> Entering OpenAPISchema()")
+	logritelog.Default().Printf("OpenAPISchema(): c.openAPICalls → %v", c.openAPICalls)
+	logritelog.Default().Printf("<<< Exiting OpenAPISchema()")
 	c.openAPICalls = c.openAPICalls + 1
 	return &openapi_v2.Document{}, nil
 }
 
 func (d *fakeDiscoveryClient) OpenAPIV3() openapi.Client {
+	logritelog.Default().Printf(">>> Entering OpenAPIV3()")
 	panic("unimplemented")
+	logritelog.Default().Printf("<<< Exiting OpenAPIV3()")
 }
 
 func (d *fakeDiscoveryClient) WithLegacy() discovery.DiscoveryInterface {
+	logritelog.Default().Printf(">>> Entering WithLegacy()")
 	panic("unimplemented")
+	logritelog.Default().Printf("<<< Exiting WithLegacy()")
 }
 
 func groupNamesFromList(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering groupNamesFromList(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		result = append(result, group.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting groupNamesFromList(groups=%v)", groups)
 	return result
 }
 
 func preferredVersionsFromList(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering preferredVersionsFromList(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		preferredGV := group.PreferredVersion.GroupVersion
 		result = append(result, preferredGV)
 	}
+	logritelog.Default().Printf("<<< Exiting preferredVersionsFromList(groups=%v)", groups)
 	return result
 }
 
 func groupVersionsFromGroups(groups *metav1.APIGroupList) []string {
+	logritelog.Default().Printf(">>> Entering groupVersionsFromGroups(groups=%v)", groups)
 	result := []string{}
 	for _, group := range groups.Groups {
 		for _, version := range group.Versions {
 			result = append(result, version.GroupVersion)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting groupVersionsFromGroups(groups=%v)", groups)
 	return result
 }

@@ -35,10 +35,12 @@ MOUNTER_PATH=/home/kubernetes/flexvolume_mounter
 VOLUME_PLUGIN_DIR=/home/kubernetes/flexvolume
 
 usage() {
+echo ">>> Entering usage()" >&2
   echo "usage: $0 imagename[:tag]"
   echo "    imagename  Name of a Container Registry image. By default the latest image is used."
   echo "    :tag       Container Registry image tag."
   exit 1
+echo "<<< Exiting usage()" >&2
 }
 
 if [ -z "${MOUNTER_IMAGE}" ]; then
@@ -50,13 +52,18 @@ fi
 # Unmounts a mount point lazily. If a mount point does not exist, continue silently,
 # and without error.
 umount_silent() {
+echo ">>> Entering umount_silent()" >&2
   umount -l "$1" &> /dev/null || /bin/true
+echo "<<< Exiting umount_silent()" >&2
 }
 
 # Waits for kubelet to restart for 1 minute.
 kubelet_wait() {
+echo ">>> Entering kubelet_wait()" >&2
   timeout=60
   healthz_port=10248
+echo "kubelet_wait(): timeout → $timeout" >&2
+echo "kubelet_wait(): healthz_port → $healthz_port" >&2
   until [[ $timeout -eq 0 ]]; do
     printf "."
     if [[ $( curl -s http://localhost:${healthz_port}/healthz ) == "ok" ]]; then
@@ -71,6 +78,7 @@ kubelet_wait() {
 }
 
 flex_clean() {
+echo ">>> Entering flex_clean()" >&2
   echo
   echo "An error has occurred. Cleaning up..."
   echo
@@ -87,6 +95,7 @@ flex_clean() {
   if [[ -n ${MOUNTER_DEFAULT_NAME:-} ]]; then
     docker rm -f "${MOUNTER_DEFAULT_NAME}" &> /dev/null || /bin/true
   fi
+echo "<<< Exiting flex_clean()" >&2
 }
 
 trap flex_clean ERR
@@ -94,6 +103,7 @@ trap flex_clean ERR
 # Generates a bash script that wraps all calls to the actual driver inside mount utilities
 # in the chroot environment. Kubelet sees this script as the FlexVolume driver.
 generate_chroot_wrapper() {
+echo ">>> Entering generate_chroot_wrapper()" >&2
   if [ ! -d ${MOUNTER_PATH}/flexvolume ]; then
     echo "Failed to set up FlexVolume driver: cannot find directory '/flexvolume' in the mount utility image."
     exit 1
@@ -114,10 +124,14 @@ generate_chroot_wrapper() {
       # relative to image root.
       # wrapper_path is the wrapper script location, which is known to kubelet.
       driver_path=flexvolume/$( basename "$driver_dir" )/${driver_file}
+	echo "generate_chroot_wrapper(): driver_path → $driver_path" >&2
+	echo "generate_chroot_wrapper(): wrapper_dir → $wrapper_dir" >&2
+	echo "generate_chroot_wrapper(): wrapper_path → $wrapper_path" >&2
       wrapper_dir=${VOLUME_PLUGIN_DIR}/$( basename "$driver_dir" )
       wrapper_path=${wrapper_dir}/${driver_file}
 
       mkdir -p "$wrapper_dir"
+	echo "<<< Exiting generate_chroot_wrapper()" >&2
       cat >"$wrapper_path" <<EOF
 #!/usr/bin/env bash
 chroot ${MOUNTER_PATH} ${driver_path} "\$@"

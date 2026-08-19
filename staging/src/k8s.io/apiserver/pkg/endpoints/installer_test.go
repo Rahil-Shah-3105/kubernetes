@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package endpoints
+import logritelog "log"
 
 import (
 	"testing"
@@ -25,6 +26,7 @@ import (
 )
 
 func TestIsVowel(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsVowel(t=%v)", t)
 	tests := []struct {
 		name string
 		arg  rune
@@ -46,9 +48,11 @@ func TestIsVowel(t *testing.T) {
 			t.Errorf("%q. IsVowel() = %v, want %v", tt.name, got, tt.want)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsVowel(t=%v)", t)
 }
 
 func TestGetArticleForNoun(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetArticleForNoun(t=%v)", t)
 	tests := []struct {
 		noun    string
 		padding string
@@ -100,9 +104,11 @@ func TestGetArticleForNoun(t *testing.T) {
 			t.Errorf("%q. GetArticleForNoun() = %v, want %v", tt.noun, got, tt.want)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetArticleForNoun(t=%v)", t)
 }
 
 func TestConvertAPIResourceToDiscovery(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertAPIResourceToDiscovery(t=%v)", t)
 	tests := []struct {
 		name                     string
 		resources                []metav1.APIResource
@@ -442,11 +448,14 @@ func TestConvertAPIResourceToDiscovery(t *testing.T) {
 	for _, tt := range tests {
 		discoveryAPIResources, err := ConvertGroupVersionIntoToDiscovery(tt.resources)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestConvertAPIResourceToDiscovery(t=%v): %v", t, err)
 			if tt.wantErr == false {
 				t.Error(err)
 			}
 		} else {
 			require.Equal(t, tt.wantAPIResourceDiscovery, discoveryAPIResources)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertAPIResourceToDiscovery(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package policy
+import logritelog "log"
 
 import (
 	"testing"
@@ -25,6 +26,7 @@ import (
 )
 
 func TestInvertStages(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInvertStages(t=%v)", t)
 	for _, test := range []struct {
 		desc           string
 		stages         []audit.Stage
@@ -76,6 +78,8 @@ func TestInvertStages(t *testing.T) {
 		t.Run(test.desc, func(t *testing.T) {
 			e := InvertStages(test.stages)
 			require.ElementsMatch(t, e, test.expectedStages)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestInvertStages(t=%v)", t)
 }

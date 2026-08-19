@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package clientset_test
+import logritelog "log"
 
 import (
 	"context"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestManagedFieldClientsetSupportsCustomResourceDefinitions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestManagedFieldClientsetSupportsCustomResourceDefinitions(t=%v)", t)
 	client := fake.NewClientset()
 
 	crd := &apiextensionsv1.CustomResourceDefinition{
@@ -57,4 +59,6 @@ func TestManagedFieldClientsetSupportsCustomResourceDefinitions(t *testing.T) {
 	created, err := client.ApiextensionsV1().CustomResourceDefinitions().Create(context.Background(), crd, metav1.CreateOptions{})
 	require.NoError(t, err)
 	require.Equal(t, crd.Name, created.Name)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestManagedFieldClientsetSupportsCustomResourceDefinitions(t=%v)", t)
 }

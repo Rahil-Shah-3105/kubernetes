@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package resourceconfig
+import logritelog "log"
 
 import (
 	"reflect"
@@ -32,6 +33,7 @@ import (
 )
 
 func TestParseRuntimeConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseRuntimeConfig(t=%v)", t)
 	scheme := newFakeScheme(t)
 	apiv1GroupVersion := apiv1.SchemeGroupVersion
 	testCases := []struct {
@@ -53,6 +55,8 @@ func TestParseRuntimeConfig(t *testing.T) {
 			expectedAPIConfig: func() *serverstore.ResourceConfig {
 				config := newFakeAPIResourceConfigSource()
 				config.ExplicitlyEnableResources(appsv1.SchemeGroupVersion.WithResource("deployments"))
+				logritelog.Default().Printf(">>> Entering newFakeAPIResourceConfigSource()")
+				logritelog.Default().Printf("<<< Exiting newFakeAPIResourceConfigSource()")
 				return config
 			},
 			expectedEnabledAPIs: defaultFakeEnabledResources(),
@@ -528,6 +532,7 @@ func TestParseRuntimeConfig(t *testing.T) {
 				t.Fatalf("unexpected error: %s, for test: %v", err, test)
 			}
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestParseRuntimeConfig(t=%v): %v", t, err)
 				return
 			}
 
@@ -542,6 +547,7 @@ func TestParseRuntimeConfig(t *testing.T) {
 				if actual != expected {
 					t.Errorf("for %v, actual=%v, expected=%v", resourceToCheck, actual, expected)
 				}
+				logritelog.Default().Printf(">>> Entering apiResourcesToCheck()")
 			}
 			for resourceToCheck, expected := range test.expectedEnabledAPIs {
 				actual := actualDisablers.ResourceEnabled(resourceToCheck)
@@ -551,9 +557,11 @@ func TestParseRuntimeConfig(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseRuntimeConfig(t=%v)", t)
 }
 
 func TestEmulationForwardCompatibleResourceConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmulationForwardCompatibleResourceConfig(t=%v)", t)
 	scheme := newFakeScheme(t)
 	addTestGVs(t, scheme)
 	testGroup := "test"
@@ -722,6 +730,7 @@ func TestEmulationForwardCompatibleResourceConfig(t *testing.T) {
 				t.Fatalf("unexpected error: %s, for test: %v", err, test)
 			}
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestEmulationForwardCompatibleResourceConfig(t=%v): %v", t, err)
 				return
 			}
 
@@ -731,6 +740,7 @@ func TestEmulationForwardCompatibleResourceConfig(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestEmulationForwardCompatibleResourceConfig(t=%v)", t)
 }
 
 func newFakeAPIResourceConfigSource() *serverstore.ResourceConfig {
@@ -755,6 +765,7 @@ func newFakeAPIResourceConfigSource() *serverstore.ResourceConfig {
 
 // apiResourcesToCheck are the apis we use in this set of unit tests.  They will be check for enable/disable status
 func apiResourcesToCheck() []schema.GroupVersionResource {
+	logritelog.Default().Printf(">>> Entering apiResourcesToCheck()")
 	return []schema.GroupVersionResource{
 		extensionsapiv1beta1.SchemeGroupVersion.WithResource("ingresses"),
 		extensionsapiv1beta1.SchemeGroupVersion.WithResource("deployments"),
@@ -766,6 +777,7 @@ func apiResourcesToCheck() []schema.GroupVersionResource {
 }
 
 func defaultFakeEnabledResources() map[schema.GroupVersionResource]bool {
+	logritelog.Default().Printf(">>> Entering defaultFakeEnabledResources()")
 	return map[schema.GroupVersionResource]bool{
 		extensionsapiv1beta1.SchemeGroupVersion.WithResource("ingresses"):   true,
 		extensionsapiv1beta1.SchemeGroupVersion.WithResource("deployments"): false,
@@ -777,6 +789,7 @@ func defaultFakeEnabledResources() map[schema.GroupVersionResource]bool {
 }
 
 func newFakeScheme(t *testing.T) *runtime.Scheme {
+	logritelog.Default().Printf(">>> Entering newFakeScheme(t=%v)", t)
 	ret := runtime.NewScheme()
 	require.NoError(t, apiv1.AddToScheme(ret))
 	require.NoError(t, appsv1.AddToScheme(ret))
@@ -785,10 +798,12 @@ func newFakeScheme(t *testing.T) *runtime.Scheme {
 	require.NoError(t, ret.SetVersionPriority(apiv1.SchemeGroupVersion))
 	require.NoError(t, ret.SetVersionPriority(extensionsapiv1beta1.SchemeGroupVersion))
 
+	logritelog.Default().Printf("<<< Exiting newFakeScheme(t=%v)", t)
 	return ret
 }
 
 func addTestGVs(t *testing.T, s *runtime.Scheme) {
+	logritelog.Default().Printf(">>> Entering addTestGVs(t=%v,s=%v)", t, s)
 	v1 := schema.GroupVersion{Group: "test", Version: "v1"}
 	v2alpha1 := schema.GroupVersion{Group: "test", Version: "v2alpha1"}
 	v2beta1 := schema.GroupVersion{Group: "test", Version: "v2beta1"}
@@ -803,4 +818,6 @@ func addTestGVs(t *testing.T, s *runtime.Scheme) {
 
 	require.NoError(t, runtimetesting.RegisterConversions(s))
 	require.NoError(t, s.SetVersionPriority(v2, v1, v2beta1, v2beta2))
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting addTestGVs(t=%v,s=%v)", t, s)
 }

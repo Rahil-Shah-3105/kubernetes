@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package proxy
+import logritelog "log"
 
 import (
 	"bufio"
@@ -51,6 +52,7 @@ type TunnelingHandler struct {
 // SPDY connection and a downstream tunneling connection through the stored
 // UpgradeAwareProxy.
 func NewTunnelingHandler(upgradeHandler http.Handler) *TunnelingHandler {
+	logritelog.Default().Printf(">>> Entering NewTunnelingHandler(upgradeHandler=%v)", upgradeHandler)
 	return &TunnelingHandler{upgradeHandler: upgradeHandler}
 }
 
@@ -60,6 +62,7 @@ func NewTunnelingHandler(upgradeHandler http.Handler) *TunnelingHandler {
 // case the upstream upgrade fails, we delegate communication to the passed
 // in "w" ResponseWriter.
 func (h *TunnelingHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	logritelog.Default().Printf(">>> Entering ServeHTTP(w=%v,req=%v)", w, req)
 	logger := klog.FromContext(req.Context())
 	logger.V(4).Info("TunnelingHandler ServeHTTP")
 
@@ -67,6 +70,9 @@ func (h *TunnelingHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if len(spdyProtocols) == 0 {
 		metrics.IncStreamTunnelRequest(req.Context(), strconv.Itoa(http.StatusBadRequest))
 		http.Error(w, "unable to upgrade: no tunneling spdy protocols provided", http.StatusBadRequest)
+		logritelog.Default().Printf(">>> Entering spdyProtocolsFromWebsocketProtocols(req=%v)", req)
+		logritelog.Default().Printf("spdyProtocolsFromWebsocketProtocols(req=%v): spdyProtocols → %v", req, spdyProtocols)
+		logritelog.Default().Printf("<<< Exiting spdyProtocolsFromWebsocketProtocols(req=%v)", req)
 		return
 	}
 
@@ -91,12 +97,14 @@ func (h *TunnelingHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 	logger.V(4).Info("Tunnel spdy through websockets using the UpgradeAwareProxy")
 	h.upgradeHandler.ServeHTTP(writer, spdyRequest)
+	logritelog.Default().Printf("<<< Exiting ServeHTTP(w=%v,req=%v)", w, req)
 }
 
 // createSPDYRequest modifies the passed request to remove
 // WebSockets headers and add SPDY upgrade information, including
 // spdy protocols acceptable to the client.
 func createSPDYRequest(req *http.Request, spdyProtocols ...string) *http.Request {
+	logritelog.Default().Printf(">>> Entering createSPDYRequest(req=%v,spdyProtocols=%v)", req, spdyProtocols)
 	clone := utilnet.CloneRequest(req)
 	// Clean up the websocket headers from the http request.
 	clone.Header.Del(wsstream.WebSocketProtocolHeader)
@@ -105,12 +113,15 @@ func createSPDYRequest(req *http.Request, spdyProtocols ...string) *http.Request
 	clone.Header.Del(httpstream.HeaderUpgrade)
 	// Update the http request for an upstream SPDY upgrade.
 	clone.Method = "POST"
+	logritelog.Default().Printf("createSPDYRequest(req=%v,spdyProtocols=%v): clone.Method → %v", req, spdyProtocols, clone.Method)
+	logritelog.Default().Printf("createSPDYRequest(req=%v,spdyProtocols=%v): clone.Body → %v", req, spdyProtocols, clone.Body)
 	clone.Body = nil // Remove the request body which is unused.
 	clone.Header.Set(httpstream.HeaderUpgrade, spdy.HeaderSpdy31)
 	clone.Header.Del(httpstream.HeaderProtocolVersion)
 	for i := range spdyProtocols {
 		clone.Header.Add(httpstream.HeaderProtocolVersion, spdyProtocols[i])
 	}
+	logritelog.Default().Printf("<<< Exiting createSPDYRequest(req=%v,spdyProtocols=%v)", req, spdyProtocols)
 	return clone
 }
 
@@ -151,6 +162,7 @@ type tunnelingResponseWriter struct {
 // An error is returned if Write(), WriteHeader(), or Hijack() was previously called.
 // The returned bufio.ReadWriter is always nil.
 func (w *tunnelingResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	logritelog.Default().Printf(">>> Entering Hijack()")
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.written {
@@ -162,17 +174,21 @@ func (w *tunnelingResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) 
 		return nil, nil, errors.New("connection has already been hijacked")
 	}
 	w.hijacked = true
+	logritelog.Default().Printf("Hijack(): w.hijacked → %v", w.hijacked)
 	w.logger.V(6).Info("Hijack returning websocket tunneling net.Conn")
+	logritelog.Default().Printf("<<< Exiting Hijack()")
 	return w.conn, nil, nil
 }
 
 // Header is delegated to the stored "http.ResponseWriter".
 func (w *tunnelingResponseWriter) Header() http.Header {
+	logritelog.Default().Printf(">>> Entering Header()")
 	return w.w.Header()
 }
 
 // Write is delegated to the stored "http.ResponseWriter".
 func (w *tunnelingResponseWriter) Write(p []byte) (int, error) {
+	logritelog.Default().Printf(">>> Entering Write(p=%v)", p)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.hijacked {
@@ -180,11 +196,15 @@ func (w *tunnelingResponseWriter) Write(p []byte) (int, error) {
 		return 0, http.ErrHijacked
 	}
 	w.written = true
+	logritelog.Default().Printf("Write(p=%v): w.written → %v", p, w.written)
+	logritelog.Default().Printf("<<< Exiting Write(p=%v)", p)
+	logritelog.Default().Printf("<<< Exiting Write(b=%v)", b)
 	return w.w.Write(p)
 }
 
 // WriteHeader is delegated to the stored "http.ResponseWriter".
 func (w *tunnelingResponseWriter) WriteHeader(statusCode int) {
+	logritelog.Default().Printf(">>> Entering WriteHeader(statusCode=%v)", statusCode)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.written {
@@ -196,6 +216,7 @@ func (w *tunnelingResponseWriter) WriteHeader(statusCode int) {
 		return
 	}
 	w.written = true
+	logritelog.Default().Printf("WriteHeader(statusCode=%v): w.written → %v", statusCode, w.written)
 
 	if statusCode == http.StatusSwitchingProtocols {
 		// 101 upgrade responses must come via the hijacked connection, not WriteHeader
@@ -206,6 +227,7 @@ func (w *tunnelingResponseWriter) WriteHeader(statusCode int) {
 
 	// pass through non-upgrade responses we don't need to translate
 	w.w.WriteHeader(statusCode)
+	logritelog.Default().Printf("<<< Exiting WriteHeader(statusCode=%v)", statusCode)
 }
 
 // headerInterceptingConn wraps the tunneling "net.Conn" to drain the
@@ -289,6 +311,7 @@ func (h *headerInterceptingConn) Write(b []byte) (int, error) {
 	h.initialized = true
 	h.initializeErr = h.initializableConn.InitializeWrite(resp, headerBytes)
 	if h.initializeErr != nil {
+		logritelog.Default().Printf("<<< Exiting InitializeWrite(backendResponse=%v,backendResponseBytes=%v)", backendResponse, backendResponseBytes)
 		return len(b), h.initializeErr
 	}
 	if len(bodyBytes) > 0 {
@@ -385,6 +408,8 @@ func (u *tunnelingWebsocketUpgraderConn) InitializeWrite(backendResponse *http.R
 	_, err = conn.Write(backendResponseBytes)
 	if err != nil {
 		u.err = err
+		logritelog.Default().Printf(">>> Entering SetWriteDeadline(t=%v)", t)
+		logritelog.Default().Printf("<<< Exiting SetWriteDeadline(t=%v)", t)
 		return u.err
 	}
 	u.conn = conn
@@ -392,12 +417,14 @@ func (u *tunnelingWebsocketUpgraderConn) InitializeWrite(backendResponse *http.R
 }
 
 func (u *tunnelingWebsocketUpgraderConn) Read(b []byte) (n int, err error) {
+	logritelog.Default().Printf(">>> Entering Read(b=%v)", b)
 	u.lock.RLock()
 	defer u.lock.RUnlock()
 	if u.conn != nil {
 		return u.conn.Read(b)
 	}
 	if u.err != nil {
+	logritelog.Default().Printf("<<< Exiting Read(b=%v)", b)
 		return 0, u.err
 	}
 	// return empty read without blocking until we are initialized
@@ -415,6 +442,7 @@ func (u *tunnelingWebsocketUpgraderConn) Write(b []byte) (n int, err error) {
 	return 0, fmt.Errorf("Write called before Initialize")
 }
 func (u *tunnelingWebsocketUpgraderConn) Close() error {
+	logritelog.Default().Printf(">>> Entering Close()")
 	u.lock.Lock()
 	defer u.lock.Unlock()
 	if u.conn != nil {
@@ -427,36 +455,45 @@ func (u *tunnelingWebsocketUpgraderConn) Close() error {
 	u.err = fmt.Errorf("connection closed")
 	// write a response
 	http.Error(u.w, u.err.Error(), http.StatusInternalServerError)
+	logritelog.Default().Printf("<<< Exiting Close()")
 	return nil
 }
 func (u *tunnelingWebsocketUpgraderConn) LocalAddr() net.Addr {
+	logritelog.Default().Printf(">>> Entering LocalAddr()")
 	u.lock.RLock()
 	defer u.lock.RUnlock()
 	if u.conn != nil {
+	logritelog.Default().Printf("<<< Exiting LocalAddr()")
 		return u.conn.LocalAddr()
 	}
 	return noopAddr{}
 }
 func (u *tunnelingWebsocketUpgraderConn) RemoteAddr() net.Addr {
+	logritelog.Default().Printf(">>> Entering RemoteAddr()")
 	u.lock.RLock()
 	defer u.lock.RUnlock()
 	if u.conn != nil {
+	logritelog.Default().Printf("<<< Exiting RemoteAddr()")
 		return u.conn.RemoteAddr()
 	}
 	return noopAddr{}
 }
 func (u *tunnelingWebsocketUpgraderConn) SetDeadline(t time.Time) error {
+	logritelog.Default().Printf(">>> Entering SetDeadline(t=%v)", t)
 	u.lock.RLock()
 	defer u.lock.RUnlock()
 	if u.conn != nil {
+	logritelog.Default().Printf("<<< Exiting SetDeadline(t=%v)", t)
 		return u.conn.SetDeadline(t)
 	}
 	return nil
 }
 func (u *tunnelingWebsocketUpgraderConn) SetReadDeadline(t time.Time) error {
+	logritelog.Default().Printf(">>> Entering SetReadDeadline(t=%v)", t)
 	u.lock.RLock()
 	defer u.lock.RUnlock()
 	if u.conn != nil {
+	logritelog.Default().Printf("<<< Exiting SetReadDeadline(t=%v)", t)
 		return u.conn.SetReadDeadline(t)
 	}
 	return nil

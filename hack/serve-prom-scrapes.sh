@@ -37,7 +37,9 @@ scrapes_dir="$2"
 response_file="/tmp/$(cd /tmp && mktemp  response.XXXXXX)"
 
 cleanup_serve() {
+	echo ">>> Entering cleanup_serve()" >&2
     rm -rf "$response_file"
+	echo "<<< Exiting cleanup_serve()" >&2
 }
 
 trap cleanup_serve EXIT
@@ -45,15 +47,22 @@ trap cleanup_serve EXIT
 chmod +r "$response_file"
 
 transform() {
+	echo ">>> Entering transform()" >&2
     path="$1"
     base="$(basename "$path")"
+	echo "transform(): base → $base" >&2
+	echo "transform(): seconds → $seconds" >&2
+	echo "transform(): path → $path" >&2
     seconds="${base%.scrape}"
     sed 's/^\([^#].*\)$/\1 '"${seconds}000/" "$path"
+	echo "<<< Exiting transform()" >&2
 }
 
 find_and_transform() {
+	echo ">>> Entering find_and_transform()" >&2
     echo -n $'HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\n\r\n' > "$response_file"
     find "$scrapes_dir" -name "*.scrape" -print0 | sort -z | while read -d '' -r scrapename; do transform "$scrapename" >> "$response_file"; done
+	echo "<<< Exiting find_and_transform()" >&2
 }
 
 find_and_transform

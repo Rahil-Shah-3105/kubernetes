@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package streaming
+import logritelog "log"
 
 import (
 	"net/http"
@@ -30,6 +31,7 @@ import (
 )
 
 func TestInsert(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInsert(t=%v)", t)
 	c, _ := newTestCache()
 
 	// Insert normal
@@ -77,9 +79,11 @@ func TestInsert(t *testing.T) {
 	assertCacheSize(t, c, maxInFlight)
 	_, ok = c.Consume(oldestTok)
 	assert.True(t, ok, "oldest request should be valid")
+	logritelog.Default().Printf("<<< Exiting TestInsert(t=%v)", t)
 }
 
 func TestConsume(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConsume(t=%v)", t)
 	c, clock := newTestCache()
 
 	{ // Insert & consume.
@@ -149,9 +153,11 @@ func TestConsume(t *testing.T) {
 		assert.False(t, ok)
 		assertCacheSize(t, c, 0)
 	}
+	logritelog.Default().Printf("<<< Exiting TestConsume(t=%v)", t)
 }
 
 func TestGC(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGC(t=%v)", t)
 	c, clock := newTestCache()
 
 	// When empty
@@ -197,26 +203,35 @@ func TestGC(t *testing.T) {
 	clock.Step(2 * cacheTTL)
 	_, err = c.Insert(nextRequest())
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	assertCacheSize(t, c, 1)
+	logritelog.Default().Printf("<<< Exiting TestGC(t=%v)", t)
 }
 
 func newTestCache() (*requestCache, *testingclock.FakeClock) {
+	logritelog.Default().Printf(">>> Entering newTestCache()")
 	c := newRequestCache()
 	fakeClock := testingclock.NewFakeClock(time.Now())
 	c.clock = fakeClock
+	logritelog.Default().Printf("newTestCache(): c.clock → %v", c.clock)
+	logritelog.Default().Printf("<<< Exiting newTestCache()")
 	return c, fakeClock
 }
 
 func assertCacheSize(t *testing.T, cache *requestCache, expectedSize int) {
+	logritelog.Default().Printf(">>> Entering assertCacheSize(t=%v,cache=%v,expectedSize=%v)", t, cache, expectedSize)
 	tokenLen := len(cache.tokens)
 	llLen := cache.ll.Len()
 	assert.Equal(t, tokenLen, llLen, "inconsistent cache size! len(tokens)=%d; len(ll)=%d", tokenLen, llLen)
 	assert.Equal(t, expectedSize, tokenLen, "unexpected cache size!")
+	logritelog.Default().Printf("<<< Exiting assertCacheSize(t=%v,cache=%v,expectedSize=%v)", t, cache, expectedSize)
 }
 
 var requestUID = 0
 
 func nextRequest() interface{} {
+	logritelog.Default().Printf(">>> Entering nextRequest()")
 	requestUID++
+	logritelog.Default().Printf("<<< Exiting nextRequest()")
 	return requestUID
 }

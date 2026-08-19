@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package util
+import logritelog "log"
 
 import (
 	"fmt"
@@ -29,6 +30,7 @@ import (
 )
 
 func TestGetAddressAndDialer(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestGetAddressAndDialer(t=%v)", t)
 
 	// Compare dialer function by pointer
 	tcpDialPointer := reflect.ValueOf(tcpDial).Pointer()
@@ -110,6 +112,7 @@ func TestGetAddressAndDialer(t *testing.T) {
 }
 
 func TestParseEndpoint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseEndpoint(t=%v)", t)
 	tests := []struct {
 		endpoint         string
 		expectedError    bool
@@ -170,6 +173,8 @@ func TestParseEndpoint(t *testing.T) {
 			continue
 		}
 		require.Nil(t, err, "Expect no error during parsing %q", test.endpoint)
+		ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		assert.Equal(t, test.expectedAddr, addr)
 	}
+	logritelog.Default().Printf("<<< Exiting TestParseEndpoint(t=%v)", t)
 }

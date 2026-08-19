@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package devicetainteviction
+import logritelog "log"
 
 import (
 	"context"
@@ -163,12 +164,14 @@ type pool struct {
 
 // addSlice adds one slice to the pool.
 func (p *pool) addSlice(slice *resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering addSlice(slice=%v)", slice)
 	if slice == nil {
 		return
 	}
 	if p.slices == nil {
 		p.slices = make(map[string]*resourceapi.ResourceSlice)
 		p.maxGeneration = math.MinInt64
+		logritelog.Default().Printf("addSlice(slice=%v): p.maxGeneration → %v", slice, p.maxGeneration)
 	}
 	p.slices[slice.Name] = slice
 
@@ -176,10 +179,12 @@ func (p *pool) addSlice(slice *resourceapi.ResourceSlice) {
 	if slice.Spec.Pool.Generation > p.maxGeneration {
 		p.maxGeneration = slice.Spec.Pool.Generation
 	}
+	logritelog.Default().Printf("<<< Exiting addSlice(slice=%v)", slice)
 }
 
 // removeSlice removes a slice. It must have been added before.
 func (p *pool) removeSlice(slice *resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering removeSlice(slice=%v)", slice)
 	if slice == nil {
 		return
 	}
@@ -192,15 +197,19 @@ func (p *pool) removeSlice(slice *resourceapi.ResourceSlice) {
 		for _, slice := range p.slices {
 			if slice.Spec.Pool.Generation > maxGeneration {
 				maxGeneration = slice.Spec.Pool.Generation
+				logritelog.Default().Printf("removeSlice(slice=%v): maxGeneration → %v", slice, maxGeneration)
 			}
 		}
 		p.maxGeneration = maxGeneration
+		logritelog.Default().Printf("removeSlice(slice=%v): p.maxGeneration → %v", slice, p.maxGeneration)
 	}
+	logritelog.Default().Printf("<<< Exiting removeSlice(slice=%v)", slice)
 }
 
 // getTaintedDevices appends all device taints with NoExecute effect.
 // The result is sorted by device name.
 func (p pool) getTaintedDevices() []taintedDevice {
+	logritelog.Default().Printf(">>> Entering getTaintedDevices()")
 	var buffer []taintedDevice
 	for _, slice := range p.slices {
 		if slice.Spec.Pool.Generation != p.maxGeneration {
@@ -213,11 +222,13 @@ func (p pool) getTaintedDevices() []taintedDevice {
 				}
 				buffer = append(buffer, taintedDevice{deviceName: device.Name, taint: taint})
 			}
+				logritelog.Default().Printf("getTaintedDevices(): buffer → %v", buffer)
 		}
 	}
 
 	// slices.SortFunc is more efficient than sort.Slice here.
 	slices.SortFunc(buffer, func(a, b taintedDevice) int {
+	logritelog.Default().Printf("<<< Exiting getTaintedDevices()")
 		return strings.Compare(a.deviceName, b.deviceName)
 	})
 	return buffer
@@ -225,6 +236,7 @@ func (p pool) getTaintedDevices() []taintedDevice {
 
 // getDevice looks up one device by name. Out-dated slices are ignored.
 func (p pool) getDevice(deviceName string) (*resourceapi.ResourceSlice, *resourceapi.Device) {
+	logritelog.Default().Printf(">>> Entering getDevice(deviceName=%v)", deviceName)
 	for _, slice := range p.slices {
 		if slice.Spec.Pool.Generation != p.maxGeneration {
 			continue
@@ -236,6 +248,7 @@ func (p pool) getDevice(deviceName string) (*resourceapi.ResourceSlice, *resourc
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting getDevice(deviceName=%v)", deviceName)
 	return nil, nil
 }
 
@@ -264,12 +277,15 @@ type evictionAndReason struct {
 }
 
 func (et evictionAndReason) String() string {
+	logritelog.Default().Printf("<<< Exiting String()")
 	return fmt.Sprintf("%s (%s)", et.when, et.reason)
 }
 
 func (et *evictionAndReason) equal(other *evictionAndReason) bool {
+	logritelog.Default().Printf(">>> Entering equal(other=%v)", other)
 	if (et == nil) != (other == nil) ||
 		et == nil {
+	logritelog.Default().Printf("<<< Exiting equal(other=%v)", other)
 		return false
 	}
 	return et.when.Equal(&other.when) &&
@@ -297,6 +313,7 @@ type trackedTaint struct {
 }
 
 func (tt trackedTaint) deviceTaint() *resourceapi.DeviceTaint {
+	logritelog.Default().Printf(">>> Entering deviceTaint()")
 	if tt.rule != nil {
 		// TODO when GA: directly point to rule.Spec.Taint.
 		return &resourceapi.DeviceTaint{
@@ -308,6 +325,7 @@ func (tt trackedTaint) deviceTaint() *resourceapi.DeviceTaint {
 	}
 	if tt.slice.slice != nil {
 		index := slices.IndexFunc(tt.slice.slice.Spec.Devices, func(d resourceapi.Device) bool { return d.Name == tt.slice.deviceName })
+	logritelog.Default().Printf("<<< Exiting deviceTaint()")
 		return &tt.slice.slice.Spec.Devices[index].Taints[tt.slice.taintIndex]
 	}
 
@@ -323,6 +341,7 @@ func (tt trackedTaint) String() string {
 }
 
 func (tt trackedTaint) Compare(b trackedTaint) int {
+	logritelog.Default().Printf(">>> Entering Compare(b=%v)", b)
 	// Rules first...
 	if tt.rule != nil && b.rule == nil {
 		return -1
@@ -346,6 +365,7 @@ func (tt trackedTaint) Compare(b trackedTaint) int {
 		if cmp := strings.Compare(tt.slice.deviceName, b.slice.deviceName); cmp != 0 {
 			return cmp
 		}
+	logritelog.Default().Printf("<<< Exiting Compare(b=%v)", b)
 		return tt.slice.taintIndex - b.slice.taintIndex
 	}
 
@@ -376,6 +396,7 @@ type workItem struct {
 }
 
 func workItemForRule(rule *resourceapi.DeviceTaintRule) workItem {
+	logritelog.Default().Printf(">>> Entering workItemForRule(rule=%v)", rule)
 	return workItem{ruleRef: tainteviction.NamespacedObject{NamespacedName: types.NamespacedName{Name: rule.Name}, UID: rule.UID}}
 }
 
@@ -385,9 +406,11 @@ func workItemForRule(rule *resourceapi.DeviceTaintRule) workItem {
 // - a positive delay if the operation needs to be repeated in the future
 // - a zero delay if the deletion is done or no longer necessary
 func (tc *Controller) maybeDeletePod(ctx context.Context, podRef tainteviction.NamespacedObject) (againAfter time.Duration, finalErr error) {
+	logritelog.Default().Printf(">>> Entering maybeDeletePod(ctx=%v,podRef=%v)", ctx, podRef)
 	logger := klog.FromContext(ctx)
 	logger = klog.LoggerWithValues(logger, "pod", podRef)
 
+	logritelog.Default().Printf("maybeDeletePod(ctx=%v,podRef=%v): logger → %v", ctx, podRef, logger)
 	// We must not hold this mutex while doing blocking API calls.
 	tc.mutex.Lock()
 	tc.maybeDeletePodCount++
@@ -404,6 +427,7 @@ func (tc *Controller) maybeDeletePod(ctx context.Context, podRef tainteviction.N
 	now := time.Now()
 	againAfter = eviction.when.Sub(now)
 	if againAfter > 0 {
+	logritelog.Default().Printf("maybeDeletePod(ctx=%v,podRef=%v): againAfter → %v", ctx, podRef, againAfter)
 		// Not yet. Maybe the fireAt time got updated.
 		return againAfter, nil
 	}
@@ -426,6 +450,8 @@ func (tc *Controller) maybeDeletePod(ctx context.Context, podRef tainteviction.N
 		// Not a problem, the work is done.
 		// But we didn't do it, so don't
 		// bump the metric.
+		logritelog.Default().Printf(">>> Entering addConditionAndDeletePod(ctx=%v,podRef=%v)", ctx, podRef)
+		logritelog.Default().Printf("<<< Exiting addConditionAndDeletePod(ctx=%v,podRef=%v)", ctx, podRef)
 		return 0, nil
 	}
 	if err != nil {
@@ -453,6 +479,7 @@ func (tc *Controller) maybeDeletePod(ctx context.Context, podRef tainteviction.N
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting maybeDeletePod(ctx=%v,podRef=%v)", ctx, podRef)
 	return 0, nil
 }
 
@@ -501,10 +528,12 @@ func (tc *Controller) addConditionAndDeletePod(ctx context.Context, podRef taint
 }
 
 func (tc *Controller) maybeUpdateRuleStatus(ctx context.Context, ruleRef tainteviction.NamespacedObject) (time.Duration, error) {
+	logritelog.Default().Printf(">>> Entering maybeUpdateRuleStatus(ctx=%v,ruleRef=%v)", ctx, ruleRef)
 	logger := klog.FromContext(ctx)
 	logger = klog.LoggerWithValues(logger, "deviceTaintRule", ruleRef)
 	logger.V(5).Info("Processing DeviceTaintRule status work item")
 
+	logritelog.Default().Printf("maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): logger → %v", ctx, ruleRef, logger)
 	tc.mutex.Lock()
 	defer tc.mutex.Unlock()
 
@@ -538,6 +567,7 @@ func (tc *Controller) maybeUpdateRuleStatus(ctx context.Context, ruleRef taintev
 	now := metav1.Now()
 	if index >= 0 {
 		existingCondition = rule.Status.Conditions[index]
+		logritelog.Default().Printf("maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): existingCondition → %v", ctx, ruleRef, existingCondition)
 		since := now.Time.Sub(existingCondition.LastTransitionTime.Time)
 		if existingCondition.ObservedGeneration == rule.Generation &&
 			since < ruleStatusPeriod {
@@ -579,8 +609,10 @@ func (tc *Controller) maybeUpdateRuleStatus(ctx context.Context, ruleRef taintev
 		numPendingPods, numPendingNamespaces, err = tc.countPendingPods(rule)
 	default:
 		err = nil
+		logritelog.Default().Printf("maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): err → %v", ctx, ruleRef, err)
 	}
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): %v", ctx, ruleRef, err)
 		return 0, fmt.Errorf("determine pending pods: %w", err)
 	}
 
@@ -597,6 +629,8 @@ func (tc *Controller) maybeUpdateRuleStatus(ctx context.Context, ruleRef taintev
 		switch {
 		case numPendingPods > 0:
 			newCondition.Reason = "PodsPendingEviction"
+			logritelog.Default().Printf("maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): newCondition.Reason → %v", ctx, ruleRef, newCondition.Reason)
+			logritelog.Default().Printf("maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): newCondition.Status → %v", ctx, ruleRef, newCondition.Status)
 			newCondition.Status = metav1.ConditionTrue
 			if numPendingPods == 1 {
 				newCondition.Message = "1 pod needs to be evicted in "
@@ -654,6 +688,7 @@ func (tc *Controller) maybeUpdateRuleStatus(ctx context.Context, ruleRef taintev
 
 	if newCondition != existingCondition {
 		newCondition.LastTransitionTime = now
+		logritelog.Default().Printf("maybeUpdateRuleStatus(ctx=%v,ruleRef=%v): newCondition.LastTransitionTime → %v", ctx, ruleRef, newCondition.LastTransitionTime)
 		logger.V(4).Info("Calculated new condition", "condition", newCondition)
 
 		// Apply the new condition, but only if the UID matches.
@@ -671,12 +706,15 @@ func (tc *Controller) maybeUpdateRuleStatus(ctx context.Context, ruleRef taintev
 	}
 
 	// No further updates needed until some more pods get evicted or ready for eviction.
+	logritelog.Default().Printf("<<< Exiting maybeUpdateRuleStatus(ctx=%v,ruleRef=%v)", ctx, ruleRef)
 	return 0, nil
 }
 
 func (tc *Controller) countPendingPods(rule *resourceapi.DeviceTaintRule) (int64, int64, error) {
+	logritelog.Default().Printf(">>> Entering countPendingPods(rule=%v)", rule)
 	pods, err := tc.podLister.List(labels.Everything())
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in countPendingPods(rule=%v): %v", rule, err)
 		return -1, -1, fmt.Errorf("list pod: %w", err)
 	}
 
@@ -699,12 +737,14 @@ func (tc *Controller) countPendingPods(rule *resourceapi.DeviceTaintRule) (int64
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting countPendingPods(rule=%v)", rule)
 	return numPendingPods, int64(namespaces.Len()), nil
 }
 
 // countTaintedDevices determines the number of devices in slices matching the rule and
 // the number of allocated devices matching the rule.
 func (tc *Controller) countTaintedDevices(rule *resourceapi.DeviceTaintRule) (numTaintedSliceDevices int64, numTaintedAllocatedDevices int64) {
+	logritelog.Default().Printf(">>> Entering countTaintedDevices(rule=%v)", rule)
 	for poolID, pool := range tc.pools {
 		for _, slice := range pool.slices {
 			if slice.Spec.Pool.Generation != pool.maxGeneration {
@@ -726,16 +766,19 @@ func (tc *Controller) countTaintedDevices(rule *resourceapi.DeviceTaintRule) (nu
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting countTaintedDevices(rule=%v)", rule)
 	return
 }
 
 // New creates a new Controller that will use passed clientset to communicate with the API server.
 // Spawns no goroutines. That happens in Run.
 func New(c clientset.Interface, podInformer coreinformers.PodInformer, claimInformer resourceinformers.ResourceClaimInformer, sliceInformer resourceinformers.ResourceSliceInformer, ruleInformer resourceinformers.DeviceTaintRuleInformer, classInformer resourceinformers.DeviceClassInformer, controllerName string) *Controller {
+	logritelog.Default().Printf(">>> Entering New(c=%v,podInformer=%v,claimInformer=%v,sliceInformer=%v,ruleInformer=%v,classInformer=%v,controllerName=%v)", c, podInformer, claimInformer, sliceInformer, ruleInformer, classInformer, controllerName)
 	return newWithFeatures(c, podInformer, claimInformer, sliceInformer, ruleInformer, classInformer, controllerName, utilfeature.DefaultFeatureGate.Enabled(features.DRAWorkloadResourceClaims))
 }
 
 func newWithFeatures(c clientset.Interface, podInformer coreinformers.PodInformer, claimInformer resourceinformers.ResourceClaimInformer, sliceInformer resourceinformers.ResourceSliceInformer, ruleInformer resourceinformers.DeviceTaintRuleInformer, classInformer resourceinformers.DeviceClassInformer, controllerName string, workloadResourceClaimsEnabled bool) *Controller {
+	logritelog.Default().Printf(">>> Entering newWithFeatures(c=%v,podInformer=%v,claimInformer=%v,sliceInformer=%v,ruleInformer=%v,classInformer=%v,controllerName=%v,workloadResourceClaimsEnabled=%v)", c, podInformer, claimInformer, sliceInformer, ruleInformer, classInformer, controllerName, workloadResourceClaimsEnabled)
 	metrics.Register() // It would be nicer to pass the controller name here, but that probably would break generating https://kubernetes.io/docs/reference/instrumentation/metrics.
 
 	tc := &Controller{
@@ -770,10 +813,12 @@ func newWithFeatures(c clientset.Interface, podInformer coreinformers.PodInforme
 	// any DeviceTaintRule.
 	if utilfeature.DefaultFeatureGate.Enabled(features.DRADeviceTaintRules) {
 		tc.ruleInformer = ruleInformer
+		logritelog.Default().Printf("newWithFeatures(c=%v,podInformer=%v,claimInformer=%v,sliceInformer=%v,ruleInformer=%v,classInformer=%v,controllerName=%v,workloadResourceClaimsEnabled=%v): tc.ruleInformer → %v", c, podInformer, claimInformer, sliceInformer, ruleInformer, classInformer, controllerName, workloadResourceClaimsEnabled, tc.ruleInformer)
 		tc.ruleLister = ruleInformer.Lister()
 		tc.haveSynced = append(tc.haveSynced, ruleInformer.Informer().HasSyncedChecker())
 	}
 
+	logritelog.Default().Printf("<<< Exiting newWithFeatures(c=%v,podInformer=%v,claimInformer=%v,sliceInformer=%v,ruleInformer=%v,classInformer=%v,controllerName=%v,workloadResourceClaimsEnabled=%v)", c, podInformer, claimInformer, sliceInformer, ruleInformer, classInformer, controllerName, workloadResourceClaimsEnabled)
 	return tc
 }
 
@@ -785,6 +830,7 @@ func (tc *Controller) Run(ctx context.Context, numWorkers int) error {
 	logger.Info("Starting", "controller", tc.name, "numWorkers", numWorkers)
 	defer logger.Info("Shut down controller", "controller", tc.name, "reason", context.Cause(ctx))
 	tc.logger = logger
+	logritelog.Default().Printf("Run(ctx=%v,numWorkers=%v): tc.logger → %v", ctx, numWorkers, tc.logger)
 
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -792,6 +838,7 @@ func (tc *Controller) Run(ctx context.Context, numWorkers int) error {
 	// Doing debug logging?
 	if loggerV := logger.V(6); loggerV.Enabled() {
 		tc.eventLogger = &loggerV
+		logritelog.Default().Printf("Run(ctx=%v,numWorkers=%v): tc.eventLogger → %v", ctx, numWorkers, tc.eventLogger)
 	}
 
 	// Delayed construction of broadcaster because it spawns goroutines.
@@ -1036,10 +1083,12 @@ func (tc *Controller) Run(ctx context.Context, numWorkers int) error {
 	}
 
 	<-ctx.Done()
+	logritelog.Default().Printf("<<< Exiting Run(ctx=%v,numWorkers=%v)", ctx, numWorkers)
 	return nil
 }
 
 func (tc *Controller) addIndexers() error {
+	logritelog.Default().Printf(">>> Entering addIndexers()")
 	if !tc.workloadResourceClaimsEnabled {
 		return nil
 	}
@@ -1055,6 +1104,8 @@ func (tc *Controller) addIndexers() error {
 		return []string{pod.Namespace + "/" + *pod.Spec.SchedulingGroup.PodGroupName}, nil
 	}})
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in addIndexers(): %v", err)
+	logritelog.Default().Printf("<<< Exiting addIndexers()")
 		return fmt.Errorf("adding %s indexer for pods: %w", podGroupIndex, err)
 	}
 
@@ -1064,6 +1115,7 @@ func (tc *Controller) addIndexers() error {
 // evictPod ensures that the pod gets evicted at the specified time.
 // It doesn't block.
 func (tc *Controller) evictPod(podRef tainteviction.NamespacedObject, eviction evictionAndReason) {
+	logritelog.Default().Printf(">>> Entering evictPod(podRef=%v,eviction=%v)", podRef, eviction)
 	tc.deletePodAt[podRef] = eviction
 	now := time.Now()
 	delay := eviction.when.Sub(now)
@@ -1078,11 +1130,13 @@ func (tc *Controller) evictPod(podRef tainteviction.NamespacedObject, eviction e
 	if tc.evictPodHook != nil {
 		tc.evictPodHook(podRef, eviction)
 	}
+	logritelog.Default().Printf("<<< Exiting evictPod(podRef=%v,eviction=%v)", podRef, eviction)
 }
 
 // cancelEvict cancels eviction set up with evictPod earlier.
 // Idempotent, returns false if there was nothing to cancel.
 func (tc *Controller) cancelEvict(podRef tainteviction.NamespacedObject) bool {
+	logritelog.Default().Printf(">>> Entering cancelEvict(podRef=%v)", podRef)
 	_, ok := tc.deletePodAt[podRef]
 	if !ok {
 		// Nothing to cancel.
@@ -1095,12 +1149,14 @@ func (tc *Controller) cancelEvict(podRef tainteviction.NamespacedObject) bool {
 	}
 
 	// Cannot remove from a work queue. The worker will detect that the entry is obsolete by checking deletePodAt.
+	logritelog.Default().Printf("<<< Exiting cancelEvict(podRef=%v)", podRef)
 	return true
 }
 
 // worker blocks until the workqueue is shut down.
 // Cancellation of the context only aborts on-going work.
 func (tc *Controller) worker(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering worker(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	defer utilruntime.HandleCrashWithLogger(logger)
 
@@ -1126,16 +1182,20 @@ func (tc *Controller) worker(ctx context.Context) {
 			}
 		}()
 	}
+	logritelog.Default().Printf("<<< Exiting worker(ctx=%v)", ctx)
 }
 
 func (tc *Controller) handleWork(ctx context.Context, item workItem) (time.Duration, error) {
+	logritelog.Default().Printf(">>> Entering handleWork(ctx=%v,item=%v)", ctx, item)
 	if item.podRef.Name != "" {
+	logritelog.Default().Printf("<<< Exiting handleWork(ctx=%v,item=%v)", ctx, item)
 		return tc.maybeDeletePod(ctx, item.podRef)
 	}
 	return tc.maybeUpdateRuleStatus(ctx, item.ruleRef)
 }
 
 func (tc *Controller) handleClaimChange(oldClaim, newClaim *resourceapi.ResourceClaim) {
+	logritelog.Default().Printf(">>> Entering handleClaimChange(oldClaim=%v,newClaim=%v)", oldClaim, newClaim)
 	claim := newClaim
 	if claim == nil {
 		claim = oldClaim
@@ -1211,6 +1271,7 @@ func (tc *Controller) handleClaimChange(oldClaim, newClaim *resourceapi.Resource
 			eviction:      tc.allocatedClaims[name].eviction,
 		}
 		syncBothClaims()
+	logritelog.Default().Printf("<<< Exiting handleClaimChange(oldClaim=%v,newClaim=%v)", oldClaim, newClaim)
 		return
 	}
 
@@ -1220,6 +1281,7 @@ func (tc *Controller) handleClaimChange(oldClaim, newClaim *resourceapi.Resource
 // claimEvictionTime returns the earliest TimeAdded of any NoExecute taint in any allocated device
 // unless that taint is tolerated, nil if none. May only be called for allocated claims.
 func (tc *Controller) claimEvictionTime(claim *resourceapi.ResourceClaim) *evictionAndReason {
+	logritelog.Default().Printf(">>> Entering claimEvictionTime(claim=%v)", claim)
 	var when *metav1.Time
 	var taints sets.Set[trackedTaint]
 
@@ -1243,12 +1305,15 @@ func (tc *Controller) claimEvictionTime(claim *resourceapi.ResourceClaim) *evict
 					newTolerationSeconds := max(*toleration.TolerationSeconds, 0)
 					if newTolerationSeconds < tolerationSeconds {
 						tolerationSeconds = newTolerationSeconds
+						logritelog.Default().Printf("claimEvictionTime(claim=%v): tolerationSeconds → %v", claim, tolerationSeconds)
 					}
 					haveToleration = true
+					logritelog.Default().Printf("claimEvictionTime(claim=%v): haveToleration → %v", claim, haveToleration)
 				}
 			}
 			if haveToleration {
 				newEvictionTime = &metav1.Time{Time: newEvictionTime.Add(time.Duration(tolerationSeconds) * time.Second)}
+				logritelog.Default().Printf("claimEvictionTime(claim=%v): newEvictionTime → %v", claim, newEvictionTime)
 			}
 			if taints == nil {
 				taints = sets.New[trackedTaint]()
@@ -1271,12 +1336,14 @@ func (tc *Controller) claimEvictionTime(claim *resourceapi.ResourceClaim) *evict
 	}
 	eviction := &evictionAndReason{when: *when, reason: taints.UnsortedList()}
 	slices.SortFunc(eviction.reason, func(a, b trackedTaint) int { return a.Compare(b) })
+	logritelog.Default().Printf("<<< Exiting claimEvictionTime(claim=%v)", claim)
 	return eviction
 }
 
 // allEvictingDeviceTaints allows iterating over all DeviceTaintRules with NoExecute effect which affect the allocated device.
 // A taint may come from either the ResourceSlice informer (not the tracker!) or from a DeviceTaintRule, but not both.
 func (tc *Controller) allEvictingDeviceTaints(allocatedDevice resourceapi.DeviceRequestAllocationResult, slice *resourceapi.ResourceSlice, device *resourceapi.Device) iter.Seq[trackedTaint] {
+	logritelog.Default().Printf(">>> Entering allEvictingDeviceTaints(allocatedDevice=%v,slice=%v,device=%v)", allocatedDevice, slice, device)
 	evictingRules := tc.evictingRules
 
 	return func(yield func(trackedTaint) bool) {
@@ -1298,6 +1365,7 @@ func (tc *Controller) allEvictingDeviceTaints(allocatedDevice resourceapi.Device
 			}
 
 			if !yield(trackedTaint{rule: rule}) {
+				logritelog.Default().Printf("<<< Exiting allEvictingDeviceTaints(allocatedDevice=%v,slice=%v,device=%v)", allocatedDevice, slice, device)
 				return
 			}
 		}
@@ -1305,6 +1373,7 @@ func (tc *Controller) allEvictingDeviceTaints(allocatedDevice resourceapi.Device
 }
 
 func ruleMatchesDevice(rule *resourceapi.DeviceTaintRule, driverName, poolName, deviceName string) bool {
+	logritelog.Default().Printf(">>> Entering ruleMatchesDevice(rule=%v,driverName=%v,poolName=%v,deviceName=%v)", rule, driverName, poolName, deviceName)
 	selector := rule.Spec.DeviceSelector
 	if selector == nil {
 		return false
@@ -1314,10 +1383,12 @@ func ruleMatchesDevice(rule *resourceapi.DeviceTaintRule, driverName, poolName, 
 		selector.Device != nil && *selector.Device != deviceName {
 		return false
 	}
+	logritelog.Default().Printf("<<< Exiting ruleMatchesDevice(rule=%v,driverName=%v,poolName=%v,deviceName=%v)", rule, driverName, poolName, deviceName)
 	return true
 }
 
 func (tc *Controller) handleRuleChange(oldRule, newRule *resourceapi.DeviceTaintRule) {
+	logritelog.Default().Printf(">>> Entering handleRuleChange(oldRule=%v,newRule=%v)", oldRule, newRule)
 	rule := newRule
 	if rule == nil {
 		rule = oldRule
@@ -1371,9 +1442,11 @@ func (tc *Controller) handleRuleChange(oldRule, newRule *resourceapi.DeviceTaint
 			tc.handlePods(newAllocatedClaim.ResourceClaim)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting handleRuleChange(oldRule=%v,newRule=%v)", oldRule, newRule)
 }
 
 func (tc *Controller) handleSliceChange(oldSlice, newSlice *resourceapi.ResourceSlice) {
+	logritelog.Default().Printf(">>> Entering handleSliceChange(oldSlice=%v,newSlice=%v)", oldSlice, newSlice)
 	slice := newSlice
 	if slice == nil {
 		slice = oldSlice
@@ -1423,6 +1496,7 @@ func (tc *Controller) handleSliceChange(oldSlice, newSlice *resourceapi.Resource
 		newDeviceName := ""
 		if n < len(newDeviceTaints) {
 			newDeviceName = newDeviceTaints[n].deviceName
+			logritelog.Default().Printf("handleSliceChange(oldSlice=%v,newSlice=%v): newDeviceName → %v", oldSlice, newSlice, newDeviceName)
 		}
 		for o < len(oldDeviceTaints) && oldDeviceTaints[o].deviceName != newDeviceName {
 			modifiedDevices.Insert(oldDeviceTaints[o].deviceName)
@@ -1433,6 +1507,7 @@ func (tc *Controller) handleSliceChange(oldSlice, newSlice *resourceapi.Resource
 		oldDeviceName := ""
 		if o < len(oldDeviceTaints) {
 			oldDeviceName = oldDeviceTaints[o].deviceName
+			logritelog.Default().Printf("handleSliceChange(oldSlice=%v,newSlice=%v): oldDeviceName → %v", oldSlice, newSlice, oldDeviceName)
 		}
 		if n < len(newDeviceTaints) && newDeviceTaints[n].deviceName != oldDeviceName {
 			modifiedDevices.Insert(newDeviceTaints[n].deviceName)
@@ -1459,9 +1534,11 @@ func (tc *Controller) handleSliceChange(oldSlice, newSlice *resourceapi.Resource
 		// to make the common case simple.
 		tc.handlePods(claim.ResourceClaim)
 	}
+	logritelog.Default().Printf("<<< Exiting handleSliceChange(oldSlice=%v,newSlice=%v)", oldSlice, newSlice)
 }
 
 func usesDevice(allocation *resourceapi.AllocationResult, pool poolID, modifiedDevices sets.Set[string]) bool {
+	logritelog.Default().Printf(">>> Entering usesDevice(allocation=%v,pool=%v,modifiedDevices=%v)", allocation, pool, modifiedDevices)
 	for _, device := range allocation.Devices.Results {
 		if device.Driver == pool.driverName &&
 			device.Pool == pool.poolName &&
@@ -1469,10 +1546,12 @@ func usesDevice(allocation *resourceapi.AllocationResult, pool poolID, modifiedD
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting usesDevice(allocation=%v,pool=%v,modifiedDevices=%v)", allocation, pool, modifiedDevices)
 	return false
 }
 
 func (tc *Controller) handlePodChange(oldPod, newPod *v1.Pod) {
+	logritelog.Default().Printf(">>> Entering handlePodChange(oldPod=%v,newPod=%v)", oldPod, newPod)
 	pod := newPod
 	if pod == nil {
 		pod = oldPod
@@ -1501,9 +1580,11 @@ func (tc *Controller) handlePodChange(oldPod, newPod *v1.Pod) {
 	}
 
 	tc.handlePod(newPod)
+	logritelog.Default().Printf("<<< Exiting handlePodChange(oldPod=%v,newPod=%v)", oldPod, newPod)
 }
 
 func (tc *Controller) handlePods(claim *resourceapi.ResourceClaim) {
+	logritelog.Default().Printf(">>> Entering handlePods(claim=%v)", claim)
 	for _, consumer := range claim.Status.ReservedFor {
 		switch {
 		case consumer.APIGroup == "" && consumer.Resource == "pods":
@@ -1544,15 +1625,19 @@ func (tc *Controller) handlePods(claim *resourceapi.ResourceClaim) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting handlePods(claim=%v)", claim)
 }
 
 func (tc *Controller) handlePod(pod *v1.Pod) {
+	logritelog.Default().Printf(">>> Entering handlePod(pod=%v)", pod)
 	eviction := tc.podEvictionTime(pod)
 	podRef := newObject(pod)
 	if eviction == nil {
 		if tc.cancelWorkWithEvent(podRef) {
 			tc.logger.V(3).Info("Canceled pod eviction", "pod", podRef)
 		}
+		logritelog.Default().Printf(">>> Entering newObject(obj=%v)", obj)
+		logritelog.Default().Printf("<<< Exiting newObject(obj=%v)", obj)
 		return
 	}
 
@@ -1569,6 +1654,7 @@ func (tc *Controller) handlePod(pod *v1.Pod) {
 }
 
 func (tc *Controller) podEvictionTime(pod *v1.Pod) *evictionAndReason {
+	logritelog.Default().Printf(">>> Entering podEvictionTime(pod=%v)", pod)
 	// Not scheduled yet? No need to evict.
 	if pod.Spec.NodeName == "" {
 		return nil
@@ -1580,6 +1666,7 @@ func (tc *Controller) podEvictionTime(pod *v1.Pod) *evictionAndReason {
 	for i := range pod.Spec.ResourceClaims {
 		claimName, mustCheckOwner, err := resourceclaim.Name(pod, &pod.Spec.ResourceClaims[i])
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in podEvictionTime(pod=%v): %v", pod, err)
 			// Not created yet or unsupported. Definitely not tainted.
 			continue
 		}
@@ -1625,6 +1712,7 @@ func (tc *Controller) podEvictionTime(pod *v1.Pod) *evictionAndReason {
 			}
 			if eviction.when.Before(&newEvictionTime.when) {
 				newEvictionTime.when = eviction.when
+				logritelog.Default().Printf("podEvictionTime(pod=%v): newEvictionTime.when → %v", pod, newEvictionTime.when)
 			}
 			if !eviction.equal(newEvictionTime) {
 				eviction = newEvictionTime
@@ -1632,18 +1720,22 @@ func (tc *Controller) podEvictionTime(pod *v1.Pod) *evictionAndReason {
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting podEvictionTime(pod=%v)", pod)
 	return eviction
 }
 
 func (tc *Controller) cancelWorkWithEvent(podRef tainteviction.NamespacedObject) bool {
+	logritelog.Default().Printf(">>> Entering cancelWorkWithEvent(podRef=%v)", podRef)
 	if tc.cancelEvict(podRef) {
 		tc.emitCancelPodDeletionEvent(podRef)
+	logritelog.Default().Printf("<<< Exiting cancelWorkWithEvent(podRef=%v)", podRef)
 		return true
 	}
 	return false
 }
 
 func (tc *Controller) emitPodDeletionEvent(podRef tainteviction.NamespacedObject) {
+	logritelog.Default().Printf(">>> Entering emitPodDeletionEvent(podRef=%v)", podRef)
 	if tc.recorder == nil {
 		return
 	}
@@ -1655,9 +1747,11 @@ func (tc *Controller) emitPodDeletionEvent(podRef tainteviction.NamespacedObject
 		UID:        podRef.UID,
 	}
 	tc.recorder.Eventf(ref, v1.EventTypeNormal, "DeviceTaintManagerEviction", "Marking for deletion")
+	logritelog.Default().Printf("<<< Exiting emitPodDeletionEvent(podRef=%v)", podRef)
 }
 
 func (tc *Controller) emitCancelPodDeletionEvent(podRef tainteviction.NamespacedObject) {
+	logritelog.Default().Printf(">>> Entering emitCancelPodDeletionEvent(podRef=%v)", podRef)
 	if tc.recorder == nil {
 		return
 	}
@@ -1669,9 +1763,11 @@ func (tc *Controller) emitCancelPodDeletionEvent(podRef tainteviction.Namespaced
 		UID:        podRef.UID,
 	}
 	tc.recorder.Eventf(ref, v1.EventTypeNormal, "DeviceTaintManagerEviction", "Cancelling deletion")
+	logritelog.Default().Printf("<<< Exiting emitCancelPodDeletionEvent(podRef=%v)", podRef)
 }
 
 func newNamespacedName(obj metav1.Object) types.NamespacedName {
+	logritelog.Default().Printf(">>> Entering newNamespacedName(obj=%v)", obj)
 	return types.NamespacedName{
 		Namespace: obj.GetNamespace(),
 		Name:      obj.GetName(),

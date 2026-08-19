@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package state
+import logritelog "log"
 
 import (
 	"testing"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestStateMemory_EmptyDirVolumeLimits(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStateMemory_EmptyDirVolumeLimits(t=%v)", t)
 	logger := klog.TODO()
 	state := NewStateMemory(logger, PodResourceInfoMap{})
 
@@ -66,6 +68,7 @@ func TestStateMemory_EmptyDirVolumeLimits(t *testing.T) {
 	err = state.SetEmptyDirVolumeLimit(podUID, anotherVolName, &anotherLimit)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestStateMemory_EmptyDirVolumeLimits(t=%v): err → %v", t, err)
 	// Verify both volumes are present and correct
 	qty1, exists1 := state.GetEmptyDirVolumeLimit(podUID, volName)
 	assert.True(t, exists1)
@@ -74,4 +77,5 @@ func TestStateMemory_EmptyDirVolumeLimits(t *testing.T) {
 	qty2, exists2 := state.GetEmptyDirVolumeLimit(podUID, anotherVolName)
 	assert.True(t, exists2)
 	assert.True(t, anotherLimit.Equal(*qty2))
+	logritelog.Default().Printf("<<< Exiting TestStateMemory_EmptyDirVolumeLimits(t=%v)", t)
 }

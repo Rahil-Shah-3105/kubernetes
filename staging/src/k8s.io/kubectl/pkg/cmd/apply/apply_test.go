@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package apply
+import logritelog "log"
 
 import (
 	"bytes"
@@ -108,11 +109,15 @@ var (
 type OpenAPIV3ClientAlwaysPanic struct{}
 
 func (o *OpenAPIV3ClientAlwaysPanic) Paths() (map[string]openapiclient.GroupVersion, error) {
+	logritelog.Default().Printf(">>> Entering Paths()")
 	panic("Cannot get paths")
+	logritelog.Default().Printf("<<< Exiting Paths()")
 }
 
 func noopOpenAPIV3Patch(t *testing.T, f func(t *testing.T)) {
+	logritelog.Default().Printf(">>> Entering noopOpenAPIV3Patch(t=%v,f=%v)", t, f)
 	f(t)
+	logritelog.Default().Printf("<<< Exiting noopOpenAPIV3Patch(t=%v,f=%v)", t, f)
 }
 
 var applyFeatureToggles = []func(*testing.T, func(t *testing.T)){noopOpenAPIV3Patch}
@@ -123,6 +128,7 @@ type testOpenAPISchema struct {
 }
 
 func TestApplyExtraArgsFail(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyExtraArgsFail(t=%v)", t)
 	f := cmdtesting.NewTestFactory()
 	defer f.Cleanup()
 
@@ -131,9 +137,11 @@ func TestApplyExtraArgsFail(t *testing.T) {
 	flags.AddFlags(cmd)
 	_, err := flags.ToOptions(f, cmd, "kubectl", []string{"rc"})
 	require.EqualError(t, err, "Unexpected args: [rc]\nSee ' -h' for help and examples")
+	logritelog.Default().Printf("<<< Exiting TestApplyExtraArgsFail(t=%v)", t)
 }
 
 func TestAlphaEnablement(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAlphaEnablement(t=%v)", t)
 	alphas := map[cmdutil.FeatureGate]string{
 		cmdutil.ApplySet: "applyset",
 	}
@@ -151,11 +159,14 @@ func TestAlphaEnablement(t *testing.T) {
 			flags := NewApplyFlags(genericiooptions.NewTestIOStreamsDiscard())
 			flags.AddFlags(cmd)
 			require.NotNil(t, cmd.Flags().Lookup(flag), "flag %q should be registered with the %q feature enabled", flag, feature)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAlphaEnablement(t=%v)", t)
 }
 
 func TestApplyFlagValidation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyFlagValidation(t=%v)", t)
 	tests := []struct {
 		args         [][]string
 		enableAlphas []cmdutil.FeatureGate
@@ -273,6 +284,8 @@ func TestApplyFlagValidation(t *testing.T) {
 			f := cmdtesting.NewTestFactory()
 			defer f.Cleanup()
 			f.Client = &fake.RESTClient{}
+			logritelog.Default().Printf("TestApplyFlagValidation(t=%v): f.Client → %v", t, f.Client)
+			logritelog.Default().Printf("TestApplyFlagValidation(t=%v): f.UnstructuredClient → %v", t, f.UnstructuredClient)
 			f.UnstructuredClient = f.Client
 			cmdtesting.WithAlphaEnvs(test.enableAlphas, t, func(t *testing.T) {
 				cmd := &cobra.Command{}
@@ -300,6 +313,7 @@ func TestApplyFlagValidation(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyFlagValidation(t=%v)", t)
 }
 
 const (
@@ -327,6 +341,7 @@ const (
 )
 
 func readConfigMapList(t *testing.T, filename string) [][]byte {
+	logritelog.Default().Printf(">>> Entering readConfigMapList(t=%v,filename=%v)", t, filename)
 	data := readBytesFromFile(t, filename)
 	cmList := corev1.ConfigMapList{}
 	if err := runtime.DecodeInto(codec, data, &cmList); err != nil {
@@ -342,11 +357,14 @@ func readConfigMapList(t *testing.T, filename string) [][]byte {
 		}
 		listCmBytes = append(listCmBytes, cmBytes)
 	}
+		logritelog.Default().Printf("readConfigMapList(t=%v,filename=%v): listCmBytes → %v", t, filename, listCmBytes)
 
+	logritelog.Default().Printf("<<< Exiting readConfigMapList(t=%v,filename=%v)", t, filename)
 	return listCmBytes
 }
 
 func readBytesFromFile(t *testing.T, filename string) []byte {
+	logritelog.Default().Printf(">>> Entering readBytesFromFile(t=%v,filename=%v)", t, filename)
 	file, err := os.Open(filename)
 	if err != nil {
 		t.Fatal(err)
@@ -358,10 +376,12 @@ func readBytesFromFile(t *testing.T, filename string) []byte {
 		t.Fatal(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting readBytesFromFile(t=%v,filename=%v)", t, filename)
 	return data
 }
 
 func readReplicationController(t *testing.T, filenameRC string) (string, []byte) {
+	logritelog.Default().Printf(">>> Entering readReplicationController(t=%v,filenameRC=%v)", t, filenameRC)
 	rcObj := readReplicationControllerFromFile(t, filenameRC)
 	metaAccessor, err := meta.Accessor(rcObj)
 	if err != nil {
@@ -372,39 +392,47 @@ func readReplicationController(t *testing.T, filenameRC string) (string, []byte)
 		t.Fatal(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting readReplicationController(t=%v,filenameRC=%v)", t, filenameRC)
 	return metaAccessor.GetName(), rcBytes
 }
 
 func readReplicationControllerFromFile(t *testing.T, filename string) *corev1.ReplicationController {
+	logritelog.Default().Printf(">>> Entering readReplicationControllerFromFile(t=%v,filename=%v)", t, filename)
 	data := readBytesFromFile(t, filename)
 	rc := corev1.ReplicationController{}
 	if err := runtime.DecodeInto(codec, data, &rc); err != nil {
 		t.Fatal(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting readReplicationControllerFromFile(t=%v,filename=%v)", t, filename)
 	return &rc
 }
 
 func readUnstructuredFromFile(t *testing.T, filename string) *unstructured.Unstructured {
+	logritelog.Default().Printf(">>> Entering readUnstructuredFromFile(t=%v,filename=%v)", t, filename)
 	data := readBytesFromFile(t, filename)
 	unst := unstructured.Unstructured{}
 	if err := runtime.DecodeInto(codec, data, &unst); err != nil {
 		t.Fatal(err)
 	}
+	logritelog.Default().Printf("<<< Exiting readUnstructuredFromFile(t=%v,filename=%v)", t, filename)
 	return &unst
 }
 
 func readServiceFromFile(t *testing.T, filename string) *corev1.Service {
+	logritelog.Default().Printf(">>> Entering readServiceFromFile(t=%v,filename=%v)", t, filename)
 	data := readBytesFromFile(t, filename)
 	svc := corev1.Service{}
 	if err := runtime.DecodeInto(codec, data, &svc); err != nil {
 		t.Fatal(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting readServiceFromFile(t=%v,filename=%v)", t, filename)
 	return &svc
 }
 
 func annotateRuntimeObject(t *testing.T, originalObj, currentObj runtime.Object, kind string) (string, []byte) {
+	logritelog.Default().Printf(">>> Entering annotateRuntimeObject(t=%v,originalObj=%v,currentObj=%v,kind=%v)", t, originalObj, currentObj, kind)
 	originalAccessor, err := meta.Accessor(originalObj)
 	if err != nil {
 		t.Fatal(err)
@@ -440,28 +468,36 @@ func annotateRuntimeObject(t *testing.T, originalObj, currentObj runtime.Object,
 		t.Fatal(err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting annotateRuntimeObject(t=%v,originalObj=%v,currentObj=%v,kind=%v)", t, originalObj, currentObj, kind)
 	return currentAccessor.GetName(), current
 }
 
 func readAndAnnotateReplicationController(t *testing.T, filename string) (string, []byte) {
+	logritelog.Default().Printf(">>> Entering readAndAnnotateReplicationController(t=%v,filename=%v)", t, filename)
 	rc1 := readReplicationControllerFromFile(t, filename)
 	rc2 := readReplicationControllerFromFile(t, filename)
+	logritelog.Default().Printf("<<< Exiting readAndAnnotateReplicationController(t=%v,filename=%v)", t, filename)
 	return annotateRuntimeObject(t, rc1, rc2, "ReplicationController")
 }
 
 func readAndAnnotateService(t *testing.T, filename string) (string, []byte) {
+	logritelog.Default().Printf(">>> Entering readAndAnnotateService(t=%v,filename=%v)", t, filename)
 	svc1 := readServiceFromFile(t, filename)
 	svc2 := readServiceFromFile(t, filename)
+	logritelog.Default().Printf("<<< Exiting readAndAnnotateService(t=%v,filename=%v)", t, filename)
 	return annotateRuntimeObject(t, svc1, svc2, "Service")
 }
 
 func readAndAnnotateUnstructured(t *testing.T, filename string) (string, []byte) {
+	logritelog.Default().Printf(">>> Entering readAndAnnotateUnstructured(t=%v,filename=%v)", t, filename)
 	obj1 := readUnstructuredFromFile(t, filename)
 	obj2 := readUnstructuredFromFile(t, filename)
+	logritelog.Default().Printf("<<< Exiting readAndAnnotateUnstructured(t=%v,filename=%v)", t, filename)
 	return annotateRuntimeObject(t, obj1, obj2, "Widget")
 }
 
 func validatePatchApplication(t *testing.T, req *http.Request, patchType types.PatchType) {
+	logritelog.Default().Printf(">>> Entering validatePatchApplication(t=%v,req=%v,patchType=%v)", t, req, patchType)
 	if got, wanted := req.Header.Get("Content-Type"), string(patchType); got != wanted {
 		t.Fatalf("unexpected content-type expected: %s but actual %s\n", wanted, got)
 	}
@@ -485,9 +521,11 @@ func validatePatchApplication(t *testing.T, req *http.Request, patchType types.P
 	if deleteMe, ok := labelMap["DELETE_ME"]; !ok || deleteMe != nil {
 		t.Fatalf("patch does not remove deleted key: DELETE_ME:\n%s\n", patch)
 	}
+	logritelog.Default().Printf("<<< Exiting validatePatchApplication(t=%v,req=%v,patchType=%v)", t, req, patchType)
 }
 
 func walkMapPath(t *testing.T, start map[string]interface{}, path []string) map[string]interface{} {
+	logritelog.Default().Printf(">>> Entering walkMapPath(t=%v,start=%v,path=%v)", t, start, path)
 	finish := start
 	for i := 0; i < len(path); i++ {
 		var ok bool
@@ -497,10 +535,12 @@ func walkMapPath(t *testing.T, start map[string]interface{}, path []string) map[
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting walkMapPath(t=%v,start=%v,path=%v)", t, start, path)
 	return finish
 }
 
 func TestRunApplyPrintsValidObjectList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunApplyPrintsValidObjectList(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	configMapList := readConfigMapList(t, filenameCM)
 	pathCM := "/namespaces/test/configmaps"
@@ -521,6 +561,7 @@ func TestRunApplyPrintsValidObjectList(t *testing.T) {
 				case pathCM + "/test0":
 					body = io.NopCloser(bytes.NewReader(configMapList[0]))
 				case pathCM + "/test1":
+					logritelog.Default().Printf("TestRunApplyPrintsValidObjectList(t=%v): body → %v", t, body)
 					body = io.NopCloser(bytes.NewReader(configMapList[1]))
 				default:
 					t.Errorf("unexpected request to %s", p)
@@ -557,9 +598,11 @@ func TestRunApplyPrintsValidObjectList(t *testing.T) {
 	if !strings.Contains(string(cmList.Items[1].Raw), "key2") {
 		t.Fatalf("Did not get second ConfigMap at the second position")
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunApplyPrintsValidObjectList(t=%v)", t)
 }
 
 func TestRunApplyViewLastApplied(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunApplyViewLastApplied(t=%v)", t)
 	_, rcBytesWithConfig := readReplicationController(t, filenameRCLASTAPPLIED)
 	_, rcBytesWithArgs := readReplicationController(t, filenameRCLastAppliedArgs)
 	nameRC, rcBytes := readReplicationController(t, filenameRC)
@@ -693,9 +736,11 @@ func TestRunApplyViewLastApplied(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRunApplyViewLastApplied(t=%v)", t)
 }
 
 func TestApplyObjectWithoutAnnotation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyObjectWithoutAnnotation(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, rcBytes := readReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -721,6 +766,7 @@ func TestApplyObjectWithoutAnnotation(t *testing.T) {
 	}
 	tf.ClientConfigVal = cmdtesting.DefaultClientConfig()
 	tf.OpenAPIV3ClientFunc = FakeOpenAPISchema.OpenAPIV3ClientFunc
+	logritelog.Default().Printf("TestApplyObjectWithoutAnnotation(t=%v): tf.OpenAPIV3ClientFunc → %v", t, tf.OpenAPIV3ClientFunc)
 
 	ioStreams, _, buf, errBuf := genericiooptions.NewTestIOStreams()
 	cmd := NewCmdApply("kubectl", tf, ioStreams)
@@ -737,9 +783,11 @@ func TestApplyObjectWithoutAnnotation(t *testing.T) {
 	if buf.String() != expectRC {
 		t.Fatalf("unexpected output: %s\nexpected: %s", buf.String(), expectRC)
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyObjectWithoutAnnotation(t=%v)", t)
 }
 
 func TestOpenAPIV3DoesNotLoadV2(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIV3DoesNotLoadV2(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -766,6 +814,8 @@ func TestOpenAPIV3DoesNotLoadV2(t *testing.T) {
 			}),
 		}
 		tf.OpenAPISchemaFunc = AlwaysPanicSchema.OpenAPISchemaFn
+		logritelog.Default().Printf("TestOpenAPIV3DoesNotLoadV2(t=%v): tf.OpenAPISchemaFunc → %v", t, tf.OpenAPISchemaFunc)
+		logritelog.Default().Printf("TestOpenAPIV3DoesNotLoadV2(t=%v): tf.OpenAPIV3ClientFunc → %v", t, tf.OpenAPIV3ClientFunc)
 		tf.OpenAPIV3ClientFunc = FakeOpenAPISchema.OpenAPIV3ClientFunc
 		tf.ClientConfigVal = cmdtesting.DefaultClientConfig()
 
@@ -783,11 +833,13 @@ func TestOpenAPIV3DoesNotLoadV2(t *testing.T) {
 		if errBuf.String() != "" {
 			t.Fatalf("unexpected error output: %s", errBuf.String())
 		}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIV3DoesNotLoadV2(t=%v)", t)
 	})
 
 }
 
 func TestApplyObject(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyObject(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -842,6 +894,7 @@ func TestApplyObject(t *testing.T) {
 }
 
 func TestApplyPruneObjects(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyPruneObjects(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -894,9 +947,11 @@ func TestApplyPruneObjects(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyPruneObjects(t=%v)", t)
 }
 
 func TestApplyPruneObjectsWithAllowlist(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyPruneObjectsWithAllowlist(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 
 	// Read ReplicationController from the file we will use to apply. This one will not be pruned because it exists in the file.
@@ -920,6 +975,7 @@ func TestApplyPruneObjectsWithAllowlist(t *testing.T) {
 	}
 	err = setLastAppliedConfigAnnotation(rc2)
 	if err != nil {
+	logritelog.Default().Printf("TestApplyPruneObjectsWithAllowlist(t=%v): err → %v", t, err)
 		t.Fatal(err)
 	}
 
@@ -1111,6 +1167,8 @@ func TestApplyPruneObjectsWithAllowlist(t *testing.T) {
 					}),
 				}
 				tf.OpenAPISchemaFunc = testingOpenAPISchema.OpenAPISchemaFn
+				logritelog.Default().Printf("TestApplyPruneObjectsWithAllowlist(t=%v): tf.OpenAPISchemaFunc → %v", t, tf.OpenAPISchemaFunc)
+				logritelog.Default().Printf("TestApplyPruneObjectsWithAllowlist(t=%v): tf.OpenAPIV3ClientFunc → %v", t, tf.OpenAPIV3ClientFunc)
 				tf.OpenAPIV3ClientFunc = testingOpenAPISchema.OpenAPIV3ClientFunc
 				tf.ClientConfigVal = cmdtesting.DefaultClientConfig()
 
@@ -1148,6 +1206,7 @@ func TestApplyPruneObjectsWithAllowlist(t *testing.T) {
 						deleteAction := action.(testing2.DeleteAction)
 						prunedResources = append(prunedResources, deleteAction.GetNamespace()+"/"+deleteAction.GetName())
 					}
+						logritelog.Default().Printf("TestApplyPruneObjectsWithAllowlist(t=%v): prunedResources → %v", t, prunedResources)
 				}
 
 				// Make sure nothing unexpected was pruned
@@ -1167,9 +1226,11 @@ func TestApplyPruneObjectsWithAllowlist(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyPruneObjectsWithAllowlist(t=%v)", t)
 }
 
 func setLastAppliedConfigAnnotation(obj runtime.Object) error {
+	logritelog.Default().Printf(">>> Entering setLastAppliedConfigAnnotation(obj=%v)", obj)
 	accessor, err := meta.Accessor(obj)
 	if err != nil {
 		return err
@@ -1181,12 +1242,14 @@ func setLastAppliedConfigAnnotation(obj runtime.Object) error {
 	}
 	annotations[corev1.LastAppliedConfigAnnotation] = runtime.EncodeOrDie(unstructured.NewJSONFallbackEncoder(codec), obj)
 	accessor.SetAnnotations(annotations)
+	logritelog.Default().Printf("<<< Exiting setLastAppliedConfigAnnotation(obj=%v)", obj)
 	return nil
 }
 
 // Tests that apply of object in need of CSA migration results in a call
 // to patch it.
 func TestApplyCSAMigration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyCSAMigration(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, rcWithManagedFields := readAndAnnotateReplicationController(t, filenameRCManagedFieldsLA)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -1337,9 +1400,11 @@ func TestApplyCSAMigration(t *testing.T) {
 			require.Equal(t, targetPatches, patches, "no more json patches should have been needed")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyCSAMigration(t=%v)", t)
 }
 
 func TestApplyObjectOutput(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyObjectOutput(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -1407,9 +1472,11 @@ func TestApplyObjectOutput(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyObjectOutput(t=%v)", t)
 }
 
 func TestApplyRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyRetry(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -1477,9 +1544,11 @@ func TestApplyRetry(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyRetry(t=%v)", t)
 }
 
 func TestApplyNonExistObject(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyNonExistObject(t=%v)", t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers"
 	pathNameRC := pathRC + "/" + nameRC
@@ -1517,9 +1586,11 @@ func TestApplyNonExistObject(t *testing.T) {
 	if buf.String() != expectRC {
 		t.Errorf("unexpected output: %s\nexpected: %s", buf.String(), expectRC)
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyNonExistObject(t=%v)", t)
 }
 
 func TestApplyEmptyPatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyEmptyPatch(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, _ := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers"
@@ -1548,6 +1619,7 @@ func TestApplyEmptyPatch(t *testing.T) {
 			case p == pathRC && m == "POST":
 				body, _ = io.ReadAll(req.Body)
 				verifyPost = true
+				logritelog.Default().Printf("TestApplyEmptyPatch(t=%v): verifyPost → %v", t, verifyPost)
 				bodyRC := io.NopCloser(bytes.NewReader(body))
 				return &http.Response{StatusCode: http.StatusCreated, Header: cmdtesting.DefaultHeader(), Body: bodyRC}, nil
 			default:
@@ -1580,20 +1652,27 @@ func TestApplyEmptyPatch(t *testing.T) {
 	cmd.Flags().Set("output", "name")
 	cmd.Run(cmd, []string{})
 
+	logritelog.Default().Printf("TestApplyEmptyPatch(t=%v): cmd → %v", t, cmd)
 	if buf.String() != expectRC {
 		t.Fatalf("unexpected output: %s\nexpected: %s", buf.String(), expectRC)
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyEmptyPatch(t=%v)", t)
 }
 
 func TestApplyMultipleObjectsAsList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyMultipleObjectsAsList(t=%v)", t)
 	testApplyMultipleObjects(t, true)
+	logritelog.Default().Printf("<<< Exiting TestApplyMultipleObjectsAsList(t=%v)", t)
 }
 
 func TestApplyMultipleObjectsAsFiles(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyMultipleObjectsAsFiles(t=%v)", t)
 	testApplyMultipleObjects(t, false)
+	logritelog.Default().Printf("<<< Exiting TestApplyMultipleObjectsAsFiles(t=%v)", t)
 }
 
 func testApplyMultipleObjects(t *testing.T, asList bool) {
+	logritelog.Default().Printf(">>> Entering testApplyMultipleObjects(t=%v,asList=%v)", t, asList)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
 
@@ -1630,6 +1709,8 @@ func testApplyMultipleObjects(t *testing.T, asList bool) {
 				}),
 			}
 			tf.OpenAPISchemaFunc = testingOpenAPISchema.OpenAPISchemaFn
+			logritelog.Default().Printf("testApplyMultipleObjects(t=%v,asList=%v): tf.OpenAPISchemaFunc → %v", t, asList, tf.OpenAPISchemaFunc)
+			logritelog.Default().Printf("testApplyMultipleObjects(t=%v,asList=%v): tf.OpenAPIV3ClientFunc → %v", t, asList, tf.OpenAPIV3ClientFunc)
 			tf.OpenAPIV3ClientFunc = testingOpenAPISchema.OpenAPIV3ClientFunc
 			tf.ClientConfigVal = cmdtesting.DefaultClientConfig()
 
@@ -1659,9 +1740,11 @@ func testApplyMultipleObjects(t *testing.T, asList bool) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting testApplyMultipleObjects(t=%v,asList=%v)", t, asList)
 }
 
 func readDeploymentFromFile(t *testing.T, file string) []byte {
+	logritelog.Default().Printf(">>> Entering readDeploymentFromFile(t=%v,file=%v)", t, file)
 	raw := readBytesFromFile(t, file)
 	obj := &appsv1.Deployment{}
 	if err := runtime.DecodeInto(codec, raw, obj); err != nil {
@@ -1675,6 +1758,7 @@ func readDeploymentFromFile(t *testing.T, file string) []byte {
 }
 
 func TestApplyNULLPreservation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyNULLPreservation(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	deploymentName := "nginx-deployment"
 	deploymentPath := "/namespaces/test/deployments/" + deploymentName
@@ -1753,10 +1837,12 @@ func TestApplyNULLPreservation(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyNULLPreservation(t=%v)", t)
 }
 
 // TestUnstructuredApply checks apply operations on an unstructured object
 func TestUnstructuredApply(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnstructuredApply(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	name, curr := readAndAnnotateUnstructured(t, filenameWidgetClientside)
 	path := "/namespaces/test/widgets/" + name
@@ -1820,10 +1906,12 @@ func TestUnstructuredApply(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnstructuredApply(t=%v)", t)
 }
 
 // TestUnstructuredIdempotentApply checks repeated apply operation on an unstructured object
 func TestUnstructuredIdempotentApply(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnstructuredIdempotentApply(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 
 	serversideObject := readUnstructuredFromFile(t, filenameWidgetServerside)
@@ -1888,9 +1976,11 @@ func TestUnstructuredIdempotentApply(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestUnstructuredIdempotentApply(t=%v)", t)
 }
 
 func TestRunApplySetLastApplied(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRunApplySetLastApplied(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -1990,9 +2080,11 @@ func TestRunApplySetLastApplied(t *testing.T) {
 		})
 	}
 	cmdutil.BehaviorOnFatal(func(str string, code int) {})
+	logritelog.Default().Printf("<<< Exiting TestRunApplySetLastApplied(t=%v)", t)
 }
 
 func checkPatchString(t *testing.T, req *http.Request) {
+	logritelog.Default().Printf(">>> Entering checkPatchString(t=%v,req=%v)", t, req)
 	checkString := string(readBytesFromFile(t, filenameRCPatchTest))
 	patch, err := io.ReadAll(req.Body)
 	if err != nil {
@@ -2013,9 +2105,11 @@ func checkPatchString(t *testing.T, req *http.Request) {
 	if resultString != checkString {
 		t.Fatalf("patch annotation is not correct, expect:%s\n but got:%s\n", checkString, resultString)
 	}
+	logritelog.Default().Printf("<<< Exiting checkPatchString(t=%v,req=%v)", t, req)
 }
 
 func TestForceApply(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestForceApply(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	scheme := runtime.NewScheme()
 	nameRC, currentRC := readAndAnnotateReplicationController(t, filenameRC)
@@ -2032,6 +2126,7 @@ func TestForceApply(t *testing.T) {
 
 	// Set the patch retry back off period to something low, so the test can run more quickly
 	patchRetryBackOffPeriod = 1 * time.Millisecond
+	logritelog.Default().Printf("TestForceApply(t=%v): patchRetryBackOffPeriod → %v", t, patchRetryBackOffPeriod)
 
 	for _, testingOpenAPISchema := range testingOpenAPISchemas {
 		for _, openAPIFeatureToggle := range applyFeatureToggles {
@@ -2146,15 +2241,18 @@ func TestForceApply(t *testing.T) {
 			})
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestForceApply(t=%v)", t)
 }
 
 func TestDontAllowForceApplyWithServerDryRun(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDontAllowForceApplyWithServerDryRun(t=%v)", t)
 	expectedError := "error: --dry-run=server cannot be used with --force"
 
 	cmdutil.BehaviorOnFatal(func(str string, code int) {
 		panic(str)
 	})
 	defer func() {
+		logritelog.Default().Printf("<<< Exiting TestDontAllowForceApplyWithServerDryRun(t=%v)", t)
 		actualError := recover()
 		if expectedError != actualError {
 			t.Fatalf(`expected error "%s", but got "%s"`, expectedError, actualError)
@@ -2177,12 +2275,14 @@ func TestDontAllowForceApplyWithServerDryRun(t *testing.T) {
 }
 
 func TestDontAllowForceApplyWithServerSide(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDontAllowForceApplyWithServerSide(t=%v)", t)
 	expectedError := "error: --force cannot be used with --server-side"
 
 	cmdutil.BehaviorOnFatal(func(str string, code int) {
 		panic(str)
 	})
 	defer func() {
+		logritelog.Default().Printf("<<< Exiting TestDontAllowForceApplyWithServerSide(t=%v)", t)
 		actualError := recover()
 		if expectedError != actualError {
 			t.Fatalf(`expected error "%s", but got "%s"`, expectedError, actualError)
@@ -2205,6 +2305,7 @@ func TestDontAllowForceApplyWithServerSide(t *testing.T) {
 }
 
 func TestApplyDryRunClientMergesWithServerState(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyDryRunClientMergesWithServerState(t=%v)", t)
 	// This test verifies that --dry-run=client performs a proper three-way merge:
 	// - Values from the manifest should overwrite server values
 	// - Server-only values (not in manifest) should be preserved
@@ -2273,9 +2374,11 @@ func TestApplyDryRunClientMergesWithServerState(t *testing.T) {
 	clusterIP, found, _ := unstructured.NestedString(result.Object, "spec", "clusterIP")
 	assert.True(t, found, "clusterIP should be preserved from server")
 	assert.Equal(t, "10.0.0.42", clusterIP)
+	logritelog.Default().Printf("<<< Exiting TestApplyDryRunClientMergesWithServerState(t=%v)", t)
 }
 
 func TestDontAllowApplyWithPodGeneratedName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDontAllowApplyWithPodGeneratedName(t=%v)", t)
 	expectedError := "error: from testing-: cannot use generate name with apply"
 	cmdutil.BehaviorOnFatal(func(str string, code int) {
 		if str != expectedError {
@@ -2292,9 +2395,11 @@ func TestDontAllowApplyWithPodGeneratedName(t *testing.T) {
 	cmd.Flags().Set("filename", filenamePodGeneratedName)
 	cmd.Flags().Set("dry-run", "client")
 	cmd.Run(cmd, []string{})
+	logritelog.Default().Printf("<<< Exiting TestDontAllowApplyWithPodGeneratedName(t=%v)", t)
 }
 
 func TestApplySetParentValidation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySetParentValidation(t=%v)", t)
 	for name, test := range map[string]struct {
 		applysetFlag        string
 		namespaceFlag       string
@@ -2362,6 +2467,7 @@ func TestApplySetParentValidation(t *testing.T) {
 			setup: func(t *testing.T, f *cmdtesting.TestFactory) {
 				kubeConfig := clientcmdapi.NewConfig()
 				kubeConfig.CurrentContext = "default"
+				logritelog.Default().Printf("TestApplySetParentValidation(t=%v): kubeConfig.CurrentContext → %v", t, kubeConfig.CurrentContext)
 				kubeConfig.Contexts["default"] = &clientcmdapi.Context{Namespace: "bar"}
 				clientConfig := clientcmd.NewDefaultClientConfig(*kubeConfig, &clientcmd.ConfigOverrides{
 					ClusterDefaults: clientcmdapi.Cluster{Server: "http://localhost:8080"}})
@@ -2389,12 +2495,14 @@ func TestApplySetParentValidation(t *testing.T) {
 					f.WithNamespace(test.namespaceFlag)
 					if !test.expectBlankParentNs {
 						expectedParentNs = test.namespaceFlag
+						logritelog.Default().Printf("TestApplySetParentValidation(t=%v): expectedParentNs → %v", t, expectedParentNs)
 					}
 				}
 
 				if test.setup != nil {
 					test.setup(t, f)
 				}
+					logritelog.Default().Printf("TestApplySetParentValidation(t=%v): test → %v", t, test)
 
 				o, err := flags.ToOptions(f, cmd, "kubectl", []string{})
 				if test.expectErr == "" {
@@ -2409,6 +2517,7 @@ func TestApplySetParentValidation(t *testing.T) {
 
 				err = o.Validate()
 				if test.expectErr != "" {
+				logritelog.Default().Printf("TestApplySetParentValidation(t=%v): err → %v", t, err)
 					require.EqualError(t, err, test.expectErr)
 				} else {
 					require.NoError(t, err, "Validate error")
@@ -2416,9 +2525,11 @@ func TestApplySetParentValidation(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplySetParentValidation(t=%v)", t)
 }
 
 func setUpClientsForApplySetWithSSA(t *testing.T, tf *cmdtesting.TestFactory, objects ...runtime.Object) {
+	logritelog.Default().Printf(">>> Entering setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v)", t, tf, objects)
 	listMapping := map[schema.GroupVersionResource]string{
 		{Group: "", Version: "v1", Resource: "services"}:                                      "ServiceList",
 		{Group: "", Version: "v1", Resource: "replicationcontrollers"}:                        "ReplicationControllerList",
@@ -2426,6 +2537,7 @@ func setUpClientsForApplySetWithSSA(t *testing.T, tf *cmdtesting.TestFactory, ob
 	}
 	fakeDynamicClient := dynamicfakeclient.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), listMapping, objects...)
 	tf.FakeDynamicClient = fakeDynamicClient
+	logritelog.Default().Printf("setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v): tf.FakeDynamicClient → %v", t, tf, objects, tf.FakeDynamicClient)
 
 	tf.UnstructuredClient = &fake.RESTClient{
 		NegotiatedSerializer: resource.UnstructuredPlusDefaultContentConfig().NegotiatedSerializer,
@@ -2436,6 +2548,9 @@ func setUpClientsForApplySetWithSSA(t *testing.T, tf *cmdtesting.TestFactory, ob
 
 			if len(tokens) == 4 && tokens[0] == "namespaces" { // e.g. namespaces/my-ns/secrets/my-secret
 				namespace = tokens[1]
+				logritelog.Default().Printf("setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v): namespace → %v", t, tf, objects, namespace)
+				logritelog.Default().Printf("setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v): name → %v", t, tf, objects, name)
+				logritelog.Default().Printf("setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v): gvr → %v", t, tf, objects, gvr)
 				name = tokens[3]
 				gvr = schema.GroupVersionResource{Version: "v1", Resource: tokens[2]}
 			} else if len(tokens) == 2 && tokens[0] == "applysets" {
@@ -2464,6 +2579,7 @@ func setUpClientsForApplySetWithSSA(t *testing.T, tf *cmdtesting.TestFactory, ob
 				var existing *unstructured.Unstructured
 				existingObj, err := fakeDynamicClient.Tracker().Get(gvr, namespace, name)
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v): %v", t, tf, objects, err)
 					if !apierrors.IsNotFound(err) {
 						t.Fatalf("error getting object: %v", err)
 					}
@@ -2507,12 +2623,17 @@ func setUpClientsForApplySetWithSSA(t *testing.T, tf *cmdtesting.TestFactory, ob
 		}),
 	}
 	tf.Client = tf.UnstructuredClient
+	logritelog.Default().Printf("setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v): tf.Client → %v", t, tf, objects, tf.Client)
+logritelog.Default().Printf("<<< Exiting setUpClientsForApplySetWithSSA(t=%v,tf=%v,objects=%v)", t, tf, objects)
 }
 
 func TestLoadObjects(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLoadObjects(t=%v)", t)
 	f := cmdtesting.NewTestFactory().WithNamespace("test")
 	defer f.Cleanup()
 	f.Client = &fake.RESTClient{}
+	logritelog.Default().Printf("TestLoadObjects(t=%v): f.Client → %v", t, f.Client)
+	logritelog.Default().Printf("TestLoadObjects(t=%v): f.UnstructuredClient → %v", t, f.UnstructuredClient)
 	f.UnstructuredClient = f.Client
 
 	testFiles := []string{"testdata/prune/simple/manifest1", "testdata/prune/simple/manifest2"}
@@ -2534,6 +2655,7 @@ func TestLoadObjects(t *testing.T) {
 
 				err = o.Validate()
 				if err != nil {
+				logritelog.Default().Printf("TestLoadObjects(t=%v): err → %v", t, err)
 					t.Fatalf("unexpected error from validate: %v", err)
 				}
 
@@ -2550,6 +2672,7 @@ func TestLoadObjects(t *testing.T) {
 					}
 					objectYAMLs = append(objectYAMLs, string(y))
 				}
+					logritelog.Default().Printf("TestLoadObjects(t=%v): objectYAMLs → %v", t, objectYAMLs)
 				got := strings.Join(objectYAMLs, "\n---\n\n")
 
 				p := testFile + "-expected-getobjects.yaml"
@@ -2564,9 +2687,11 @@ func TestLoadObjects(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestLoadObjects(t=%v)", t)
 }
 
 func TestApplySetParentManagement(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySetParentManagement(t=%v)", t)
 	nameParentSecret := "my-set"
 	tf := cmdtesting.NewTestFactory().WithNamespace("test")
 	defer tf.Cleanup()
@@ -2660,6 +2785,7 @@ metadata:
 	outbuff.Reset()
 	errbuff.Reset()
 	cmdtesting.WithAlphaEnvs([]cmdutil.FeatureGate{cmdutil.ApplySet}, t, func(t *testing.T) {
+		logritelog.Default().Printf("TestApplySetParentManagement(t=%v): failDeletes → %v", t, failDeletes)
 		cmd := NewCmdApply("kubectl", tf, ioStreams)
 		cmd.Flags().Set("filename", filenameSVC)
 		cmd.Flags().Set("server-side", "true")
@@ -2724,6 +2850,7 @@ metadata:
 }
 
 func TestApplySetInvalidLiveParent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySetInvalidLiveParent(t=%v)", t)
 	nameParentSecret := "my-set"
 	tf := cmdtesting.NewTestFactory().WithNamespace("test")
 	defer tf.Cleanup()
@@ -2825,9 +2952,11 @@ func TestApplySetInvalidLiveParent(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplySetInvalidLiveParent(t=%v)", t)
 }
 
 func TestApplySet_ClusterScopedCustomResourceParent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySet_ClusterScopedCustomResourceParent(t=%v)", t)
 	tf := cmdtesting.NewTestFactory()
 	defer tf.Cleanup()
 
@@ -2870,6 +2999,7 @@ func TestApplySet_ClusterScopedCustomResourceParent(t *testing.T) {
 	require.NoError(t, err)
 	updatedCRYaml, err := yaml.Marshal(updatedCR)
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestApplySet_ClusterScopedCustomResourceParent(t=%v)", t)
 	require.Equal(t, `apiVersion: company.com/v1
 kind: ApplySet
 metadata:
@@ -2884,6 +3014,7 @@ metadata:
 }
 
 func TestApplyWithPruneV2(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyWithPruneV2(t=%v)", t)
 	testdirs := []string{"testdata/prune/simple"}
 	for _, testdir := range testdirs {
 		t.Run(testdir, func(t *testing.T) {
@@ -2900,6 +3031,7 @@ func TestApplyWithPruneV2(t *testing.T) {
 
 			fakeDynamicClient := dynamicfakeclient.NewSimpleDynamicClientWithCustomListKinds(scheme, listMapping)
 			tf.FakeDynamicClient = fakeDynamicClient
+			logritelog.Default().Printf("TestApplyWithPruneV2(t=%v): tf.FakeDynamicClient → %v", t, tf.FakeDynamicClient)
 
 			tf.UnstructuredClient = &fake.RESTClient{
 				NegotiatedSerializer: resource.UnstructuredPlusDefaultContentConfig().NegotiatedSerializer,
@@ -3034,6 +3166,8 @@ func TestApplyWithPruneV2(t *testing.T) {
 			}
 
 			tf.Client = tf.UnstructuredClient
+			logritelog.Default().Printf("TestApplyWithPruneV2(t=%v): tf.Client → %v", t, tf.Client)
+			logritelog.Default().Printf("TestApplyWithPruneV2(t=%v): tf.OpenAPIV3ClientFunc → %v", t, tf.OpenAPIV3ClientFunc)
 			tf.OpenAPIV3ClientFunc = FakeOpenAPISchema.OpenAPIV3ClientFunc
 
 			cmdtesting.WithAlphaEnvs([]cmdutil.FeatureGate{cmdutil.ApplySet}, t, func(t *testing.T) {
@@ -3056,11 +3190,14 @@ func TestApplyWithPruneV2(t *testing.T) {
 
 					err = o.Validate()
 					if err != nil {
+					logritelog.Default().Printf("TestApplyWithPruneV2(t=%v): err → %v", t, err)
 						t.Fatalf("unexpected error from validate: %v", err)
 					}
 
 					var unifiedOutput bytes.Buffer
 					o.Out = &unifiedOutput
+					logritelog.Default().Printf("TestApplyWithPruneV2(t=%v): o.Out → %v", t, o.Out)
+					logritelog.Default().Printf("TestApplyWithPruneV2(t=%v): o.ErrOut → %v", t, o.ErrOut)
 					o.ErrOut = &unifiedOutput
 
 					if err := o.Run(); err != nil {
@@ -3082,11 +3219,14 @@ func TestApplyWithPruneV2(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyWithPruneV2(t=%v)", t)
 }
 
 func TestApplySetUpdateConflictsAreRetried(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySetUpdateConflictsAreRetried(t=%v)", t)
 	nameParentSecret := "my-set"
 	pathSecret := "/namespaces/test/secrets/" + nameParentSecret
+	logritelog.Default().Printf("<<< Exiting TestApplySetUpdateConflictsAreRetried(t=%v)", t)
 	secretYaml := `apiVersion: v1
 kind: Secret
 metadata:
@@ -3120,9 +3260,11 @@ metadata:
 				if req.URL.Path == pathSecret {
 					if !forceConflicts {
 						applyReturnedConflict = true
+						logritelog.Default().Printf("TestApplySetUpdateConflictsAreRetried(t=%v): applyReturnedConflict → %v", t, applyReturnedConflict)
 						return &http.Response{StatusCode: http.StatusConflict, Header: cmdtesting.DefaultHeader(), Body: io.NopCloser(strings.NewReader("Apply failed with 1 conflict: conflict with \"other\": .metadata.annotations.applyset.kubernetes.io/contains-group-resources"))}, nil
 					}
 					appliedWithConflictsForced = true
+					logritelog.Default().Printf("TestApplySetUpdateConflictsAreRetried(t=%v): appliedWithConflictsForced → %v", t, appliedWithConflictsForced)
 				}
 				data, err := io.ReadAll(req.Body)
 				require.NoError(t, err)
@@ -3133,6 +3275,7 @@ metadata:
 		}),
 	}
 	tf.UnstructuredClient = tf.Client
+	logritelog.Default().Printf("TestApplySetUpdateConflictsAreRetried(t=%v): tf.UnstructuredClient → %v", t, tf.UnstructuredClient)
 
 	ioStreams, _, outbuff, errbuff := genericiooptions.NewTestIOStreams()
 	cmdutil.BehaviorOnFatal(fatalNoExit(t, ioStreams))
@@ -3153,6 +3296,7 @@ metadata:
 }
 
 func TestApplyWithPruneV2Fail(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyWithPruneV2Fail(t=%v)", t)
 	tf := cmdtesting.NewTestFactory().WithNamespace("test")
 	defer tf.Cleanup()
 
@@ -3166,6 +3310,7 @@ func TestApplyWithPruneV2Fail(t *testing.T) {
 
 	fakeDynamicClient := dynamicfakeclient.NewSimpleDynamicClientWithCustomListKinds(scheme, listMapping)
 	tf.FakeDynamicClient = fakeDynamicClient
+	logritelog.Default().Printf("TestApplyWithPruneV2Fail(t=%v): tf.FakeDynamicClient → %v", t, tf.FakeDynamicClient)
 
 	failDelete := false
 	fakeDynamicClient.PrependReactor("delete", "*", func(action testing2.Action) (handled bool, ret runtime.Object, err error) {
@@ -3308,6 +3453,8 @@ func TestApplyWithPruneV2Fail(t *testing.T) {
 	}
 
 	tf.Client = tf.UnstructuredClient
+	logritelog.Default().Printf("TestApplyWithPruneV2Fail(t=%v): tf.Client → %v", t, tf.Client)
+	logritelog.Default().Printf("TestApplyWithPruneV2Fail(t=%v): tf.OpenAPIV3ClientFunc → %v", t, tf.OpenAPIV3ClientFunc)
 	tf.OpenAPIV3ClientFunc = FakeOpenAPISchema.OpenAPIV3ClientFunc
 
 	testdirs := []string{"testdata/prune/simple"}
@@ -3319,6 +3466,7 @@ func TestApplyWithPruneV2Fail(t *testing.T) {
 					if i != 0 {
 						t.Logf("will inject failures into future delete operations")
 						failDelete = true
+						logritelog.Default().Printf("TestApplyWithPruneV2Fail(t=%v): failDelete → %v", t, failDelete)
 					}
 					t.Logf("applying manifest %v", manifest)
 
@@ -3367,11 +3515,13 @@ func TestApplyWithPruneV2Fail(t *testing.T) {
 			})
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyWithPruneV2Fail(t=%v)", t)
 }
 
 // fatalNoExit is a handler that replaces the default cmdutil.BehaviorOnFatal,
 // that still prints as expected, but does not call os.Exit (which terminates our tests)
 func fatalNoExit(t *testing.T, ioStreams genericiooptions.IOStreams) func(msg string, code int) {
+	logritelog.Default().Printf(">>> Entering fatalNoExit(t=%v,ioStreams=%v)", t, ioStreams)
 	return func(msg string, code int) {
 		if len(msg) > 0 {
 			// add newline if needed
@@ -3384,6 +3534,7 @@ func fatalNoExit(t *testing.T, ioStreams genericiooptions.IOStreams) func(msg st
 }
 
 func TestApplySetDryRun(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySetDryRun(t=%v)", t)
 	cmdtesting.InitTestErrorHandler(t)
 	nameRC, rc := readReplicationController(t, filenameRC)
 	pathRC := "/namespaces/test/replicationcontrollers/" + nameRC
@@ -3425,6 +3576,7 @@ func TestApplySetDryRun(t *testing.T) {
 		ioStreams, _, outbuff, _ := genericiooptions.NewTestIOStreams()
 		tf.Client = fakeDryRunClient(t, true)
 		tf.UnstructuredClient = tf.Client
+		logritelog.Default().Printf("TestApplySetDryRun(t=%v): tf.UnstructuredClient → %v", t, tf.UnstructuredClient)
 		cmdtesting.WithAlphaEnvs([]cmdutil.FeatureGate{cmdutil.ApplySet}, t, func(t *testing.T) {
 			cmd := NewCmdApply("kubectl", tf, ioStreams)
 			cmd.Flags().Set("filename", filenameRC)
@@ -3455,4 +3607,5 @@ func TestApplySetDryRun(t *testing.T) {
 		assert.Len(t, serverSideData, 1, "unexpected creation")
 		require.Nil(t, serverSideData[pathSecret], "secret was created")
 	})
+	logritelog.Default().Printf("<<< Exiting TestApplySetDryRun(t=%v)", t)
 }

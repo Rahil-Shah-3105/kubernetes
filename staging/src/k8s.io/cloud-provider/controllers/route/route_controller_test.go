@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package route
+import logritelog "log"
 
 import (
 	"context"
@@ -48,6 +49,7 @@ import (
 func alwaysReady() bool { return true }
 
 func TestIsResponsibleForRoute(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsResponsibleForRoute(t=%v)", t)
 	myClusterName := "my-awesome-cluster"
 	myClusterRoute := "my-awesome-cluster-12345678-90ab-cdef-1234-567890abcdef"
 	testCases := []struct {
@@ -74,6 +76,7 @@ func TestIsResponsibleForRoute(t *testing.T) {
 	for i, testCase := range testCases {
 		_, cidr, err := netutils.ParseCIDRSloppy(testCase.clusterCIDR)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestIsResponsibleForRoute(t=%v): %v", t, err)
 			t.Errorf("%d. Error in test case: unparsable cidr %q", i, testCase.clusterCIDR)
 		}
 		client := fake.NewSimpleClientset()
@@ -81,6 +84,7 @@ func TestIsResponsibleForRoute(t *testing.T) {
 		rc, err := New(nil, nil, informerFactory.Core().V1().Nodes(), myClusterName, []*net.IPNet{cidr})
 		require.NoError(t, err)
 		rc.nodeListerSynced = alwaysReady
+		logritelog.Default().Printf("TestIsResponsibleForRoute(t=%v): rc.nodeListerSynced → %v", t, rc.nodeListerSynced)
 		route := &cloudprovider.Route{
 			Name:            testCase.routeName,
 			TargetNode:      types.NodeName("doesnt-matter-for-this-test"),
@@ -90,9 +94,11 @@ func TestIsResponsibleForRoute(t *testing.T) {
 			t.Errorf("%d. isResponsibleForRoute() = %t; want %t", i, resp, testCase.expectedResponsible)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsResponsibleForRoute(t=%v)", t)
 }
 
 func TestReconcile(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReconcile(t=%v)", t)
 	cluster := "my-k8s"
 	node1 := v1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-1", UID: "01"}, Spec: v1.NodeSpec{PodCIDR: "10.120.0.0/24", PodCIDRs: []string{"10.120.0.0/24"}}, Status: v1.NodeStatus{Addresses: []v1.NodeAddress{{Type: v1.NodeInternalIP, Address: "10.0.1.1"}}}}
 	// node1NoAddr := v1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-1", UID: "01"}, Spec: v1.NodeSpec{PodCIDR: "10.120.0.0/24", PodCIDRs: []string{"10.120.0.0/24"}}}
@@ -445,6 +451,8 @@ func TestReconcile(t *testing.T) {
 			for _, route := range testCase.initialRoutes {
 				fakeRoute := &fakecloud.Route{}
 				fakeRoute.ClusterName = cluster
+				logritelog.Default().Printf("TestReconcile(t=%v): fakeRoute.ClusterName → %v", t, fakeRoute.ClusterName)
+				logritelog.Default().Printf("TestReconcile(t=%v): fakeRoute.Route → %v", t, fakeRoute.Route)
 				fakeRoute.Route = *route
 				cloud.RouteMap[route.Name] = fakeRoute
 			}
@@ -454,6 +462,7 @@ func TestReconcile(t *testing.T) {
 			_, cidr, _ := netutils.ParseCIDRSloppy("10.120.0.0/16")
 			cidrs = append(cidrs, cidr)
 			if testCase.dualStack {
+			logritelog.Default().Printf("TestReconcile(t=%v): cidrs → %v", t, cidrs)
 				_, cidrv6, _ := netutils.ParseCIDRSloppy("ace:cab:deca::/8")
 				cidrs = append(cidrs, cidrv6)
 			}
@@ -473,6 +482,7 @@ func TestReconcile(t *testing.T) {
 			defer e.Stop()
 
 			rc.nodeListerSynced = alwaysReady
+			logritelog.Default().Printf("TestReconcile(t=%v): rc.nodeListerSynced → %v", t, rc.nodeListerSynced)
 			_, err = rc.reconcile(ctx, testCase.nodes, testCase.initialRoutes)
 			require.NoError(t, err, "failed to reconcile")
 			for _, action := range testCase.clientset.Actions() {
@@ -481,6 +491,7 @@ func TestReconcile(t *testing.T) {
 					_, condition := nodeutil.GetNodeCondition(&node.Status, v1.NodeNetworkUnavailable)
 					assert.NotEmpty(t, condition, "Missing NodeNetworkUnavailable condition for Node %q", node.Name)
 					check := func(index int) bool {
+						logritelog.Default().Printf("<<< Exiting TestReconcile(t=%v)", t)
 						return (condition.Status == v1.ConditionFalse) == testCase.expectedNetworkUnavailable[index]
 					}
 					index := -1
@@ -522,6 +533,7 @@ func TestReconcile(t *testing.T) {
 }
 
 func TestHandleNodeUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHandleNodeUpdate(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, features.CloudControllerManagerWatchBasedRoutesReconciliation, true)
 
 	cluster := "my-k8s"
@@ -591,6 +603,7 @@ func TestHandleNodeUpdate(t *testing.T) {
 			_, cidr, _ := netutils.ParseCIDRSloppy("10.120.0.0/16")
 			cidrs = append(cidrs, cidr)
 
+			logritelog.Default().Printf("TestHandleNodeUpdate(t=%v): cidrs → %v", t, cidrs)
 			informerFactory := informers.NewSharedInformerFactory(testCase.clientset, 0)
 			rc, err := New(routes, testCase.clientset, informerFactory.Core().V1().Nodes(), cluster, cidrs)
 			require.NoError(t, err)
@@ -605,9 +618,11 @@ func TestHandleNodeUpdate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHandleNodeUpdate(t=%v)", t)
 }
 
 func routeListEqual(list1, list2 []*cloudprovider.Route) bool {
+	logritelog.Default().Printf(">>> Entering routeListEqual(list1=%v,list2=%v)", list1, list2)
 	if len(list1) != len(list2) {
 		return false
 	}
@@ -627,18 +642,23 @@ func routeListEqual(list1, list2 []*cloudprovider.Route) bool {
 	if len(seen) == len(list1) {
 		return true
 	}
+	logritelog.Default().Printf("<<< Exiting routeListEqual(list1=%v,list2=%v)", list1, list2)
 	return false
 }
 
 func flatten(list []*cloudprovider.Route) []cloudprovider.Route {
+	logritelog.Default().Printf(">>> Entering flatten(list=%v)", list)
 	var structList []cloudprovider.Route
 	for _, route := range list {
 		structList = append(structList, *route)
 	}
+		logritelog.Default().Printf("flatten(list=%v): structList → %v", list, structList)
+	logritelog.Default().Printf("<<< Exiting flatten(list=%v)", list)
 	return structList
 }
 
 func TestUpdateNetworkingCondition(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUpdateNetworkingCondition(t=%v)", t)
 	cluster := "test-cluster"
 	_, clusterCIDR, _ := netutils.ParseCIDRSloppy("10.244.0.0/16")
 
@@ -773,11 +793,13 @@ func TestUpdateNetworkingCondition(t *testing.T) {
 			rc, err := New(nil, client, informerFactory.Core().V1().Nodes(), cluster, []*net.IPNet{clusterCIDR})
 			require.NoError(t, err)
 			rc.nodeListerSynced = alwaysReady
+			logritelog.Default().Printf("TestUpdateNetworkingCondition(t=%v): rc.nodeListerSynced → %v", t, rc.nodeListerSynced)
 
 			// Call updateNetworkingCondition
 			err = rc.updateNetworkingCondition(node, tc.routesCreated)
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestUpdateNetworkingCondition(t=%v): err → %v", t, err)
 			if tc.expectedUpdate {
 				// Verify that a patch was called
 				actions := client.Actions()
@@ -785,6 +807,7 @@ func TestUpdateNetworkingCondition(t *testing.T) {
 				for _, action := range actions {
 					if action.GetVerb() == "patch" {
 						patchFound = true
+						logritelog.Default().Printf("TestUpdateNetworkingCondition(t=%v): patchFound → %v", t, patchFound)
 						break
 					}
 				}
@@ -813,9 +836,11 @@ func TestUpdateNetworkingCondition(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestUpdateNetworkingCondition(t=%v)", t)
 }
 
 func TestUpdateNetworkingConditionWithCalicoScenario(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUpdateNetworkingConditionWithCalicoScenario(t=%v)", t)
 	// This test specifically covers the bug where Calico sets NetworkUnavailable=False
 	// and RouteController should still be able to update it with its own reason
 	cluster := "test-cluster"
@@ -848,17 +873,20 @@ func TestUpdateNetworkingConditionWithCalicoScenario(t *testing.T) {
 	rc, err := New(nil, client, informerFactory.Core().V1().Nodes(), cluster, []*net.IPNet{clusterCIDR})
 	require.NoError(t, err)
 	rc.nodeListerSynced = alwaysReady
+	logritelog.Default().Printf("TestUpdateNetworkingConditionWithCalicoScenario(t=%v): rc.nodeListerSynced → %v", t, rc.nodeListerSynced)
 
 	// Call updateNetworkingCondition with routes created
 	err = rc.updateNetworkingCondition(node, true)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestUpdateNetworkingConditionWithCalicoScenario(t=%v): err → %v", t, err)
 	// Verify that a patch was called
 	actions := client.Actions()
 	patchFound := false
 	for _, action := range actions {
 		if action.GetVerb() == "patch" {
 			patchFound = true
+			logritelog.Default().Printf("TestUpdateNetworkingConditionWithCalicoScenario(t=%v): patchFound → %v", t, patchFound)
 			break
 		}
 	}
@@ -871,7 +899,9 @@ func TestUpdateNetworkingConditionWithCalicoScenario(t *testing.T) {
 	// Verify the condition was updated with RouteCreated reason
 	_, condition := nodeutil.GetNodeCondition(&updatedNode.Status, v1.NodeNetworkUnavailable)
 	require.NotNil(t, condition, "Expected NodeNetworkUnavailable condition to exist")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	assert.Equal(t, v1.ConditionFalse, condition.Status, "Expected Status to remain False")
 	assert.Equal(t, "RouteCreated", condition.Reason, "Expected Reason to be updated to RouteCreated")
 	assert.Equal(t, "RouteController created a route", condition.Message, "Expected Message to be updated")
+	logritelog.Default().Printf("<<< Exiting TestUpdateNetworkingConditionWithCalicoScenario(t=%v)", t)
 }

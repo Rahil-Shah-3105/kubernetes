@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package rest
+import logritelog "log"
 
 import (
 	"context"
@@ -45,6 +46,7 @@ import (
 )
 
 func TestIsConfigTransportTLS(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsConfigTransportTLS(t=%v)", t)
 	testCases := []struct {
 		Config       *Config
 		TransportTLS bool
@@ -97,9 +99,11 @@ func TestIsConfigTransportTLS(t *testing.T) {
 			t.Errorf("expected %v for %#v", testCase.TransportTLS, testCase.Config)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsConfigTransportTLS(t=%v)", t)
 }
 
 func TestSetKubernetesDefaultsUserAgent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSetKubernetesDefaultsUserAgent(t=%v)", t)
 	config := &Config{}
 	if err := SetKubernetesDefaults(config); err != nil {
 		t.Errorf("unexpected error: %v", err)
@@ -107,45 +111,57 @@ func TestSetKubernetesDefaultsUserAgent(t *testing.T) {
 	if !strings.Contains(config.UserAgent, "kubernetes/") {
 		t.Errorf("no user agent set: %#v", config)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSetKubernetesDefaultsUserAgent(t=%v)", t)
 }
 
 func TestAdjustVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAdjustVersion(t=%v)", t)
 	assert := assert.New(t)
 	assert.Equal("1.2.3", adjustVersion("1.2.3-alpha4"))
 	assert.Equal("1.2.3", adjustVersion("1.2.3-alpha"))
 	assert.Equal("1.2.3", adjustVersion("1.2.3"))
 	assert.Equal("unknown", adjustVersion(""))
+	logritelog.Default().Printf("<<< Exiting TestAdjustVersion(t=%v)", t)
 }
 
 func TestAdjustCommit(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAdjustCommit(t=%v)", t)
 	assert := assert.New(t)
 	assert.Equal("1234567", adjustCommit("1234567890"))
 	assert.Equal("123456", adjustCommit("123456"))
 	assert.Equal("unknown", adjustCommit(""))
+	logritelog.Default().Printf("<<< Exiting TestAdjustCommit(t=%v)", t)
 }
 
 func TestAdjustCommand(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAdjustCommand(t=%v)", t)
 	assert := assert.New(t)
 	assert.Equal("beans", adjustCommand(filepath.Join("home", "bob", "Downloads", "beans")))
 	assert.Equal("beans", adjustCommand(filepath.Join(".", "beans")))
 	assert.Equal("beans", adjustCommand("beans"))
 	assert.Equal("unknown", adjustCommand(""))
+	logritelog.Default().Printf("<<< Exiting TestAdjustCommand(t=%v)", t)
 }
 
 func TestBuildUserAgent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBuildUserAgent(t=%v)", t)
 	assert.New(t).Equal(
 		"lynx/nicest (beos/itanium) kubernetes/baaaaaaaaad",
 		buildUserAgent(
 			"lynx", "nicest",
 			"beos", "itanium", "baaaaaaaaad"))
+			logritelog.Default().Printf("<<< Exiting TestBuildUserAgent(t=%v)", t)
 }
 
 // This function untestable since it doesn't accept arguments.
 func TestDefaultKubernetesUserAgent(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDefaultKubernetesUserAgent(t=%v)", t)
 	assert.New(t).Contains(DefaultKubernetesUserAgent(), "kubernetes")
+	logritelog.Default().Printf("<<< Exiting TestDefaultKubernetesUserAgent(t=%v)", t)
 }
 
 func TestRESTClientRequires(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientRequires(t=%v)", t)
 	if _, err := RESTClientFor(&Config{Host: "127.0.0.1", ContentConfig: ContentConfig{NegotiatedSerializer: scheme.Codecs}}); err == nil {
 		t.Errorf("unexpected non-error")
 	}
@@ -155,9 +171,11 @@ func TestRESTClientRequires(t *testing.T) {
 	if _, err := RESTClientFor(&Config{Host: "127.0.0.1", ContentConfig: ContentConfig{GroupVersion: &v1.SchemeGroupVersion, NegotiatedSerializer: scheme.Codecs}}); err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
+	logritelog.Default().Printf("<<< Exiting TestRESTClientRequires(t=%v)", t)
 }
 
 func TestRESTClientLimiter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRESTClientLimiter(t=%v)", t)
 	testCases := []struct {
 		Name    string
 		Config  Config
@@ -190,9 +208,12 @@ func TestRESTClientLimiter(t *testing.T) {
 		t.Run("Versioned_"+testCase.Name, func(t *testing.T) {
 			config := testCase.Config
 			config.Host = "127.0.0.1"
+			logritelog.Default().Printf("TestRESTClientLimiter(t=%v): config.Host → %v", t, config.Host)
+			logritelog.Default().Printf("TestRESTClientLimiter(t=%v): config.ContentConfig → %v", t, config.ContentConfig)
 			config.ContentConfig = ContentConfig{GroupVersion: &v1.SchemeGroupVersion, NegotiatedSerializer: scheme.Codecs}
 			client, err := RESTClientFor(&config)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestRESTClientLimiter(t=%v): %v", t, err)
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if !reflect.DeepEqual(testCase.Limiter, client.rateLimiter) {
@@ -212,6 +233,7 @@ func TestRESTClientLimiter(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRESTClientLimiter(t=%v)", t)
 }
 
 type fakeLimiter struct {
@@ -220,18 +242,22 @@ type fakeLimiter struct {
 }
 
 func (t *fakeLimiter) TryAccept() bool {
+	logritelog.Default().Printf(">>> Entering TryAccept()")
 	return true
 }
 
 func (t *fakeLimiter) Saturation() float64 {
+	logritelog.Default().Printf(">>> Entering Saturation()")
 	return t.FakeSaturation
 }
 
 func (t *fakeLimiter) QPS() float32 {
+	logritelog.Default().Printf(">>> Entering QPS()")
 	return t.FakeQPS
 }
 
 func (t *fakeLimiter) Wait(ctx context.Context) error {
+	logritelog.Default().Printf(">>> Entering Wait(ctx=%v)", ctx)
 	return nil
 }
 
@@ -242,20 +268,24 @@ func (t *fakeLimiter) Accept() {}
 type fakeCodec struct{}
 
 func (c *fakeCodec) Decode([]byte, *schema.GroupVersionKind, runtime.Object) (runtime.Object, *schema.GroupVersionKind, error) {
+	logritelog.Default().Printf(">>> Entering Decode()")
 	return nil, nil, nil
 }
 
 func (c *fakeCodec) Encode(obj runtime.Object, stream io.Writer) error {
+	logritelog.Default().Printf(">>> Entering Encode(obj=%v,stream=%v)", obj, stream)
 	return nil
 }
 
 func (c *fakeCodec) Identifier() runtime.Identifier {
+	logritelog.Default().Printf(">>> Entering Identifier()")
 	return runtime.Identifier("fake")
 }
 
 type fakeRoundTripper struct{}
 
 func (r *fakeRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	logritelog.Default().Printf(">>> Entering RoundTrip()")
 	return nil, nil
 }
 
@@ -272,25 +302,31 @@ type fakeWarningHandlerWithLogging struct {
 }
 
 func (f *fakeWarningHandlerWithLogging) HandleWarningHeader(code int, agent string, message string) {
+	logritelog.Default().Printf(">>> Entering HandleWarningHeader(code=%v,agent=%v,message=%v)", code, agent, message)
 	f.messages = append(f.messages, message)
+	logritelog.Default().Printf("<<< Exiting HandleWarningHeader(code=%v,agent=%v,message=%v)", code, agent, message)
 }
 
 type fakeWarningHandlerWithContext struct{}
 
 func (f fakeWarningHandlerWithContext) HandleWarningHeaderWithContext(ctx context.Context, code int, agent string, message string) {
+logritelog.Default().Printf(">>> Entering HandleWarningHeaderWithContext(ctx=%v,code=%v,agent=%v,message=%v)", ctx, code, agent, message)
 }
 
 type fakeNegotiatedSerializer struct{}
 
 func (n *fakeNegotiatedSerializer) SupportedMediaTypes() []runtime.SerializerInfo {
+	logritelog.Default().Printf(">>> Entering SupportedMediaTypes()")
 	return nil
 }
 
 func (n *fakeNegotiatedSerializer) EncoderForVersion(serializer runtime.Encoder, gv runtime.GroupVersioner) runtime.Encoder {
+	logritelog.Default().Printf(">>> Entering EncoderForVersion(serializer=%v,gv=%v)", serializer, gv)
 	return &fakeCodec{}
 }
 
 func (n *fakeNegotiatedSerializer) DecoderToVersion(serializer runtime.Decoder, gv runtime.GroupVersioner) runtime.Decoder {
+	logritelog.Default().Printf(">>> Entering DecoderToVersion(serializer=%v,gv=%v)", serializer, gv)
 	return &fakeCodec{}
 }
 
@@ -301,18 +337,21 @@ var fakeDialFunc = func(ctx context.Context, network, addr string) (net.Conn, er
 var fakeDialerError = errors.New("fakedialer")
 
 func fakeProxyFunc(*http.Request) (*url.URL, error) {
+	logritelog.Default().Printf(">>> Entering fakeProxyFunc()")
 	return nil, errors.New("fakeproxy")
 }
 
 type fakeAuthProviderConfigPersister struct{}
 
 func (fakeAuthProviderConfigPersister) Persist(map[string]string) error {
+	logritelog.Default().Printf(">>> Entering Persist()")
 	return fakeAuthProviderConfigPersisterError
 }
 
 var fakeAuthProviderConfigPersisterError = errors.New("fakeAuthProviderConfigPersisterError")
 
 func TestAnonymousAuthConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAnonymousAuthConfig(t=%v)", t)
 	f := randfill.New().NilChance(0.0).NumElements(1, 1)
 	f.Funcs(
 		func(r *runtime.Codec, f randfill.Continue) {
@@ -351,6 +390,7 @@ func TestAnonymousAuthConfig(t *testing.T) {
 		func(r *AuthProviderConfigPersister, f randfill.Continue) {},
 		func(r *clientcmdapi.AuthProviderConfig, f randfill.Continue) {
 			r.Config = map[string]string{}
+			logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): r.Config → %v", t, r.Config)
 		},
 		func(r *func(ctx context.Context, network, addr string) (net.Conn, error), f randfill.Continue) {
 			*r = fakeDialFunc
@@ -373,6 +413,14 @@ func TestAnonymousAuthConfig(t *testing.T) {
 		// this is the list of known security related fields, add to this list if a new field
 		// is added to Config, update AnonymousClientConfig to preserve the field otherwise.
 		expected.Impersonate = ImpersonationConfig{}
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.Impersonate → %v", t, expected.Impersonate)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.BearerToken → %v", t, expected.BearerToken)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.BearerTokenFile → %v", t, expected.BearerTokenFile)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.Username → %v", t, expected.Username)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.Password → %v", t, expected.Password)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.AuthProvider → %v", t, expected.AuthProvider)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.AuthConfigPersister → %v", t, expected.AuthConfigPersister)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.ExecProvider → %v", t, expected.ExecProvider)
 		expected.BearerToken = ""
 		expected.BearerTokenFile = ""
 		expected.Username = ""
@@ -385,6 +433,8 @@ func TestAnonymousAuthConfig(t *testing.T) {
 		expected.TLSClientConfig.KeyData = nil
 		expected.TLSClientConfig.KeyFile = ""
 		expected.Transport = nil
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.Transport → %v", t, expected.Transport)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.WrapTransport → %v", t, expected.WrapTransport)
 		expected.WrapTransport = nil
 
 		if actual.Dial != nil {
@@ -395,6 +445,8 @@ func TestAnonymousAuthConfig(t *testing.T) {
 			}
 		}
 		actual.Dial = nil
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): actual.Dial → %v", t, actual.Dial)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.Dial → %v", t, expected.Dial)
 		expected.Dial = nil
 
 		if actual.Proxy != nil {
@@ -405,15 +457,19 @@ func TestAnonymousAuthConfig(t *testing.T) {
 			}
 		}
 		actual.Proxy = nil
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): actual.Proxy → %v", t, actual.Proxy)
+		logritelog.Default().Printf("TestAnonymousAuthConfig(t=%v): expected.Proxy → %v", t, expected.Proxy)
 		expected.Proxy = nil
 
 		if diff := cmp.Diff(*actual, expected); diff != "" {
 			t.Fatalf("AnonymousClientConfig dropped unexpected fields, identify whether they are security related or not (-got, +want): %s", diff)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestAnonymousAuthConfig(t=%v)", t)
 }
 
 func TestCopyConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCopyConfig(t=%v)", t)
 	f := randfill.New().NilChance(0.0).NumElements(1, 1)
 	f.Funcs(
 		func(r *runtime.Codec, f randfill.Continue) {
@@ -478,6 +534,8 @@ func TestCopyConfig(t *testing.T) {
 			t.Fatalf("CopyConfig dropped the WrapTransport field")
 		}
 		actual.WrapTransport = nil
+		logritelog.Default().Printf("TestCopyConfig(t=%v): actual.WrapTransport → %v", t, actual.WrapTransport)
+		logritelog.Default().Printf("TestCopyConfig(t=%v): expected.WrapTransport → %v", t, expected.WrapTransport)
 		expected.WrapTransport = nil
 
 		if actual.Dial != nil {
@@ -488,6 +546,8 @@ func TestCopyConfig(t *testing.T) {
 			}
 		}
 		actual.Dial = nil
+		logritelog.Default().Printf("TestCopyConfig(t=%v): actual.Dial → %v", t, actual.Dial)
+		logritelog.Default().Printf("TestCopyConfig(t=%v): expected.Dial → %v", t, expected.Dial)
 		expected.Dial = nil
 
 		if actual.AuthConfigPersister != nil {
@@ -498,6 +558,8 @@ func TestCopyConfig(t *testing.T) {
 			}
 		}
 		actual.AuthConfigPersister = nil
+		logritelog.Default().Printf("TestCopyConfig(t=%v): actual.AuthConfigPersister → %v", t, actual.AuthConfigPersister)
+		logritelog.Default().Printf("TestCopyConfig(t=%v): expected.AuthConfigPersister → %v", t, expected.AuthConfigPersister)
 		expected.AuthConfigPersister = nil
 
 		if actual.Proxy != nil {
@@ -508,15 +570,19 @@ func TestCopyConfig(t *testing.T) {
 			}
 		}
 		actual.Proxy = nil
+		logritelog.Default().Printf("TestCopyConfig(t=%v): actual.Proxy → %v", t, actual.Proxy)
+		logritelog.Default().Printf("TestCopyConfig(t=%v): expected.Proxy → %v", t, expected.Proxy)
 		expected.Proxy = nil
 
 		if diff := cmp.Diff(*actual, expected); diff != "" {
 			t.Fatalf("CopyConfig  dropped unexpected fields, identify whether they are security related or not (-got, +want): %s", diff)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCopyConfig(t=%v)", t)
 }
 
 func TestConfigStringer(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConfigStringer(t=%v)", t)
 	formatBytes := func(b []byte) string {
 		// %#v for []byte always pre-pends "[]byte{".
 		// %#v for struct with []byte field always pre-pends "[]uint8{".
@@ -603,9 +669,11 @@ func TestConfigStringer(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConfigStringer(t=%v)", t)
 }
 
 func TestConfigSprint(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConfigSprint(t=%v)", t)
 	c := &Config{
 		Host:    "localhost:8080",
 		APIPath: "v1",
@@ -661,11 +729,15 @@ func TestConfigSprint(t *testing.T) {
 			t.Errorf("fmt.Sprintf(%q, c)\ngot:  %q\nwant: %q\ndiff: %s", f, got, want, cmp.Diff(want, got))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestConfigSprint(t=%v)", t)
 }
 
 func TestConfigWarningHandler(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConfigWarningHandler(t=%v)", t)
 	config := &Config{}
 	config.GroupVersion = &schema.GroupVersion{}
+	logritelog.Default().Printf("TestConfigWarningHandler(t=%v): config.GroupVersion → %v", t, config.GroupVersion)
+	logritelog.Default().Printf("TestConfigWarningHandler(t=%v): config.NegotiatedSerializer → %v", t, config.NegotiatedSerializer)
 	config.NegotiatedSerializer = &fakeNegotiatedSerializer{}
 	handlerNoContext := &fakeWarningHandler{}
 	handlerWithContext := &fakeWarningHandlerWithContext{}
@@ -680,6 +752,7 @@ func TestConfigWarningHandler(t *testing.T) {
 		config := CopyConfig(config)
 		handler := &fakeWarningHandlerWithLogging{}
 		config.WarningHandler = handler
+		logritelog.Default().Printf("TestConfigWarningHandler(t=%v): config.WarningHandler → %v", t, config.WarningHandler)
 		client, err := RESTClientForConfigAndClient(config, nil)
 		require.NoError(t, err)
 		client.warningHandler.HandleWarningHeaderWithContext(context.Background(), 0, "", "message")
@@ -690,6 +763,7 @@ func TestConfigWarningHandler(t *testing.T) {
 	t.Run("with-context", func(t *testing.T) {
 		config := CopyConfig(config)
 		config.WarningHandlerWithContext = handlerWithContext
+		logritelog.Default().Printf("TestConfigWarningHandler(t=%v): config.WarningHandlerWithContext → %v", t, config.WarningHandlerWithContext)
 		client, err := RESTClientForConfigAndClient(config, nil)
 		require.NoError(t, err)
 		assert.Equal(t, handlerWithContext, client.warningHandler)
@@ -701,7 +775,9 @@ func TestConfigWarningHandler(t *testing.T) {
 		config.WarningHandlerWithContext = handlerWithContext
 		client, err := RESTClientForConfigAndClient(config, nil)
 		require.NoError(t, err)
+		logger = klog.LoggerWithName(logger, "TestLogger")
 		assert.NotNil(t, client.warningHandler)
 		assert.Equal(t, handlerWithContext, client.warningHandler)
 	})
+	logritelog.Default().Printf("<<< Exiting TestConfigWarningHandler(t=%v)", t)
 }

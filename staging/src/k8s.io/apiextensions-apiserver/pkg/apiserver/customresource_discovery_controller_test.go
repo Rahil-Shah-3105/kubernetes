@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package apiserver
+import logritelog "log"
 
 import (
 	"context"
@@ -202,9 +203,11 @@ var mergedDiscovery apidiscoveryv2.APIVersionDiscovery = apidiscoveryv2.APIVersi
 }
 
 func init() {
+	logritelog.Default().Printf(">>> Entering init()")
 	// Not testing against an apiserver, so just assume names are accepted
 	coolFooCRD.Status.AcceptedNames = coolFooCRD.Spec.Names
 	coolBarCRD.Status.AcceptedNames = coolBarCRD.Spec.Names
+	logritelog.Default().Printf("<<< Exiting init()")
 }
 
 // Provides an apiextensions-apiserver client
@@ -219,6 +222,7 @@ type testEnvironment struct {
 }
 
 func (env *testEnvironment) Start(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering Start(ctx=%v)", ctx)
 	discoverySyncedCh := make(chan struct{})
 
 	factory := externalversions.NewSharedInformerFactoryWithOptions(
@@ -240,9 +244,11 @@ func (env *testEnvironment) Start(ctx context.Context) {
 	case <-discoverySyncedCh:
 	case <-ctx.Done():
 	}
+	logritelog.Default().Printf("<<< Exiting Start(ctx=%v)", ctx)
 }
 
 func setup() *testEnvironment {
+	logritelog.Default().Printf(">>> Entering setup()")
 	env := &testEnvironment{
 		Interface:           fake.NewSimpleClientset(),
 		FakeResourceManager: aggregated.NewFakeResourceManager(),
@@ -254,10 +260,12 @@ func setup() *testEnvironment {
 		},
 	}
 
+	logritelog.Default().Printf("<<< Exiting setup()")
 	return env
 }
 
 func TestResourceManagerExistingCRD(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceManagerExistingCRD(t=%v)", t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -292,11 +300,14 @@ func TestResourceManagerExistingCRD(t *testing.T) {
 	env.Start(ctx)
 	err = env.FakeResourceManager.WaitForActions(ctx, 1*time.Second)
 	require.NoError(t, err)
+	logritelog.Default().Printf("TestResourceManagerExistingCRD(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestResourceManagerExistingCRD(t=%v)", t)
 }
 
 // Tests that if a CRD is added a runtime, the discovery controller will
 // put its information in the discovery document
 func TestResourceManagerAddedCRD(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceManagerAddedCRD(t=%v)", t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -326,11 +337,14 @@ func TestResourceManagerAddedCRD(t *testing.T) {
 
 	err = env.FakeResourceManager.WaitForActions(ctx, 1*time.Second)
 	require.NoError(t, err)
+	logritelog.Default().Printf("TestResourceManagerAddedCRD(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestResourceManagerAddedCRD(t=%v)", t)
 }
 
 // Test that having multiple CRDs in the same version will add both
 // versions to discovery.
 func TestMultipleCRDSameVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMultipleCRDSameVersion(t=%v)", t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -357,6 +371,7 @@ func TestMultipleCRDSameVersion(t *testing.T) {
 	err = env.FakeResourceManager.WaitForActions(ctx, 1*time.Second)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestMultipleCRDSameVersion(t=%v): err → %v", t, err)
 	_, err = env.Interface.
 		ApiextensionsV1().
 		CustomResourceDefinitions().
@@ -376,11 +391,13 @@ func TestMultipleCRDSameVersion(t *testing.T) {
 	}
 	err = env.FakeResourceManager.WaitForActions(ctx, 1*time.Second)
 	require.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestMultipleCRDSameVersion(t=%v)", t)
 }
 
 // Tests that if a CRD is deleted at runtime, the discovery controller will
 // remove its information from its ResourceManager
 func TestDiscoveryControllerResourceManagerRemovedCRD(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDiscoveryControllerResourceManagerRemovedCRD(t=%v)", t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -409,6 +426,7 @@ func TestDiscoveryControllerResourceManagerRemovedCRD(t *testing.T) {
 	err = env.FakeResourceManager.WaitForActions(ctx, 1*time.Second)
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestDiscoveryControllerResourceManagerRemovedCRD(t=%v): err → %v", t, err)
 	err = env.Interface.
 		ApiextensionsV1().
 		CustomResourceDefinitions().
@@ -422,4 +440,6 @@ func TestDiscoveryControllerResourceManagerRemovedCRD(t *testing.T) {
 
 	err = env.FakeResourceManager.WaitForActions(ctx, 1*time.Second)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestDiscoveryControllerResourceManagerRemovedCRD(t=%v)", t)
 }

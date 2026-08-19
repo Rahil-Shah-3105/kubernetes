@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package resourceslice
+import logritelog "log"
 
 import (
 	"context"
@@ -237,15 +238,18 @@ var sliceWithSkipNodeOperations = func() *resource.ResourceSlice {
 }()
 
 func TestResourceSliceStrategy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceSliceStrategy(t=%v)", t)
 	if Strategy.NamespaceScoped() {
 		t.Errorf("ResourceSlice must not be namespace scoped")
 	}
 	if Strategy.AllowCreateOnUpdate(context.Background()) {
 		t.Errorf("ResourceSlice should not allow create on update")
 	}
+	logritelog.Default().Printf("<<< Exiting TestResourceSliceStrategy(t=%v)", t)
 }
 
 func TestResourceSliceStrategyCreate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceSliceStrategyCreate(t=%v)", t)
 	ctx := genericapirequest.NewDefaultContext()
 	testCases := map[string]struct {
 		obj                     *resource.ResourceSlice
@@ -266,6 +270,7 @@ func TestResourceSliceStrategyCreate(t *testing.T) {
 			obj: func() *resource.ResourceSlice {
 				obj := slice.DeepCopy()
 				obj.Name = "%#@$%$"
+				logritelog.Default().Printf("TestResourceSliceStrategyCreate(t=%v): obj.Name → %v", t, obj.Name)
 				return obj
 			}(),
 			expectedValidationError: true,
@@ -277,6 +282,7 @@ func TestResourceSliceStrategyCreate(t *testing.T) {
 			expectObj: func() *resource.ResourceSlice {
 				obj := slice.DeepCopy()
 				obj.Generation = 1
+				logritelog.Default().Printf("TestResourceSliceStrategyCreate(t=%v): obj.Generation → %v", t, obj.Generation)
 				return obj
 			}(),
 		},
@@ -507,9 +513,11 @@ func TestResourceSliceStrategyCreate(t *testing.T) {
 			assert.Equal(t, tc.expectObj, obj)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestResourceSliceStrategyCreate(t=%v)", t)
 }
 
 func TestResourceSliceStrategyUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestResourceSliceStrategyUpdate(t=%v)", t)
 	ctx := genericapirequest.NewDefaultContext()
 
 	testcases := map[string]struct {
@@ -525,6 +533,7 @@ func TestResourceSliceStrategyUpdate(t *testing.T) {
 			newObj: func() *resource.ResourceSlice {
 				obj := slice.DeepCopy()
 				obj.ResourceVersion = "4"
+				logritelog.Default().Printf("TestResourceSliceStrategyUpdate(t=%v): obj.ResourceVersion → %v", t, obj.ResourceVersion)
 				return obj
 			}(),
 			expectObj: func() *resource.ResourceSlice {
@@ -538,6 +547,7 @@ func TestResourceSliceStrategyUpdate(t *testing.T) {
 			newObj: func() *resource.ResourceSlice {
 				obj := slice.DeepCopy()
 				obj.Name = "valid-slice-2"
+				logritelog.Default().Printf("TestResourceSliceStrategyUpdate(t=%v): obj.Name → %v", t, obj.Name)
 				obj.ResourceVersion = "4"
 				return obj
 			}(),
@@ -570,6 +580,7 @@ func TestResourceSliceStrategyUpdate(t *testing.T) {
 				obj := sliceWithDeviceTaints.DeepCopy()
 				obj.ResourceVersion = "4"
 				obj.Generation = 1
+				logritelog.Default().Printf("TestResourceSliceStrategyUpdate(t=%v): obj.Generation → %v", t, obj.Generation)
 				return obj
 			}(),
 		},
@@ -1120,9 +1131,11 @@ func TestResourceSliceStrategyUpdate(t *testing.T) {
 
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestResourceSliceStrategyUpdate(t=%v)", t)
 }
 
 func TestWarningsOnCreate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWarningsOnCreate(t=%v)", t)
 	ctx := genericapirequest.NewDefaultContext()
 
 	testCases := map[string]struct {
@@ -1154,9 +1167,11 @@ func TestWarningsOnCreate(t *testing.T) {
 			require.Equal(t, tc.wantWarningMessages, warnings)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWarningsOnCreate(t=%v)", t)
 }
 
 func TestWarningsOnUpdate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWarningsOnUpdate(t=%v)", t)
 	ctx := genericapirequest.NewDefaultContext()
 
 	testCases := map[string]struct {
@@ -1191,9 +1206,11 @@ func TestWarningsOnUpdate(t *testing.T) {
 			require.Equal(t, tc.wantWarningMessages, warnings)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestWarningsOnUpdate(t=%v)", t)
 }
 
 func TestMatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMatch(t=%v)", t)
 	testCases := map[string]struct {
 		in            *resource.ResourceSlice
 		fieldSelector fields.Selector
@@ -1289,7 +1306,9 @@ func TestMatch(t *testing.T) {
 			m := Match(labels.Everything(), testCase.fieldSelector)
 			result, err := m.Matches(testCase.in)
 			require.NoError(t, err)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			assert.Equal(t, testCase.expectMatch, result, "selector: %s, resourceSlice: %+v", testCase.fieldSelector.String(), testCase.in)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMatch(t=%v)", t)
 }

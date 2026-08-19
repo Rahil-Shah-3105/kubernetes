@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package policy
+import logritelog "log"
 
 import (
 	"fmt"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestCheckRegistry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckRegistry(t=%v)", t)
 	checks := []Check{
 		generateCheck("a", api.LevelBaseline, []string{"v1.0"}),
 		generateCheck("b", api.LevelBaseline, []string{"v1.10"}),
@@ -43,6 +45,7 @@ func TestCheckRegistry(t *testing.T) {
 	multiOverride.Versions[1].OverrideCheckIDs = []CheckID{"d"}
 	checks = append(checks, multiOverride)
 
+	logritelog.Default().Printf("TestCheckRegistry(t=%v): checks → %v", t, checks)
 	reg, err := NewEvaluator(checks, nil)
 	require.NoError(t, err)
 
@@ -66,9 +69,11 @@ func TestCheckRegistry(t *testing.T) {
 	for _, test := range levelCases {
 		test.Run(t, reg)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCheckRegistry(t=%v)", t)
 }
 
 func TestCheckRegistry_NoBaseline(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckRegistry_NoBaseline(t=%v)", t)
 	checks := []Check{
 		generateCheck("e", api.LevelRestricted, []string{"v1.0"}),
 		generateCheck("f", api.LevelRestricted, []string{"v1.12", "v1.16", "v1.21"}),
@@ -93,9 +98,11 @@ func TestCheckRegistry_NoBaseline(t *testing.T) {
 	for _, test := range levelCases {
 		test.Run(t, reg)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCheckRegistry_NoBaseline(t=%v)", t)
 }
 
 func TestCheckRegistry_NoRestricted(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckRegistry_NoRestricted(t=%v)", t)
 	checks := []Check{
 		generateCheck("a", api.LevelBaseline, []string{"v1.0"}),
 		generateCheck("b", api.LevelBaseline, []string{"v1.10"}),
@@ -119,13 +126,17 @@ func TestCheckRegistry_NoRestricted(t *testing.T) {
 		// Restricted results should be identical to baseline.
 		restrictedTest := test
 		restrictedTest.level = api.LevelRestricted
+		logritelog.Default().Printf("TestCheckRegistry_NoRestricted(t=%v): restrictedTest.level → %v", t, restrictedTest.level)
 		restrictedTest.Run(t, reg)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCheckRegistry_NoRestricted(t=%v)", t)
 }
 
 func TestCheckRegistry_Empty(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCheckRegistry_Empty(t=%v)", t)
 	reg, err := NewEvaluator(nil, nil)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	levelCases := []registryTestCase{
 		{api.LevelPrivileged, "latest", nil},
@@ -137,8 +148,10 @@ func TestCheckRegistry_Empty(t *testing.T) {
 		// Restricted results should be identical to baseline.
 		restrictedTest := test
 		restrictedTest.level = api.LevelRestricted
+		logritelog.Default().Printf("TestCheckRegistry_Empty(t=%v): restrictedTest.level → %v", t, restrictedTest.level)
 		restrictedTest.Run(t, reg)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCheckRegistry_Empty(t=%v)", t)
 }
 
 type registryTestCase struct {
@@ -148,6 +161,7 @@ type registryTestCase struct {
 }
 
 func (tc *registryTestCase) Run(t *testing.T, registry Evaluator) {
+	logritelog.Default().Printf(">>> Entering Run(t=%v,registry=%v)", t, registry)
 	t.Run(fmt.Sprintf("%s:%s", tc.level, tc.version), func(t *testing.T) {
 		results := registry.EvaluatePod(api.LevelVersion{Level: tc.level, Version: versionOrPanic(tc.version)}, nil, nil)
 
@@ -156,11 +170,14 @@ func (tc *registryTestCase) Run(t *testing.T, registry Evaluator) {
 		for _, result := range results {
 			actualReasons = append(actualReasons, result.ForbiddenReason)
 		}
+			logritelog.Default().Printf("Run(t=%v,registry=%v): actualReasons → %v", t, registry, actualReasons)
 		assert.Equal(t, tc.expectedReasons, actualReasons)
 	})
+	logritelog.Default().Printf("<<< Exiting Run(t=%v,registry=%v)", t, registry)
 }
 
 func generateCheck(id CheckID, level api.Level, versions []string) Check {
+	logritelog.Default().Printf(">>> Entering generateCheck(id=%v,level=%v,versions=%v)", id, level, versions)
 	c := Check{
 		ID:    id,
 		Level: level,
@@ -176,20 +193,26 @@ func generateCheck(id CheckID, level api.Level, versions []string) Check {
 			},
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting generateCheck(id=%v,level=%v,versions=%v)", id, level, versions)
 	return c
 }
 
 func withOverrides(c Check, overrides []CheckID) Check {
+	logritelog.Default().Printf(">>> Entering withOverrides(c=%v,overrides=%v)", c, overrides)
 	for i := range c.Versions {
 		c.Versions[i].OverrideCheckIDs = overrides
 	}
+	logritelog.Default().Printf("<<< Exiting withOverrides(c=%v,overrides=%v)", c, overrides)
 	return c
 }
 
 func versionOrPanic(v string) api.Version {
+	logritelog.Default().Printf(">>> Entering versionOrPanic(v=%v)", v)
 	ver, err := api.ParseVersion(v)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in versionOrPanic(v=%v): %v", v, err)
 		panic(err)
 	}
+	logritelog.Default().Printf("<<< Exiting versionOrPanic(v=%v)", v)
 	return ver
 }

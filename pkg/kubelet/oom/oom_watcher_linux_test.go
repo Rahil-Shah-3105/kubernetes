@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package oom
+import logritelog "log"
 
 import (
 	"context"
@@ -36,14 +37,17 @@ type fakeStreamer struct {
 }
 
 func (fs *fakeStreamer) StreamOoms(_ context.Context, outStream chan<- *oomparser.OomInstance) {
+	logritelog.Default().Printf(">>> Entering StreamOoms(outStream=%v)", outStream)
 	for _, oi := range fs.oomInstancesToStream {
 		outStream <- oi
 	}
+	logritelog.Default().Printf("<<< Exiting StreamOoms(outStream=%v)", outStream)
 }
 
 // TestWatcherRecordsEventsForOomEvents ensures that our OomInstances coming
 // from `StreamOoms` are translated into events in our recorder.
 func TestWatcherRecordsEventsForOomEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatcherRecordsEventsForOomEvents(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	oomInstancesToStream := []*oomparser.OomInstance{
 		{
@@ -71,15 +75,18 @@ func TestWatcherRecordsEventsForOomEvents(t *testing.T) {
 
 	eventsRecorded := getRecordedEvents(fakeRecorder, numExpectedOomEvents)
 	assert.Len(t, eventsRecorded, numExpectedOomEvents)
+	logritelog.Default().Printf("<<< Exiting TestWatcherRecordsEventsForOomEvents(t=%v)", t)
 }
 
 func getRecordedEvents(fakeRecorder *record.FakeRecorder, numExpectedOomEvents int) []string {
+	logritelog.Default().Printf(">>> Entering getRecordedEvents(fakeRecorder=%v,numExpectedOomEvents=%v)", fakeRecorder, numExpectedOomEvents)
 	eventsRecorded := []string{}
 
 	select {
 	case event := <-fakeRecorder.Events:
 		eventsRecorded = append(eventsRecorded, event)
 
+		logritelog.Default().Printf("getRecordedEvents(fakeRecorder=%v,numExpectedOomEvents=%v): eventsRecorded → %v", fakeRecorder, numExpectedOomEvents, eventsRecorded)
 		if len(eventsRecorded) == numExpectedOomEvents {
 			break
 		}
@@ -87,6 +94,7 @@ func getRecordedEvents(fakeRecorder *record.FakeRecorder, numExpectedOomEvents i
 		break
 	}
 
+	logritelog.Default().Printf("<<< Exiting getRecordedEvents(fakeRecorder=%v,numExpectedOomEvents=%v)", fakeRecorder, numExpectedOomEvents)
 	return eventsRecorded
 }
 
@@ -94,6 +102,7 @@ func getRecordedEvents(fakeRecorder *record.FakeRecorder, numExpectedOomEvents i
 // only record OOM events when the container name is the one for which we want
 // to record events (i.e. /).
 func TestWatcherRecordsEventsForOomEventsCorrectContainerName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatcherRecordsEventsForOomEventsCorrectContainerName(t=%v)", t)
 	// By "incorrect" container name, we mean a container name for which we
 	// don't want to record an oom event.
 	tCtx := ktesting.Init(t)
@@ -131,11 +140,13 @@ func TestWatcherRecordsEventsForOomEventsCorrectContainerName(t *testing.T) {
 
 	eventsRecorded := getRecordedEvents(fakeRecorder, numExpectedOomEvents)
 	assert.Len(t, eventsRecorded, numExpectedOomEvents)
+	logritelog.Default().Printf("<<< Exiting TestWatcherRecordsEventsForOomEventsCorrectContainerName(t=%v)", t)
 }
 
 // TestWatcherRecordsEventsForOomEventsWithAdditionalInfo verifies that our the
 // emitted event has the proper pid/process data when appropriate.
 func TestWatcherRecordsEventsForOomEventsWithAdditionalInfo(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatcherRecordsEventsForOomEventsWithAdditionalInfo(t=%v)", t)
 	// The process and event info should appear in the event message.
 	eventPid := 1000
 	processName := "fakeProcess"
@@ -165,6 +176,7 @@ func TestWatcherRecordsEventsForOomEventsWithAdditionalInfo(t *testing.T) {
 		oomStreamer: fakeStreamer,
 	}
 	require.NoError(t, oomWatcher.Start(tCtx, node))
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	eventsRecorded := getRecordedEvents(fakeRecorder, numExpectedOomEvents)
 
@@ -172,4 +184,5 @@ func TestWatcherRecordsEventsForOomEventsWithAdditionalInfo(t *testing.T) {
 	assert.Contains(t, eventsRecorded[0], systemOOMEvent)
 	assert.Contains(t, eventsRecorded[0], fmt.Sprintf("pid: %d", eventPid))
 	assert.Contains(t, eventsRecorded[0], fmt.Sprintf("victim process: %s", processName))
+	logritelog.Default().Printf("<<< Exiting TestWatcherRecordsEventsForOomEventsWithAdditionalInfo(t=%v)", t)
 }

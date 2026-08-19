@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package library_test
+import logritelog "log"
 
 import (
 	"net/netip"
@@ -31,11 +32,13 @@ import (
 )
 
 func testIP(t *testing.T, expr string, expectResult ref.Val, expectRuntimeErr string, expectCompileErrs []string) {
+	logritelog.Default().Printf(">>> Entering testIP(t=%v,expr=%v,expectResult=%v,expectRuntimeErr=%v,expectCompileErrs=%v)", t, expr, expectResult, expectRuntimeErr, expectCompileErrs)
 	env, err := cel.NewEnv(
 		library.IP(),
 		library.CIDR(),
 	)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in testIP(t=%v,expr=%v,expectResult=%v,expectRuntimeErr=%v,expectCompileErrs=%v): %v", t, expr, expectResult, expectRuntimeErr, expectCompileErrs, err)
 		t.Fatalf("%v", err)
 	}
 
@@ -55,6 +58,7 @@ func testIP(t *testing.T, expr string, expectResult ref.Val, expectRuntimeErr st
 			for i, compileError := range issues.Errors() {
 				if compiledPattern.Match([]byte(compileError.Message)) {
 					didMatch = true
+					logritelog.Default().Printf("testIP(t=%v,expr=%v,expectResult=%v,expectRuntimeErr=%v,expectCompileErrs=%v): didMatch → %v", t, expr, expectResult, expectRuntimeErr, expectCompileErrs, didMatch)
 					matchedCompileErrs.Insert(i)
 				}
 			}
@@ -62,11 +66,13 @@ func testIP(t *testing.T, expr string, expectResult ref.Val, expectRuntimeErr st
 			if !didMatch {
 				missingCompileErrs = append(missingCompileErrs, expectedCompileErr)
 			} else if len(matchedCompileErrs) != len(issues.Errors()) {
+				logritelog.Default().Printf("testIP(t=%v,expr=%v,expectResult=%v,expectRuntimeErr=%v,expectCompileErrs=%v): missingCompileErrs → %v", t, expr, expectResult, expectRuntimeErr, expectCompileErrs, missingCompileErrs)
 				unmatchedErrs := []cel.Error{}
 				for i, issue := range issues.Errors() {
 					if !matchedCompileErrs.Has(i) {
 						unmatchedErrs = append(unmatchedErrs, *issue)
 					}
+						logritelog.Default().Printf("testIP(t=%v,expr=%v,expectResult=%v,expectRuntimeErr=%v,expectCompileErrs=%v): unmatchedErrs → %v", t, expr, expectResult, expectRuntimeErr, expectCompileErrs, unmatchedErrs)
 				}
 				require.Empty(t, unmatchedErrs, "unexpected compilation errors")
 			}
@@ -94,12 +100,15 @@ func testIP(t *testing.T, expr string, expectResult ref.Val, expectRuntimeErr st
 	} else if expectResult != nil {
 		converted := res.Equal(expectResult).Value().(bool)
 		require.True(t, converted, "expectation not equal to output")
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 	} else {
 		t.Fatal("expected result must not be nil")
 	}
+	logritelog.Default().Printf("<<< Exiting testIP(t=%v,expr=%v,expectResult=%v,expectRuntimeErr=%v,expectCompileErrs=%v)", t, expr, expectResult, expectRuntimeErr, expectCompileErrs)
 }
 
 func TestIP(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIP(t=%v)", t)
 	ipv4Addr, _ := netip.ParseAddr("192.168.0.1")
 	int4 := types.Int(4)
 
@@ -313,4 +322,5 @@ func TestIP(t *testing.T) {
 			testIP(t, tc.expr, tc.expectResult, tc.expectRuntimeErr, tc.expectCompileErrs)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestIP(t=%v)", t)
 }

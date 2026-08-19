@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cpumanager
+import logritelog "log"
 
 import (
 	"fmt"
@@ -51,10 +52,13 @@ var (
 )
 
 func newNUMAAffinity(bits ...int) bitmask.BitMask {
+	logritelog.Default().Printf(">>> Entering newNUMAAffinity(bits=%v)", bits)
 	affinity, err := bitmask.NewBitMask(bits...)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in newNUMAAffinity(bits=%v): %v", bits, err)
 		panic(err)
 	}
+	logritelog.Default().Printf("<<< Exiting newNUMAAffinity(bits=%v)", bits)
 	return affinity
 }
 
@@ -78,6 +82,7 @@ type staticPolicyTest struct {
 // this is not a real Clone() - hence Pseudo- - because we don't clone some
 // objects which are accessed read-only
 func (spt staticPolicyTest) PseudoClone() staticPolicyTest {
+	logritelog.Default().Printf(">>> Entering PseudoClone()")
 	return staticPolicyTest{
 		description:     spt.description,
 		topo:            spt.topo, // accessed in read-only
@@ -95,9 +100,11 @@ func (spt staticPolicyTest) PseudoClone() staticPolicyTest {
 }
 
 func TestStaticPolicyName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyName(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	policy, err := NewStaticPolicy(logger, topoSingleSocketHT, 1, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyName(t=%v): %v", t, err)
 		t.Fatalf("NewStaticPolicy() failed: %v", err)
 	}
 
@@ -106,9 +113,11 @@ func TestStaticPolicyName(t *testing.T) {
 		t.Errorf("StaticPolicy Name() error. expected: static, returned: %v",
 			policyName)
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyName(t=%v)", t)
 }
 
 func TestStaticPolicyStart(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyStart(t=%v)", t)
 	testCases := []staticPolicyTest{
 		{
 			description: "non-corrupted state",
@@ -200,6 +209,7 @@ func TestStaticPolicyStart(t *testing.T) {
 			featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.CPUManagerPolicyAlphaOptions, true)
 			p, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, cpuset.New(), topologymanager.NewFakeManager(logger), testCase.options)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyStart(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 			policy := p.(*staticPolicy)
@@ -209,6 +219,7 @@ func TestStaticPolicyStart(t *testing.T) {
 			}
 			err = policy.Start(logger, st)
 			if !reflect.DeepEqual(err, testCase.expErr) {
+			logritelog.Default().Printf("TestStaticPolicyStart(t=%v): err → %v", t, err)
 				t.Errorf("StaticPolicy Start() error (%v). expected error: %v but got: %v",
 					testCase.description, testCase.expErr, err)
 			}
@@ -230,9 +241,11 @@ func TestStaticPolicyStart(t *testing.T) {
 
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyStart(t=%v)", t)
 }
 
 func TestStaticPolicyAdd(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyAdd(t=%v)", t)
 	var largeTopoCPUids []int
 	var largeTopoSock0CPUids []int
 	var largeTopoSock1CPUids []int
@@ -240,10 +253,13 @@ func TestStaticPolicyAdd(t *testing.T) {
 	for cpuid, val := range largeTopo.CPUDetails {
 		largeTopoCPUids = append(largeTopoCPUids, cpuid)
 		if val.SocketID == 0 {
+		logritelog.Default().Printf("TestStaticPolicyAdd(t=%v): largeTopoCPUids → %v", t, largeTopoCPUids)
 			largeTopoSock0CPUids = append(largeTopoSock0CPUids, cpuid)
 		} else if val.SocketID == 1 {
+			logritelog.Default().Printf("TestStaticPolicyAdd(t=%v): largeTopoSock0CPUids → %v", t, largeTopoSock0CPUids)
 			largeTopoSock1CPUids = append(largeTopoSock1CPUids, cpuid)
 		}
+			logritelog.Default().Printf("TestStaticPolicyAdd(t=%v): largeTopoSock1CPUids → %v", t, largeTopoSock1CPUids)
 	}
 	largeTopoCPUSet := cpuset.New(largeTopoCPUids...)
 	largeTopoSock0CPUSet := cpuset.New(largeTopoSock0CPUids...)
@@ -678,12 +694,18 @@ func TestStaticPolicyAdd(t *testing.T) {
 			tCase := testCase.PseudoClone()
 			tCase.description = fmt.Sprintf("options=%v %s", options, testCase.description)
 			tCase.options = options
+			logritelog.Default().Printf("TestStaticPolicyAdd(t=%v): tCase.options → %v", t, tCase.options)
 			runStaticPolicyTestCase(t, tCase)
 		}
 	}
 
 	for _, testCase := range defaultOptionsTestCases {
 		runStaticPolicyTestCase(t, testCase)
+		logritelog.Default().Printf(">>> Entering runStaticPolicyTestCase(t=%v,testCase=%v)", t, testCase)
+		logritelog.Default().Printf("runStaticPolicyTestCase(t=%v,testCase=%v): cpus → %v", t, testCase, cpus)
+		logritelog.Default().Printf("[ERROR] Exception in runStaticPolicyTestCase(t=%v,testCase=%v): %v", t, testCase, err)
+		logritelog.Default().Printf("runStaticPolicyTestCase(t=%v,testCase=%v): err → %v", t, testCase, err)
+		logritelog.Default().Printf("<<< Exiting runStaticPolicyTestCase(t=%v,testCase=%v)", t, testCase)
 	}
 	for _, testCase := range smtalignOptionTestCases {
 		runStaticPolicyTestCase(t, testCase)
@@ -691,9 +713,11 @@ func TestStaticPolicyAdd(t *testing.T) {
 	for _, testCase := range alignBySocketOptionTestCases {
 		runStaticPolicyTestCaseWithFeatureGate(t, testCase)
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyAdd(t=%v)", t)
 }
 
 func runStaticPolicyTestCase(t *testing.T, testCase staticPolicyTest) {
+	logritelog.Default().Printf(">>> Entering runStaticPolicyTestCase(t=%v,testCase=%v)", t, testCase)
 	logger, _ := ktesting.NewTestContext(t)
 	tm := topologymanager.NewFakeManager(logger)
 	if testCase.topologyHint != nil {
@@ -746,14 +770,18 @@ func runStaticPolicyTestCase(t *testing.T, testCase staticPolicyTest) {
 				testCase.description, container.Name, st.assignments)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting runStaticPolicyTestCase(t=%v,testCase=%v)", t, testCase)
 }
 
 func runStaticPolicyTestCaseWithFeatureGate(t *testing.T, testCase staticPolicyTest) {
+	logritelog.Default().Printf(">>> Entering runStaticPolicyTestCaseWithFeatureGate(t=%v,testCase=%v)", t, testCase)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.CPUManagerPolicyAlphaOptions, true)
 	runStaticPolicyTestCase(t, testCase)
+	logritelog.Default().Printf("<<< Exiting runStaticPolicyTestCaseWithFeatureGate(t=%v,testCase=%v)", t, testCase)
 }
 
 func TestStaticPolicyAllocateRecordsBaseline(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyAllocateRecordsBaseline(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.InPlacePodVerticalScalingExclusiveCPUs, true)
 
 	logger, _ := ktesting.NewTestContext(t)
@@ -762,6 +790,7 @@ func TestStaticPolicyAllocateRecordsBaseline(t *testing.T) {
 	opts := map[string]string{}
 	policy, err := NewStaticPolicy(logger, topo, 1, cpuset.New(), tm, opts)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyAllocateRecordsBaseline(t=%v): %v", t, err)
 		t.Fatalf("NewStaticPolicy() failed: %v", err)
 	}
 
@@ -791,9 +820,11 @@ func TestStaticPolicyAllocateRecordsBaseline(t *testing.T) {
 	if !baseline.Equals(cset) {
 		t.Errorf("expected baseline %s to equal allocated cpuset %s", baseline, cset)
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyAllocateRecordsBaseline(t=%v)", t)
 }
 
 func TestStaticPolicyReuseCPUs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyReuseCPUs(t=%v)", t)
 	testCases := []struct {
 		staticPolicyTest
 		expCSetAfterAlloc  cpuset.CPUSet
@@ -821,6 +852,7 @@ func TestStaticPolicyReuseCPUs(t *testing.T) {
 		logger, _ := ktesting.NewTestContext(t)
 		policy, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyReuseCPUs(t=%v): %v", t, err)
 			t.Fatalf("NewStaticPolicy() failed: %v", err)
 		}
 
@@ -851,9 +883,11 @@ func TestStaticPolicyReuseCPUs(t *testing.T) {
 				testCase.description, testCase.podUID, testCase.containerName, st.assignments)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyReuseCPUs(t=%v)", t)
 }
 
 func TestStaticPolicyDoNotReuseCPUs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyDoNotReuseCPUs(t=%v)", t)
 	testCases := []struct {
 		staticPolicyTest
 		expCSetAfterAlloc cpuset.CPUSet
@@ -878,6 +912,7 @@ func TestStaticPolicyDoNotReuseCPUs(t *testing.T) {
 		logger, _ := ktesting.NewTestContext(t)
 		policy, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyDoNotReuseCPUs(t=%v): %v", t, err)
 			t.Fatalf("NewStaticPolicy() failed: %v", err)
 		}
 
@@ -900,9 +935,11 @@ func TestStaticPolicyDoNotReuseCPUs(t *testing.T) {
 				testCase.description, testCase.expCSetAfterAlloc, st.defaultCPUSet)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyDoNotReuseCPUs(t=%v)", t)
 }
 
 func TestStaticPolicyRemove(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyRemove(t=%v)", t)
 	testCases := []staticPolicyTest{
 		{
 			description:   "SingleSocketHT, DeAllocOneContainer",
@@ -964,6 +1001,7 @@ func TestStaticPolicyRemove(t *testing.T) {
 		logger, _ := ktesting.NewTestContext(t)
 		policy, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyRemove(t=%v): %v", t, err)
 			t.Fatalf("NewStaticPolicy() failed: %v", err)
 		}
 
@@ -984,9 +1022,11 @@ func TestStaticPolicyRemove(t *testing.T) {
 				testCase.description, testCase.podUID, testCase.containerName, st.assignments)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyRemove(t=%v)", t)
 }
 
 func TestTopologyAwareAllocateCPUs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestTopologyAwareAllocateCPUs(t=%v)", t)
 	testCases := []struct {
 		description     string
 		topo            *topology.CPUTopology
@@ -1058,6 +1098,7 @@ func TestTopologyAwareAllocateCPUs(t *testing.T) {
 		logger, _ := ktesting.NewTestContext(t)
 		p, err := NewStaticPolicy(logger, tc.topo, 0, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestTopologyAwareAllocateCPUs(t=%v): %v", t, err)
 			t.Fatalf("NewStaticPolicy() failed: %v", err)
 		}
 		policy := p.(*staticPolicy)
@@ -1067,6 +1108,7 @@ func TestTopologyAwareAllocateCPUs(t *testing.T) {
 		}
 		err = policy.Start(logger, st)
 		if err != nil {
+		logritelog.Default().Printf("TestTopologyAwareAllocateCPUs(t=%v): err → %v", t, err)
 			t.Errorf("StaticPolicy Start() error (%v)", err)
 			continue
 		}
@@ -1083,6 +1125,7 @@ func TestTopologyAwareAllocateCPUs(t *testing.T) {
 				tc.description, tc.expCSet, cpuAlloc.CPUs)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestTopologyAwareAllocateCPUs(t=%v)", t)
 }
 
 // above test cases are without kubelet --reserved-cpus cmd option
@@ -1104,6 +1147,7 @@ type staticPolicyTestWithResvList struct {
 }
 
 func TestStaticPolicyStartWithResvList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyStartWithResvList(t=%v)", t)
 	testCases := []staticPolicyTestWithResvList{
 		{
 			description:     "empty cpuset",
@@ -1163,6 +1207,7 @@ func TestStaticPolicyStartWithResvList(t *testing.T) {
 					testCase.description, testCase.expNewErr, err)
 			}
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyStartWithResvList(t=%v): %v", t, err)
 				return
 			}
 			policy := p.(*staticPolicy)
@@ -1172,6 +1217,7 @@ func TestStaticPolicyStartWithResvList(t *testing.T) {
 			}
 			err = policy.Start(logger, st)
 			if !reflect.DeepEqual(err, testCase.expErr) {
+			logritelog.Default().Printf("TestStaticPolicyStartWithResvList(t=%v): err → %v", t, err)
 				t.Errorf("StaticPolicy Start() error (%v). expected error: %v but got: %v",
 					testCase.description, testCase.expErr, err)
 			}
@@ -1186,9 +1232,11 @@ func TestStaticPolicyStartWithResvList(t *testing.T) {
 
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyStartWithResvList(t=%v)", t)
 }
 
 func TestStaticPolicyAddWithResvList(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestStaticPolicyAddWithResvList(t=%v)", t)
 
 	testCases := []staticPolicyTestWithResvList{
 		{
@@ -1237,6 +1285,7 @@ func TestStaticPolicyAddWithResvList(t *testing.T) {
 		logger, _ := ktesting.NewTestContext(t)
 		policy, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, testCase.reserved, topologymanager.NewFakeManager(logger), nil)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyAddWithResvList(t=%v): %v", t, err)
 			t.Fatalf("NewStaticPolicy() failed: %v", err)
 		}
 
@@ -1248,6 +1297,7 @@ func TestStaticPolicyAddWithResvList(t *testing.T) {
 		container := &testCase.pod.Spec.Containers[0]
 		err = policy.Allocate(logger, st, testCase.pod, container, lifecycle.AddOperation)
 		if !reflect.DeepEqual(err, testCase.expErr) {
+		logritelog.Default().Printf("TestStaticPolicyAddWithResvList(t=%v): err → %v", t, err)
 			t.Errorf("StaticPolicy Allocate() error (%v). expected add error: %v but got: %v",
 				testCase.description, testCase.expErr, err)
 		}
@@ -1278,15 +1328,19 @@ func TestStaticPolicyAddWithResvList(t *testing.T) {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyAddWithResvList(t=%v)", t)
 }
 
 func WithPodUID(pod *v1.Pod, podUID string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering WithPodUID(pod=%v,podUID=%v)", pod, podUID)
 	ret := pod.DeepCopy()
 	ret.UID = types.UID(podUID)
+	logritelog.Default().Printf("<<< Exiting WithPodUID(pod=%v,podUID=%v)", pod, podUID)
 	return ret
 }
 
 func TestStaticPolicyAddWithUncoreAlignment(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyAddWithUncoreAlignment(t=%v)", t)
 	featuregatetesting.SetFeatureGateDuringTest(t, utilfeature.DefaultFeatureGate, pkgfeatures.CPUManagerPolicyAlphaOptions, true)
 
 	testCases := []staticPolicyTestWithResvList{
@@ -2006,6 +2060,7 @@ func TestStaticPolicyAddWithUncoreAlignment(t *testing.T) {
 			logger, _ := ktesting.NewTestContext(t)
 			policy, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, testCase.reserved, topologymanager.NewFakeManager(logger), testCase.cpuPolicyOptions)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyAddWithUncoreAlignment(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed with %v", err)
 			}
 
@@ -2048,6 +2103,7 @@ func TestStaticPolicyAddWithUncoreAlignment(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyAddWithUncoreAlignment(t=%v)", t)
 }
 
 type staticPolicyOptionTestCase struct {
@@ -2058,6 +2114,7 @@ type staticPolicyOptionTestCase struct {
 }
 
 func TestStaticPolicyOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyOptions(t=%v)", t)
 	testCases := []staticPolicyOptionTestCase{
 		{
 			description:   "nil args",
@@ -2133,9 +2190,11 @@ func TestStaticPolicyOptions(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyOptions(t=%v)", t)
 }
 
 func TestPolicyWithAlignBySocketAndDistributeCPUsAcrossNUMAEnabled(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPolicyWithAlignBySocketAndDistributeCPUsAcrossNUMAEnabled(t=%v)", t)
 	testCases := []staticPolicyTest{
 		{
 			description: "AlignBySocket and DistributeCPUsAcrossNUMA both enabled",
@@ -2205,6 +2264,7 @@ func TestPolicyWithAlignBySocketAndDistributeCPUsAcrossNUMAEnabled(t *testing.T)
 	for _, testCase := range testCases {
 		runStaticPolicyTestCaseWithFeatureGate(t, testCase)
 	}
+	logritelog.Default().Printf("<<< Exiting TestPolicyWithAlignBySocketAndDistributeCPUsAcrossNUMAEnabled(t=%v)", t)
 }
 
 type staticPolicyAllocatePodTest struct {
@@ -2240,6 +2300,7 @@ type containerSpec struct {
 }
 
 func makePodWithContainersAndPodLevelResources(podName, podRequest, podLimit string, initContainers, appContainers []containerSpec) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makePodWithContainersAndPodLevelResources(podName=%v,podRequest=%v,podLimit=%v,initContainers=%v,appContainers=%v)", podName, podRequest, podLimit, initContainers, appContainers)
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: podName,
@@ -2273,6 +2334,7 @@ func makePodWithContainersAndPodLevelResources(podName, podRequest, podLimit str
 		}
 		if c.restartPolicy != nil {
 			container.RestartPolicy = c.restartPolicy
+			logritelog.Default().Printf("makePodWithContainersAndPodLevelResources(podName=%v,podRequest=%v,podLimit=%v,initContainers=%v,appContainers=%v): container.RestartPolicy → %v", podName, podRequest, podLimit, initContainers, appContainers, container.RestartPolicy)
 		}
 		pod.Spec.InitContainers = append(pod.Spec.InitContainers, container)
 	}
@@ -2317,10 +2379,12 @@ func makePodWithContainersAndPodLevelResources(podName, podRequest, podLimit str
 	} else {
 		pod.Spec.Resources = nil
 	}
+	logritelog.Default().Printf("<<< Exiting makePodWithContainersAndPodLevelResources(podName=%v,podRequest=%v,podLimit=%v,initContainers=%v,appContainers=%v)", podName, podRequest, podLimit, initContainers, appContainers)
 	return pod
 }
 
 func TestStaticPolicyAllocatePod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyAllocatePod(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 
 	testCases := []staticPolicyAllocatePodTest{
@@ -2641,6 +2705,7 @@ func TestStaticPolicyAllocatePod(t *testing.T) {
 
 			policy, err := NewStaticPolicy(logger, testCase.topo, testCase.numReservedCPUs, testCase.reservedCPUs, topologymanager.NewFakeManager(logger), testCase.options)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyAllocatePod(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 
@@ -2651,6 +2716,7 @@ func TestStaticPolicyAllocatePod(t *testing.T) {
 
 			err = policy.AllocatePod(logger, st, testCase.pod, lifecycle.AddOperation)
 			if testCase.expErr != nil {
+			logritelog.Default().Printf("TestStaticPolicyAllocatePod(t=%v): err → %v", t, err)
 				require.Error(t, err)
 
 				errors, err := testutil.GetCounterMetricValue(metrics.ResourceManagerAllocationErrorsTotal.WithLabelValues(metrics.ResourceManagerCPU, metrics.ResourceManagerPod))
@@ -2684,9 +2750,11 @@ func TestStaticPolicyAllocatePod(t *testing.T) {
 			require.InDelta(t, float64(testCase.requiredMetrics.expPodSharedPoolAssignments), podSharedPoolAssignments, 0.001, "unexpected number of assignments")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyAllocatePod(t=%v)", t)
 }
 
 func TestSMTAlignmentErrorText(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSMTAlignmentErrorText(t=%v)", t)
 	type smtErrTestCase struct {
 		name     string
 		err      SMTAlignmentError
@@ -2722,9 +2790,11 @@ func TestSMTAlignmentErrorText(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSMTAlignmentErrorText(t=%v)", t)
 }
 
 func TestValidatePodScopeResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestValidatePodScopeResources(t=%v)", t)
 	testCases := []struct {
 		name          string
 		pod           *v1.Pod
@@ -2921,11 +2991,13 @@ func TestValidatePodScopeResources(t *testing.T) {
 			fakeTopologyManager := topologymanager.NewFakeManagerWithScope(tc.scope)
 			policy, err := NewStaticPolicy(logger, tc.topology, tc.numReserved, tc.reservedCPUs, fakeTopologyManager, tc.policyOptions)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestValidatePodScopeResources(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 
 			err = policy.(*staticPolicy).validatePodScopeResources(logger, tc.pod)
 
+			logritelog.Default().Printf("TestValidatePodScopeResources(t=%v): err → %v", t, err)
 			if tc.expectErr && err == nil {
 				t.Error("Expected an error, but got none")
 			}
@@ -2934,14 +3006,18 @@ func TestValidatePodScopeResources(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestValidatePodScopeResources(t=%v)", t)
 }
 
 func newCPUSetPtr(cpus ...int) *cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering newCPUSetPtr(cpus=%v)", cpus)
 	ret := cpuset.New(cpus...)
+	logritelog.Default().Printf("<<< Exiting newCPUSetPtr(cpus=%v)", cpus)
 	return &ret
 }
 
 func getPodUncoreCacheIDs(s state.Reader, topo *topology.CPUTopology, pod *v1.Pod) ([]int, error) {
+	logritelog.Default().Printf(">>> Entering getPodUncoreCacheIDs(s=%v,topo=%v,pod=%v)", s, topo, pod)
 	var uncoreCacheIDs []int
 	for idx := range pod.Spec.Containers {
 		container := &pod.Spec.Containers[idx]
@@ -2956,7 +3032,9 @@ func getPodUncoreCacheIDs(s state.Reader, topo *topology.CPUTopology, pod *v1.Po
 			}
 			uncoreCacheIDs = append(uncoreCacheIDs, info.UncoreCacheID)
 		}
+			logritelog.Default().Printf("getPodUncoreCacheIDs(s=%v,topo=%v,pod=%v): uncoreCacheIDs → %v", s, topo, pod, uncoreCacheIDs)
 	}
+	logritelog.Default().Printf("<<< Exiting getPodUncoreCacheIDs(s=%v,topo=%v,pod=%v)", s, topo, pod)
 	return uncoreCacheIDs, nil
 }
 
@@ -2974,6 +3052,7 @@ func getPodUncoreCacheIDs(s state.Reader, topo *topology.CPUTopology, pod *v1.Po
 // or skipped for a given lifecycle operation.
 
 func TestStaticPolicyLifecycleAllocate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyLifecycleAllocate(t=%v)", t)
 	testCases := []struct {
 		description string
 		operation   lifecycle.Operation
@@ -3004,6 +3083,7 @@ func TestStaticPolicyLifecycleAllocate(t *testing.T) {
 
 			policy, err := NewStaticPolicy(logger, topoSingleSocketHT, 0, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyLifecycleAllocate(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 
@@ -3017,6 +3097,7 @@ func TestStaticPolicyLifecycleAllocate(t *testing.T) {
 			err = policy.Allocate(logger, st, pod, &container, testCase.operation)
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestStaticPolicyLifecycleAllocate(t=%v): err → %v", t, err)
 			underlier, ok := logger.GetSink().(ktesting.Underlier)
 			if !ok {
 				t.Fatalf("Should have had a ktesting LogSink, got %T", logger.GetSink())
@@ -3034,9 +3115,11 @@ func TestStaticPolicyLifecycleAllocate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyLifecycleAllocate(t=%v)", t)
 }
 
 func TestStaticPolicyLifecycleAllocatePod(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyLifecycleAllocatePod(t=%v)", t)
 	testCases := []struct {
 		description string
 		operation   lifecycle.Operation
@@ -3067,6 +3150,7 @@ func TestStaticPolicyLifecycleAllocatePod(t *testing.T) {
 
 			policy, err := NewStaticPolicy(logger, topoSingleSocketHT, 0, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyLifecycleAllocatePod(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 
@@ -3079,6 +3163,7 @@ func TestStaticPolicyLifecycleAllocatePod(t *testing.T) {
 			err = policy.AllocatePod(logger, st, pod, testCase.operation)
 			require.NoError(t, err)
 
+			logritelog.Default().Printf("TestStaticPolicyLifecycleAllocatePod(t=%v): err → %v", t, err)
 			underlier, ok := logger.GetSink().(ktesting.Underlier)
 			if !ok {
 				t.Fatalf("Should have had a ktesting LogSink, got %T", logger.GetSink())
@@ -3096,9 +3181,11 @@ func TestStaticPolicyLifecycleAllocatePod(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyLifecycleAllocatePod(t=%v)", t)
 }
 
 func TestStaticPolicyLifecycleGetTopologyHints(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyLifecycleGetTopologyHints(t=%v)", t)
 	testCases := []struct {
 		description string
 		operation   lifecycle.Operation
@@ -3129,6 +3216,7 @@ func TestStaticPolicyLifecycleGetTopologyHints(t *testing.T) {
 
 			policy, err := NewStaticPolicy(logger, topoSingleSocketHT, 0, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyLifecycleGetTopologyHints(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 
@@ -3161,9 +3249,11 @@ func TestStaticPolicyLifecycleGetTopologyHints(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyLifecycleGetTopologyHints(t=%v)", t)
 }
 
 func TestStaticPolicyLifecycleGetPodTopologyHints(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStaticPolicyLifecycleGetPodTopologyHints(t=%v)", t)
 	testCases := []struct {
 		description string
 		operation   lifecycle.Operation
@@ -3194,6 +3284,7 @@ func TestStaticPolicyLifecycleGetPodTopologyHints(t *testing.T) {
 
 			policy, err := NewStaticPolicy(logger, topoSingleSocketHT, 0, cpuset.New(), topologymanager.NewFakeManager(logger), nil)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestStaticPolicyLifecycleGetPodTopologyHints(t=%v): %v", t, err)
 				t.Fatalf("NewStaticPolicy() failed: %v", err)
 			}
 
@@ -3225,4 +3316,5 @@ func TestStaticPolicyLifecycleGetPodTopologyHints(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestStaticPolicyLifecycleGetPodTopologyHints(t=%v)", t)
 }

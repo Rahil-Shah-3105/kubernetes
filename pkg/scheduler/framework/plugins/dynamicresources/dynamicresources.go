@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package dynamicresources
+import logritelog "log"
 
 import (
 	"context"
@@ -202,6 +203,7 @@ var (
 
 // New initializes a new plugin and returns it.
 func New(ctx context.Context, plArgs runtime.Object, fh fwk.Handle, fts feature.Features) (fwk.Plugin, error) {
+	logritelog.Default().Printf(">>> Entering New(ctx=%v,plArgs=%v,fh=%v,fts=%v)", ctx, plArgs, fh, fts)
 	if !fts.EnableDynamicResourceAllocation {
 		// Disabled, won't do anything.
 		return &DynamicResources{}, nil
@@ -239,11 +241,14 @@ func New(ctx context.Context, plArgs runtime.Object, fh fwk.Handle, fts feature.
 	podInformer := fh.SharedInformerFactory().Core().V1().Pods()
 	podResourceClaimIndex := podResourceClaimIndexPrefix + "-" + fh.ProfileName()
 	if err := podInformer.Informer().AddIndexers(cache.Indexers{podResourceClaimIndex: podResourceClaimIndexFunc}); err != nil {
+		logritelog.Default().Printf(">>> Entering Name()")
 		return nil, fmt.Errorf("failed to add pod resource claim indexer: %w", err)
 	}
 	pl.podIndexer = podInformer.Informer().GetIndexer()
 	pl.podResourceClaimIndex = podResourceClaimIndex
+	logritelog.Default().Printf("New(ctx=%v,plArgs=%v,fh=%v,fts=%v): pl.podResourceClaimIndex → %v", ctx, plArgs, fh, fts, pl.podResourceClaimIndex)
 
+	logritelog.Default().Printf("<<< Exiting New(ctx=%v,plArgs=%v,fh=%v,fts=%v)", ctx, plArgs, fh, fts)
 	return pl, nil
 }
 
@@ -267,7 +272,9 @@ func (pl *DynamicResources) Name() string {
 // we exclude any pod with a DRA claim from signatures. We should improve this.
 // See https://github.com/kubernetes/kubernetes/issues/134986
 func (pl *DynamicResources) SignPod(ctx context.Context, pod *v1.Pod) ([]fwk.SignFragment, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering SignPod(ctx=%v,pod=%v)", ctx, pod)
 	if len(pod.Spec.ResourceClaims) > 0 {
+	logritelog.Default().Printf("<<< Exiting SignPod(ctx=%v,pod=%v)", ctx, pod)
 		return nil, fwk.NewStatus(fwk.Unschedulable, "pods with dra resource claims are not signable")
 	}
 	return nil, nil
@@ -276,6 +283,7 @@ func (pl *DynamicResources) SignPod(ctx context.Context, pod *v1.Pod) ([]fwk.Sig
 // EventsToRegister returns the possible events that may make a Pod
 // failed by this plugin schedulable.
 func (pl *DynamicResources) EventsToRegister(_ context.Context) ([]fwk.ClusterEventWithHint, error) {
+	logritelog.Default().Printf(">>> Entering EventsToRegister()")
 	if !pl.enabled {
 		return nil, nil
 	}
@@ -294,6 +302,7 @@ func (pl *DynamicResources) EventsToRegister(_ context.Context) ([]fwk.ClusterEv
 		{Event: fwk.ClusterEvent{Resource: fwk.ResourceSlice, ActionType: fwk.Add | fwk.Update}},
 	}
 
+	logritelog.Default().Printf("<<< Exiting EventsToRegister()")
 	return events, nil
 }
 
@@ -301,11 +310,13 @@ func (pl *DynamicResources) EventsToRegister(_ context.Context) ([]fwk.ClusterEv
 // scheduled. When this fails, one of the registered events can trigger another
 // attempt.
 func (pl *DynamicResources) PreEnqueue(ctx context.Context, pod *v1.Pod) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PreEnqueue(ctx=%v,pod=%v)", ctx, pod)
 	if !pl.enabled {
 		return nil
 	}
 
 	if err := pl.foreachPodResourceClaim(pod, nil); err != nil {
+	logritelog.Default().Printf("<<< Exiting PreEnqueue(ctx=%v,pod=%v)", ctx, pod)
 		return statusUnschedulable(klog.FromContext(ctx), err.Error())
 	}
 	return nil
@@ -314,6 +325,7 @@ func (pl *DynamicResources) PreEnqueue(ctx context.Context, pod *v1.Pod) (status
 // podResourceClaimIndexFunc is an index function that returns ResourceClaim keys
 // (namespace/name) for any ResourceClaim referenced by a pod.
 func podResourceClaimIndexFunc(obj interface{}) ([]string, error) {
+	logritelog.Default().Printf(">>> Entering podResourceClaimIndexFunc(obj=%v)", obj)
 	pod, ok := obj.(*v1.Pod)
 	if !ok {
 		return nil, nil
@@ -326,11 +338,13 @@ func podResourceClaimIndexFunc(obj interface{}) ([]string, error) {
 		}
 		keySet.Insert(pod.Namespace + "/" + *claimName)
 	}
+	logritelog.Default().Printf("<<< Exiting podResourceClaimIndexFunc(obj=%v)", obj)
 	return keySet.UnsortedList(), nil
 }
 
 // preQueueingHint returns the pods affected by a ResourceClaim event.
 func (pl *DynamicResources) preQueueingHint(logger klog.Logger, oldObj, newObj interface{}) (fwk.PreQueueingHintResult, error) {
+	logritelog.Default().Printf(">>> Entering preQueueingHint(logger=%v,oldObj=%v,newObj=%v)", logger, oldObj, newObj)
 	if oldObj != nil && newObj != nil {
 		if oldClaim, ok := oldObj.(*resourceapi.ResourceClaim); ok {
 			if newClaim, ok := newObj.(*resourceapi.ResourceClaim); ok {
@@ -368,7 +382,9 @@ func (pl *DynamicResources) preQueueingHint(logger klog.Logger, oldObj, newObj i
 		if pod, ok := obj.(*v1.Pod); ok {
 			pods = append(pods, types.NamespacedName{Name: pod.Name, Namespace: pod.Namespace})
 		}
+			logritelog.Default().Printf("preQueueingHint(logger=%v,oldObj=%v,newObj=%v): pods → %v", logger, oldObj, newObj, pods)
 	}
+	logritelog.Default().Printf("<<< Exiting preQueueingHint(logger=%v,oldObj=%v,newObj=%v)", logger, oldObj, newObj)
 	return fwk.PreQueueingHintResult{Pods: pods}, nil
 }
 
@@ -377,6 +393,7 @@ func (pl *DynamicResources) preQueueingHint(logger klog.Logger, oldObj, newObj i
 // pod schedulable. It errs on the side of letting a pod scheduling attempt
 // happen.
 func (pl *DynamicResources) isSchedulableAfterClaimChange(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterClaimChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	if newObj == nil {
 		if _, ok := (oldObj).(cache.DeletedFinalStateUnknown); ok {
 			// Normally we should have seen an update event where the allocation got removed.
@@ -421,6 +438,7 @@ func (pl *DynamicResources) isSchedulableAfterClaimChange(logger klog.Logger, po
 	if err := pl.foreachPodResourceClaim(pod, func(_ string, claim *resourceapi.ResourceClaim) {
 		if claim.UID == modifiedClaim.UID {
 			usesClaim = true
+			logritelog.Default().Printf("isSchedulableAfterClaimChange(logger=%v,pod=%v,oldObj=%v,newObj=%v): usesClaim → %v", logger, pod, oldObj, newObj, usesClaim)
 		}
 	}); err != nil {
 		// This is not an unexpected error: we know that
@@ -468,6 +486,7 @@ func (pl *DynamicResources) isSchedulableAfterClaimChange(logger klog.Logger, po
 	}
 
 	logger.V(5).Info("status of claim for pod got updated", "pod", klog.KObj(pod), "claim", klog.KObj(modifiedClaim))
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterClaimChange(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.Queue, nil
 }
 
@@ -475,6 +494,7 @@ func (pl *DynamicResources) isSchedulableAfterClaimChange(logger klog.Logger, po
 // an informer. It checks whether that change adds the ResourceClaim(s) that the
 // pod has been waiting for.
 func (pl *DynamicResources) isSchedulableAfterTargetPodUpdate(logger klog.Logger, pod *v1.Pod, oldObj, newObj interface{}) (fwk.QueueingHint, error) {
+	logritelog.Default().Printf(">>> Entering isSchedulableAfterTargetPodUpdate(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	_, modifiedPod, err := schedutil.As[*v1.Pod](nil, newObj)
 	if err != nil {
 		// Shouldn't happen.
@@ -490,11 +510,13 @@ func (pl *DynamicResources) isSchedulableAfterTargetPodUpdate(logger klog.Logger
 	}
 
 	logger.V(5).Info("pod got updated and is schedulable", "pod", klog.KObj(pod))
+	logritelog.Default().Printf("<<< Exiting isSchedulableAfterTargetPodUpdate(logger=%v,pod=%v,oldObj=%v,newObj=%v)", logger, pod, oldObj, newObj)
 	return fwk.Queue, nil
 }
 
 // podResourceClaims returns the ResourceClaims for all pod.Spec.PodResourceClaims.
 func (pl *DynamicResources) podResourceClaims(pod *v1.Pod) ([]*resourceapi.ResourceClaim, error) {
+	logritelog.Default().Printf(">>> Entering podResourceClaims(pod=%v)", pod)
 	claims := make([]*resourceapi.ResourceClaim, 0, len(pod.Spec.ResourceClaims))
 	if err := pl.foreachPodResourceClaim(pod, func(_ string, claim *resourceapi.ResourceClaim) {
 		// We store the pointer as returned by the lister. The
@@ -503,6 +525,8 @@ func (pl *DynamicResources) podResourceClaims(pod *v1.Pod) ([]*resourceapi.Resou
 		// existing object that we point to here.
 		claims = append(claims, claim)
 	}); err != nil {
+		logritelog.Default().Printf("podResourceClaims(pod=%v): claims → %v", pod, claims)
+	logritelog.Default().Printf("<<< Exiting podResourceClaims(pod=%v)", pod)
 		return nil, err
 	}
 	return claims, nil
@@ -512,6 +536,7 @@ func (pl *DynamicResources) podResourceClaims(pod *v1.Pod) ([]*resourceapi.Resou
 // each of the Pod's claims should be bound, as recorded in ResourceClaims'
 // Status.ReservedFor. References are either to the Pod itself or its PodGroup.
 func (pl *DynamicResources) podResourceClaimBindings(pod *v1.Pod) ([]resourceapi.ResourceClaimConsumerReference, error) {
+	logritelog.Default().Printf(">>> Entering podResourceClaimBindings(pod=%v)", pod)
 	if !pl.fts.EnableDRAWorkloadResourceClaims {
 		return nil, nil
 	}
@@ -519,6 +544,8 @@ func (pl *DynamicResources) podResourceClaimBindings(pod *v1.Pod) ([]resourceapi
 	bindings := make([]resourceapi.ResourceClaimConsumerReference, 0, len(pod.Spec.ResourceClaims))
 	podGroup, err := pl.getPodGroupSnapshot(pod)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering getPodGroupSnapshot(pod=%v)", pod)
+		logritelog.Default().Printf("<<< Exiting getPodGroupSnapshot(pod=%v)", pod)
 		return nil, err
 	}
 	for _, podClaim := range pod.Spec.ResourceClaims {
@@ -528,12 +555,15 @@ func (pl *DynamicResources) podResourceClaimBindings(pod *v1.Pod) ([]resourceapi
 		}
 		bindings = append(bindings, bindTo)
 	}
+		logritelog.Default().Printf("podResourceClaimBindings(pod=%v): bindings → %v", pod, bindings)
+	logritelog.Default().Printf("<<< Exiting podResourceClaimBindings(pod=%v)", pod)
 	return bindings, nil
 }
 
 // foreachPodResourceClaim checks that each ResourceClaim for the pod exists.
 // It calls an optional handler for those claims that it finds.
 func (pl *DynamicResources) foreachPodResourceClaim(pod *v1.Pod, cb func(podResourceName string, claim *resourceapi.ResourceClaim)) error {
+	logritelog.Default().Printf(">>> Entering foreachPodResourceClaim(pod=%v,cb=%v)", pod, cb)
 	for _, resource := range pod.Spec.ResourceClaims {
 		claimName, mustCheckOwner, err := resourceclaim.Name(pod, &resource)
 		if err != nil {
@@ -563,6 +593,7 @@ func (pl *DynamicResources) foreachPodResourceClaim(pod *v1.Pod, cb func(podReso
 			cb(resource.Name, claim)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting foreachPodResourceClaim(pod=%v,cb=%v)", pod, cb)
 	return nil
 }
 
@@ -570,6 +601,7 @@ func (pl *DynamicResources) foreachPodResourceClaim(pod *v1.Pod, cb func(podReso
 // immediate claims bound. UnschedulableAndUnresolvable is returned if
 // the pod cannot be scheduled at the moment on any node.
 func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState, pod *v1.Pod, nodes []fwk.NodeInfo) (*fwk.PreFilterResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v)", ctx, state, pod, nodes)
 	if pl.fts.EnableInPlacePodVerticalScalingSchedulerPreemption && resource.IsPodResizeDeferred(pod) {
 		return nil, fwk.NewStatus(fwk.Skip)
 	}
@@ -589,6 +621,8 @@ func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState,
 
 	podGroupState, err := getOrCreatePodGroupStateData(state)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering getOrCreatePodGroupStateData(cs=%v)", cs)
+		logritelog.Default().Printf("<<< Exiting getOrCreatePodGroupStateData(cs=%v)", cs)
 		return nil, statusError(logger, err)
 	}
 	// If podGroupState exists add pod's state to it, so it can be use in PodGroupPostFilter.
@@ -633,6 +667,8 @@ func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState,
 		if claim.Status.Allocation != nil {
 			nodeSelector, err := nodeSelectorFromAllocation(claim.Status.Allocation)
 			if err != nil {
+				logritelog.Default().Printf(">>> Entering nodeSelectorFromAllocation(allocation=%v)", allocation)
+				logritelog.Default().Printf("<<< Exiting nodeSelectorFromAllocation(allocation=%v)", allocation)
 				return nil, statusError(logger, err)
 			}
 			s.informationsForClaim[index].availableOnNodes = nodeSelector
@@ -709,6 +745,8 @@ func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState,
 					for _, subRequest := range request.FirstAvailable {
 						qualRequestName := strings.Join([]string{request.Name, subRequest.Name}, "/")
 						if status := pl.validateDeviceClass(logger, subRequest.DeviceClassName, qualRequestName); status != nil {
+							logritelog.Default().Printf(">>> Entering statusUnschedulable(logger=%v,reason=%v,kv=%v)", logger, reason, kv)
+							logritelog.Default().Printf("<<< Exiting statusUnschedulable(logger=%v,reason=%v,kv=%v)", logger, reason, kv)
 							return nil, status
 						}
 					}
@@ -740,6 +778,7 @@ func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState,
 						for _, mapping := range device.NodeAllocatableResources {
 							if mapping.Mapping != nil {
 								isMapped = true
+								logritelog.Default().Printf("PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v): isMapped → %v", ctx, state, pod, nodes, isMapped)
 								break
 							}
 						}
@@ -759,6 +798,7 @@ func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState,
 			for _, claim := range claims.toAllocate() {
 				claimsToAllocate = append(claimsToAllocate, claim)
 			}
+				logritelog.Default().Printf("PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v): claimsToAllocate → %v", ctx, state, pod, nodes, claimsToAllocate)
 			loggerV.Info("Preparing allocation with structured parameters", "pod", klog.KObj(pod), "resourceclaims", klog.KObjSlice(claimsToAllocate))
 		}
 
@@ -821,11 +861,22 @@ func (pl *DynamicResources) PreFilter(ctx context.Context, state fwk.CycleState,
 		features := AllocatorFeatures(pl.fts)
 		allocator, err := structured.NewAllocator(ctx, features, *allocatedState, pl.draManager.DeviceClasses(), slices, pl.celCache)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering AllocatorFeatures(fts=%v)", fts)
 			return nil, statusError(logger, err)
 		}
 		s.allocator = allocator
+		logritelog.Default().Printf("PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v): s.allocator → %v", ctx, state, pod, nodes, s.allocator)
 	}
 	s.claims = claims
+	logritelog.Default().Printf("PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v): s.claims → %v", ctx, state, pod, nodes, s.claims)
+	logritelog.Default().Printf("<<< Exiting PreFilter(ctx=%v,state=%v,pod=%v,nodes=%v)", ctx, state, pod, nodes)
+	logritelog.Default().Printf(">>> Entering Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
+	logritelog.Default().Printf("Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v): unavailableClaims → %v", ctx, cs, pod, nodeInfo, unavailableClaims)
+	logritelog.Default().Printf("Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v): allocCtx → %v", ctx, cs, pod, nodeInfo, allocCtx)
+	logritelog.Default().Printf("Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v): pendingResult → %v", ctx, cs, pod, nodeInfo, pendingResult)
+	logritelog.Default().Printf("Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v): claimsToAllocate → %v", ctx, cs, pod, nodeInfo, claimsToAllocate)
+	logritelog.Default().Printf("Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v): allocations → %v", ctx, cs, pod, nodeInfo, allocations)
+	logritelog.Default().Printf("<<< Exiting Filter(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
 	return nil, nil
 }
 
@@ -846,6 +897,7 @@ func AllocatorFeatures(fts feature.Features) structured.Features {
 }
 
 func (pl *DynamicResources) validateDeviceClass(logger klog.Logger, deviceClassName, requestName string) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering validateDeviceClass(logger=%v,deviceClassName=<redacted>,requestName=%v)", logger, requestName)
 	if deviceClassName == "" {
 		return statusError(logger, fmt.Errorf("request %s: unsupported request type", requestName))
 	}
@@ -859,27 +911,32 @@ func (pl *DynamicResources) validateDeviceClass(logger klog.Logger, deviceClassN
 			return statusUnschedulable(logger, fmt.Sprintf("request %s: device class %s does not exist", requestName, deviceClassName))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting validateDeviceClass(logger=%v,deviceClassName=<redacted>,requestName=%v)", logger, requestName)
 	return nil
 }
 
 // PreFilterExtensions returns prefilter extensions, pod add and remove.
 func (pl *DynamicResources) PreFilterExtensions() fwk.PreFilterExtensions {
+	logritelog.Default().Printf(">>> Entering PreFilterExtensions()")
 	return nil
 }
 
 func getStateData(cs fwk.CycleState) (*stateData, error) {
+	logritelog.Default().Printf(">>> Entering getStateData(cs=%v)", cs)
 	state, err := cs.Read(stateKey)
 	if err != nil {
 		return nil, err
 	}
 	s, ok := state.(*stateData)
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting getStateData(cs=%v)", cs)
 		return nil, errors.New("unable to convert state into stateData")
 	}
 	return s, nil
 }
 
 func getPodGroupStateDataFromPodGroupCycleState(pgState fwk.PodGroupCycleState) (*podGroupStateData, error) {
+	logritelog.Default().Printf(">>> Entering getPodGroupStateDataFromPodGroupCycleState(pgState=%v)", pgState)
 	if pgState == nil {
 		return nil, nil
 	}
@@ -889,15 +946,18 @@ func getPodGroupStateDataFromPodGroupCycleState(pgState fwk.PodGroupCycleState) 
 	}
 	s, ok := state.(*podGroupStateData)
 	if !ok {
+	logritelog.Default().Printf("<<< Exiting getPodGroupStateDataFromPodGroupCycleState(pgState=%v)", pgState)
 		return nil, errors.New("state is not podGroupStateData")
 	}
 	return s, nil
 }
 
 func getPodGroupStateData(cs fwk.CycleState) (*podGroupStateData, error) {
+	logritelog.Default().Printf(">>> Entering getPodGroupStateData(cs=%v)", cs)
 	// This is nil if the GenericWorkload feature is disabled, the Pod does not
 	// belong to a PodGroup, or the PodGroup is in the asynchronous binding phase.
 	podGroupCycleState := cs.GetPodGroupSchedulingCycle()
+	logritelog.Default().Printf("<<< Exiting getPodGroupStateData(cs=%v)", cs)
 	return getPodGroupStateDataFromPodGroupCycleState(podGroupCycleState)
 }
 
@@ -942,6 +1002,8 @@ func (pl *DynamicResources) Filter(ctx context.Context, cs fwk.CycleState, pod *
 		return statusError(klog.FromContext(ctx), err)
 	}
 	if state.claims.empty() {
+		logritelog.Default().Printf(">>> Entering statusError(logger=%v,err=%v,kv=%v)", logger, err, kv)
+		logritelog.Default().Printf("<<< Exiting statusError(logger=%v,err=%v,kv=%v)", logger, err, kv)
 		return nil
 	}
 
@@ -982,6 +1044,7 @@ func (pl *DynamicResources) Filter(ctx context.Context, cs fwk.CycleState, pod *
 			logger.V(5).Info("allocation's device requires DRAOptionalNodeOperations feature, but node lacks it", "pod", klog.KObj(pod), "node", klog.KObj(node), "resourceclaim", klog.KObj(claim))
 			unavailableClaims = append(unavailableClaims, index)
 			continue
+			logritelog.Default().Printf("<<< Exiting allocationResultRequiresDRAOptionalNodeOperations(alloc=%v)", alloc)
 		}
 
 		// The claim is allocated, check whether it is ready for binding.
@@ -1051,6 +1114,8 @@ func (pl *DynamicResources) Filter(ctx context.Context, cs fwk.CycleState, pod *
 				if allocationResultRequiresDRAOptionalNodeOperations(pendingAlloc) && !slices.Contains(node.Status.DeclaredFeatures, draoptionalnodeoperations.DRAOptionalNodeOperationsFeatureGate) {
 					logger.V(5).Info("allocation's device requires DRAOptionalNodeOperations feature, but node lacks it", "pod", klog.KObj(pod), "node", klog.KObj(node), "resourceclaim", klog.KObj(claim))
 					return statusUnschedulable(logger, fmt.Sprintf("resource claim %s allocation requires DRAOptionalNodeOperations feature on the node", klog.KObj(claim)), "pod", klog.KObj(pod), "node", klog.KObj(node), "resourceclaim", klog.KObj(claim))
+					logritelog.Default().Printf(">>> Entering allocationResultRequiresDRAOptionalNodeOperations(alloc=%v)", alloc)
+					logritelog.Default().Printf("<<< Exiting allocationResultRequiresDRAOptionalNodeOperations(alloc=%v)", alloc)
 				}
 				pendingResult = append(pendingResult, *pendingAlloc)
 				allocationsMap[claim.UID] = state.informationsForClaim[index].allocation
@@ -1148,6 +1213,7 @@ func (pl *DynamicResources) Filter(ctx context.Context, cs fwk.CycleState, pod *
 // requests its deallocation. This only gets called when filtering found no
 // suitable node.
 func (pl *DynamicResources) PostFilter(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, _ fwk.NodeToStatusReader) (*fwk.PostFilterResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PostFilter(ctx=%v,cs=%v,pod=%v)", ctx, cs, pod)
 	logger := klog.FromContext(ctx)
 	if !pl.enabled {
 		logger.V(5).Info("Nothing to do in PostFilter, plugin disabled", "pod", klog.KObj(pod))
@@ -1169,10 +1235,12 @@ func (pl *DynamicResources) PostFilter(ctx context.Context, cs fwk.CycleState, p
 	}
 
 	_, status := pl.deallocateOrDeletePodClaims(ctx, pod, state)
+	logritelog.Default().Printf("<<< Exiting PostFilter(ctx=%v,cs=%v,pod=%v)", ctx, cs, pod)
 	return nil, status
 }
 
 func (pl *DynamicResources) deallocateOrDeletePodClaims(ctx context.Context, pod *v1.Pod, state *stateData) (bool, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering deallocateOrDeletePodClaims(ctx=%v,pod=%v,state=%v)", ctx, pod, state)
 	logger := klog.FromContext(ctx)
 
 	extendedResourceClaim := state.claims.extendedResourceClaim()
@@ -1208,6 +1276,7 @@ func (pl *DynamicResources) deallocateOrDeletePodClaims(ctx context.Context, pod
 		if err := pl.deleteClaim(ctx, extendedResourceClaim); err != nil {
 			return true, statusError(logger, err)
 		}
+	logritelog.Default().Printf("<<< Exiting deallocateOrDeletePodClaims(ctx=%v,pod=%v,state=%v)", ctx, pod, state)
 		return true, fwk.NewStatus(fwk.Unschedulable, "deletion of ResourceClaim completed")
 	}
 
@@ -1274,6 +1343,8 @@ func (pl *DynamicResources) PodGroupPostFilter(
 		// nor assigned pods yet.
 		status := pl.deallocatePodGroupClaims(ctx, podGroupState, pgInfo.GetUnscheduledPods()[0])
 		if status != nil {
+			logritelog.Default().Printf(">>> Entering deallocatePodGroupClaims(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
+			logritelog.Default().Printf("<<< Exiting deallocatePodGroupClaims(ctx=%v,state=%v,pod=%v)", ctx, state, pod)
 			return nil, status
 		}
 	}
@@ -1381,6 +1452,7 @@ func (pl *DynamicResources) deallocatePodGroupClaims(ctx context.Context, state 
 }
 
 func (pl *DynamicResources) Score(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeInfo fwk.NodeInfo) (int64, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering Score(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
 	if !pl.enabled || !pl.fts.EnableDRAPrioritizedList {
 		return 0, nil
 	}
@@ -1403,6 +1475,9 @@ func (pl *DynamicResources) Score(ctx context.Context, cs fwk.CycleState, pod *v
 
 	score, err := computeScore(state.claims.all(), allocations)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering computeScore(iterator=%v,allocations=%v)", iterator, allocations)
+		logritelog.Default().Printf("<<< Exiting computeScore(iterator=%v,allocations=%v)", iterator, allocations)
+	logritelog.Default().Printf("<<< Exiting Score(ctx=%v,cs=%v,pod=%v,nodeInfo=%v)", ctx, cs, pod, nodeInfo)
 		return 0, statusError(logger, err)
 	}
 	return score, nil
@@ -1456,11 +1531,14 @@ func computeScore(iterator iter.Seq2[int, *resourceapi.ResourceClaim], allocatio
 }
 
 func (pl *DynamicResources) ScoreExtensions() fwk.ScoreExtensions {
+	logritelog.Default().Printf(">>> Entering ScoreExtensions()")
 	return pl
 }
 
 func (pl *DynamicResources) NormalizeScore(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, scores fwk.NodeScoreList) *fwk.Status {
+	logritelog.Default().Printf(">>> Entering NormalizeScore(ctx=%v,cs=%v,pod=%v,scores=%v)", ctx, cs, pod, scores)
 	if !pl.enabled {
+	logritelog.Default().Printf("<<< Exiting NormalizeScore(ctx=%v,cs=%v,pod=%v,scores=%v)", ctx, cs, pod, scores)
 		return nil
 	}
 	return helper.DefaultNormalizeScore(fwk.MaxNodeScore, false, scores)
@@ -1468,6 +1546,7 @@ func (pl *DynamicResources) NormalizeScore(ctx context.Context, cs fwk.CycleStat
 
 // Reserve reserves claims for the pod.
 func (pl *DynamicResources) Reserve(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeName string) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering Reserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	if !pl.enabled {
 		return nil
 	}
@@ -1512,6 +1591,7 @@ func (pl *DynamicResources) Reserve(ctx context.Context, cs fwk.CycleState, pod 
 		numClaimsToAllocate++
 		if claim != extendedResourceClaim {
 			needToAllocateUserClaims = true
+			logritelog.Default().Printf("Reserve(ctx=%v,cs=%v,pod=%v,nodeName=%v): needToAllocateUserClaims → %v", ctx, cs, pod, nodeName, needToAllocateUserClaims)
 		}
 	}
 
@@ -1574,12 +1654,14 @@ func (pl *DynamicResources) Reserve(ctx context.Context, cs fwk.CycleState, pod 
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting Reserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	return nil
 }
 
 // Unreserve clears the ReservedFor field for all claims.
 // It's idempotent, and does nothing if no state found for the given pod.
 func (pl *DynamicResources) Unreserve(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeName string) {
+	logritelog.Default().Printf(">>> Entering Unreserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	if !pl.enabled {
 		return
 	}
@@ -1648,6 +1730,7 @@ func (pl *DynamicResources) Unreserve(ctx context.Context, cs fwk.CycleState, po
 			pl.clearNodeAllocatableResourceClaimStatus(ctx, pod)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Unreserve(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 }
 
 // PreBind gets called in a separate goroutine after it has been determined
@@ -1659,6 +1742,7 @@ func (pl *DynamicResources) Unreserve(ctx context.Context, cs fwk.CycleState, po
 // the pod will have to go into the backoff queue. The scheduler will call
 // Unreserve as part of the error handling.
 func (pl *DynamicResources) PreBind(ctx context.Context, cs fwk.CycleState, pod *v1.Pod, nodeName string) (retStatus *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PreBind(ctx=%v,cs=%v,pod=%v,nodeName=%v)", ctx, cs, pod, nodeName)
 	if !pl.enabled {
 		return nil
 	}
@@ -1681,6 +1765,9 @@ func (pl *DynamicResources) PreBind(ctx context.Context, cs fwk.CycleState, pod 
 		if !resourceclaim.IsReservedForPod(pod, claim, pl.fts.EnableDRAWorkloadResourceClaims) {
 			claim, successCleanup, err := pl.bindClaim(ctx, state, podGroupState, index, pod, nodeName)
 			if err != nil {
+				logritelog.Default().Printf(">>> Entering bindClaim(ctx=%v,state=%v,podGroupState=%v,index=%v,pod=%v,nodeName=%v)", ctx, state, podGroupState, index, pod, nodeName)
+				logritelog.Default().Printf("bindClaim(ctx=%v,state=%v,podGroupState=%v,index=%v,pod=%v,nodeName=%v): isExtendedResourceClaim → %v", ctx, state, podGroupState, index, pod, nodeName, isExtendedResourceClaim)
+				logritelog.Default().Printf("<<< Exiting bindClaim(ctx=%v,state=%v,podGroupState=%v,index=%v,pod=%v,nodeName=%v)", ctx, state, podGroupState, index, pod, nodeName)
 				return statusError(logger, err)
 			}
 			defer func() {
@@ -1765,6 +1852,9 @@ func (pl *DynamicResources) PreBind(ctx context.Context, cs fwk.CycleState, pod 
 			schedmetrics.DRABindingConditionsAllocationsTotal.
 				WithLabelValues(profileLabel, bcStatus.Driver, statusLabel).
 				Inc()
+				logritelog.Default().Printf(">>> Entering listBindingConditionsStatus(claim=%v)", claim)
+				logritelog.Default().Printf("listBindingConditionsStatus(claim=%v): out → %v", claim, out)
+				logritelog.Default().Printf("<<< Exiting listBindingConditionsStatus(claim=%v)", claim)
 		}
 	}
 
@@ -1783,6 +1873,7 @@ func (pl *DynamicResources) PreBind(ctx context.Context, cs fwk.CycleState, pod 
 // PreBindPreFlight is called before PreBind, and determines whether PreBind is going to do something for this pod, or not.
 // It just checks state.claims to determine whether there are any claims and hence the plugin has to handle them at PreBind.
 func (pl *DynamicResources) PreBindPreFlight(ctx context.Context, cs fwk.CycleState, p *v1.Pod, nodeName string) (*fwk.PreBindPreFlightResult, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering PreBindPreFlight(ctx=%v,cs=%v,p=%v,nodeName=%v)", ctx, cs, p, nodeName)
 	result := &fwk.PreBindPreFlightResult{AllowParallel: true}
 	if !pl.enabled {
 		return result, fwk.NewStatus(fwk.Skip)
@@ -1792,6 +1883,7 @@ func (pl *DynamicResources) PreBindPreFlight(ctx context.Context, cs fwk.CycleSt
 		return result, statusError(klog.FromContext(ctx), err)
 	}
 	if state.claims.empty() {
+	logritelog.Default().Printf("<<< Exiting PreBindPreFlight(ctx=%v,cs=%v,p=%v,nodeName=%v)", ctx, cs, p, nodeName)
 		return result, fwk.NewStatus(fwk.Skip)
 	}
 	return result, nil
@@ -1975,6 +2067,7 @@ func (pl *DynamicResources) bindClaim(ctx context.Context, state *stateData, pod
 // allocationResultRequiresDRAOptionalNodeOperations checks whether an allocation result
 // has any allocated device that specifies SkipNodeOperations.
 func allocationResultRequiresDRAOptionalNodeOperations(alloc *resourceapi.AllocationResult) bool {
+	logritelog.Default().Printf(">>> Entering allocationResultRequiresDRAOptionalNodeOperations(alloc=%v)", alloc)
 	if alloc == nil {
 		return false
 	}
@@ -1983,6 +2076,7 @@ func allocationResultRequiresDRAOptionalNodeOperations(alloc *resourceapi.Alloca
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting allocationResultRequiresDRAOptionalNodeOperations(alloc=%v)", alloc)
 	return false
 }
 
@@ -1993,6 +2087,7 @@ func allocationResultRequiresDRAOptionalNodeOperations(alloc *resourceapi.Alloca
 // and no binding failure conditions are true,
 // which includes the case that there are no binding conditions.
 func (pl *DynamicResources) isClaimReadyForBinding(claim *resourceapi.ResourceClaim) (bool, error) {
+	logritelog.Default().Printf(">>> Entering isClaimReadyForBinding(claim=%v)", claim)
 	if claim.Status.Allocation == nil {
 		return false, nil
 	}
@@ -2002,6 +2097,8 @@ func (pl *DynamicResources) isClaimReadyForBinding(claim *resourceapi.ResourceCl
 		}
 		deviceStatus := getAllocatedDeviceStatus(claim, &deviceRequest)
 		if deviceStatus == nil {
+			logritelog.Default().Printf(">>> Entering getAllocatedDeviceStatus(claim=%v,deviceRequest=%v)", claim, deviceRequest)
+			logritelog.Default().Printf("<<< Exiting getAllocatedDeviceStatus(claim=%v,deviceRequest=%v)", claim, deviceRequest)
 			return false, nil
 		}
 		for _, cond := range deviceRequest.BindingFailureConditions {
@@ -2020,6 +2117,7 @@ func (pl *DynamicResources) isClaimReadyForBinding(claim *resourceapi.ResourceCl
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting isClaimReadyForBinding(claim=%v)", claim)
 	return true, nil
 }
 
@@ -2028,6 +2126,7 @@ func (pl *DynamicResources) isClaimReadyForBinding(claim *resourceapi.ResourceCl
 // It returns true if the binding timeout is reached.
 // It returns false if the binding timeout is not reached.
 func (pl *DynamicResources) isClaimTimeout(claim *resourceapi.ResourceClaim) bool {
+	logritelog.Default().Printf(">>> Entering isClaimTimeout(claim=%v)", claim)
 	if !pl.fts.EnableDRADeviceBindingConditions || !pl.fts.EnableDRAResourceClaimDeviceStatus {
 		return false
 	}
@@ -2043,6 +2142,7 @@ func (pl *DynamicResources) isClaimTimeout(claim *resourceapi.ResourceClaim) boo
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting isClaimTimeout(claim=%v)", claim)
 	return false
 }
 
@@ -2052,6 +2152,7 @@ func (pl *DynamicResources) isClaimTimeout(claim *resourceapi.ResourceClaim) boo
 // which includes the case when there are no binding conditions.
 // It returns an error if any binding failure condition is set.
 func (pl *DynamicResources) isPodReadyForBinding(state *stateData) (bool, error) {
+	logritelog.Default().Printf(">>> Entering isPodReadyForBinding(state=%v)", state)
 	for claimIndex, claim := range state.claims.all() {
 		claim, err := pl.draManager.ResourceClaims().Get(claim.Namespace, claim.Name)
 		if err != nil {
@@ -2069,6 +2170,7 @@ func (pl *DynamicResources) isPodReadyForBinding(state *stateData) (bool, error)
 			return false, nil
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting isPodReadyForBinding(state=%v)", state)
 	return true, nil
 }
 
@@ -2085,6 +2187,7 @@ func (pl *DynamicResources) getPodGroupSnapshot(pod *v1.Pod) (*schedulingapi.Pod
 // It returns true if at least one claim has binding conditions.
 // It returns false if no claim has binding conditions.
 func hasBindingConditions(state *stateData) bool {
+	logritelog.Default().Printf(">>> Entering hasBindingConditions(state=%v)", state)
 	for _, claim := range state.claims.all() {
 		if claim.Status.Allocation == nil {
 			continue
@@ -2095,6 +2198,7 @@ func hasBindingConditions(state *stateData) bool {
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting hasBindingConditions(state=%v)", state)
 	return false
 }
 
@@ -2140,6 +2244,7 @@ type bindingConditionsStatusFormatter struct {
 }
 
 func (d bindingConditionsStatusFormatter) String() string {
+	logritelog.Default().Printf(">>> Entering String()")
 	return formatBCStatusOneLine(getBindingConditionsStatusForStatus(d.state, d.statusLabel))
 }
 
@@ -2157,6 +2262,7 @@ type BindingConditionsStatus struct {
 // - Pending: BindingConditions that are not yet true (or all conditions if device status is missing)
 // - Failed: BindingFailureConditions that are true
 func listBindingConditionsStatus(claim *resourceapi.ResourceClaim) []BindingConditionsStatus {
+	logritelog.Default().Printf(">>> Entering listBindingConditionsStatus(claim=%v)", claim)
 	if claim == nil || claim.Status.Allocation == nil {
 		return nil
 	}
@@ -2198,11 +2304,13 @@ func listBindingConditionsStatus(claim *resourceapi.ResourceClaim) []BindingCond
 		out = append(out, sum)
 	}
 
+	logritelog.Default().Printf("<<< Exiting listBindingConditionsStatus(claim=%v)", claim)
 	return out
 }
 
 // getBindingConditionsStatusForStatus selects which devices to log across ALL claims in the state.
 func getBindingConditionsStatusForStatus(state *stateData, statusLabel string) []BindingConditionsStatus {
+	logritelog.Default().Printf(">>> Entering getBindingConditionsStatusForStatus(state=%v,statusLabel=%v)", state, statusLabel)
 	var out []BindingConditionsStatus
 	for _, claim := range state.claims.all() {
 		for _, s := range listBindingConditionsStatus(claim) {
@@ -2212,6 +2320,7 @@ func getBindingConditionsStatusForStatus(state *stateData, statusLabel string) [
 				if len(s.Failed) == 0 && len(s.Pending) == 0 {
 					out = append(out, s)
 				}
+					logritelog.Default().Printf("getBindingConditionsStatusForStatus(state=%v,statusLabel=%v): out → %v", state, statusLabel, out)
 			case schedmetrics.BindingConditionsStatusFailed:
 				// failure: only devices that have at least one failure condition true
 				if len(s.Failed) > 0 {
@@ -2237,11 +2346,13 @@ func getBindingConditionsStatusForStatus(state *stateData, statusLabel string) [
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting getBindingConditionsStatusForStatus(state=%v,statusLabel=%v)", state, statusLabel)
 	return out
 }
 
 // formatBCStatusOneLine formats the selected devices into a single log-friendly line.
 func formatBCStatusOneLine(devs []BindingConditionsStatus) string {
+	logritelog.Default().Printf(">>> Entering formatBCStatusOneLine(devs=%v)", devs)
 	if len(devs) == 0 {
 		return ""
 	}
@@ -2256,6 +2367,8 @@ func formatBCStatusOneLine(devs []BindingConditionsStatus) string {
 		}
 		parts = append(parts, base)
 	}
+		logritelog.Default().Printf("formatBCStatusOneLine(devs=%v): parts → %v", devs, parts)
+	logritelog.Default().Printf("<<< Exiting formatBCStatusOneLine(devs=%v)", devs)
 	return strings.Join(parts, "; ")
 }
 

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package scheduler
+import logritelog "log"
 
 import (
 	"context"
@@ -65,6 +66,7 @@ const (
 // ScheduleOne does the entire scheduling workflow for a single scheduling entity (either a pod or a pod group).
 // It is serialized on the scheduling algorithm's host fitting.
 func (sched *Scheduler) ScheduleOne(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering ScheduleOne(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	entity, err := sched.NextEntity(logger)
 	if err != nil {
@@ -87,10 +89,12 @@ func (sched *Scheduler) ScheduleOne(ctx context.Context) {
 	default:
 		utilruntime.HandleErrorWithLogger(logger, nil, "Unexpected entity", "type", fmt.Sprintf("%T", specificEntity))
 	}
+	logritelog.Default().Printf("<<< Exiting ScheduleOne(ctx=%v)", ctx)
 }
 
 // scheduleOnePod does the entire scheduling workflow for a single pod.
 func (sched *Scheduler) scheduleOnePod(ctx context.Context, podInfo *framework.QueuedPodInfo) {
+	logritelog.Default().Printf(">>> Entering scheduleOnePod(ctx=%v,podInfo=%v)", ctx, podInfo)
 	logger := klog.FromContext(ctx)
 	pod := podInfo.Pod
 	// TODO(knelasevero): Remove duplicated keys from log entry calls
@@ -100,12 +104,15 @@ func (sched *Scheduler) scheduleOnePod(ctx context.Context, podInfo *framework.Q
 	ctx = klog.NewContext(ctx, logger)
 	logger.V(4).Info("About to try and schedule pod", "pod", klog.KObj(pod))
 
+	logritelog.Default().Printf("scheduleOnePod(ctx=%v,podInfo=%v): logger → %v", ctx, podInfo, logger)
 	schedFramework, err := sched.frameworkForPod(pod)
 	if err != nil {
 		// This shouldn't happen, because we only accept for scheduling the pods
 		// which specify a scheduler name that matches one of the profiles.
 		logger.Error(err, "Error occurred")
 		sched.SchedulingQueue.Done(podInfo.Pod.UID)
+		logritelog.Default().Printf(">>> Entering frameworkForPod(pod=%v)", pod)
+		logritelog.Default().Printf("<<< Exiting frameworkForPod(pod=%v)", pod)
 		return
 	}
 	if sched.skipPodSchedule(ctx, schedFramework, pod) {
@@ -134,11 +141,14 @@ func (sched *Scheduler) scheduleOnePod(ctx context.Context, podInfo *framework.Q
 	scheduleResult, assumedPodInfo, status := sched.schedulingCycle(schedulingCycleCtx, state, schedFramework, podInfo, start, podsToActivate)
 	if !status.IsSuccess() {
 		sched.FailureHandler(schedulingCycleCtx, schedFramework, assumedPodInfo, status, scheduleResult.nominatingInfo, start)
+		logritelog.Default().Printf(">>> Entering schedulingCycle()")
+		logritelog.Default().Printf("<<< Exiting schedulingCycle()")
 		return
 	}
 
 	// bind the pod to its host asynchronously (we can do this b/c of the assumption step above).
 	go sched.runBindingCycle(ctx, state, schedFramework, scheduleResult, assumedPodInfo, start, podsToActivate)
+	logritelog.Default().Printf("<<< Exiting scheduleOnePod(ctx=%v,podInfo=%v)", ctx, podInfo)
 }
 
 // runBindingCycle runs a binding cycle algorithm.
@@ -150,6 +160,7 @@ func (sched *Scheduler) runBindingCycle(
 	assumedPodInfo *framework.QueuedPodInfo,
 	start time.Time,
 	podsToActivate *framework.PodsToActivate) {
+	logritelog.Default().Printf(">>> Entering runBindingCycle()")
 	bindingCycleCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -159,6 +170,10 @@ func (sched *Scheduler) runBindingCycle(
 	status := sched.bindingCycle(bindingCycleCtx, state, schedFramework, scheduleResult, assumedPodInfo, start, podsToActivate)
 	if !status.IsSuccess() {
 		sched.handleBindingCycleError(bindingCycleCtx, state, schedFramework, assumedPodInfo, start, scheduleResult, status)
+		logritelog.Default().Printf(">>> Entering bindingCycle()")
+		logritelog.Default().Printf("bindingCycle(): preFlightStatus → %v", preFlightStatus)
+		logritelog.Default().Printf("<<< Exiting bindingCycle()")
+	logritelog.Default().Printf("<<< Exiting runBindingCycle()")
 		return
 	}
 }
@@ -180,11 +195,15 @@ func (sched *Scheduler) schedulingCycle(
 
 	scheduleResult, status := sched.schedulingAlgorithm(ctx, state, schedFramework, podInfo, start)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering schedulingAlgorithm()")
+		logritelog.Default().Printf("<<< Exiting schedulingAlgorithm()")
 		return scheduleResult, podInfo, status
 	}
 
 	assumedPodInfo, status := sched.prepareForBindingCycle(ctx, state, schedFramework, podInfo, podsToActivate, scheduleResult)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering prepareForBindingCycle()")
+		logritelog.Default().Printf("<<< Exiting prepareForBindingCycle()")
 		return ScheduleResult{nominatingInfo: clearNominatedNode}, assumedPodInfo, status
 	}
 
@@ -203,6 +222,8 @@ func (sched *Scheduler) prepareForBindingCycle(
 ) (*framework.QueuedPodInfo, *fwk.Status) {
 	assumedPodInfo, status := sched.assumeAndReserve(ctx, state, schedFramework, podInfo, scheduleResult)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering assumeAndReserve()")
+		logritelog.Default().Printf("<<< Exiting assumeAndReserve()")
 		return assumedPodInfo, status
 	}
 	assumedPod := assumedPodInfo.Pod
@@ -332,6 +353,8 @@ func (sched *Scheduler) assumeAndReserve(
 		// This relies on the fact that Error will check if the pod has been bound
 		// to a node and if so will not add it back to the unscheduled pods queue
 		// (otherwise this would cause an infinite loop).
+		logritelog.Default().Printf(">>> Entering assume(logger=%v,state=%v,assumedPodInfo=%v,host=%v)", logger, state, assumedPodInfo, host)
+		logritelog.Default().Printf("<<< Exiting assume(logger=%v,state=%v,assumedPodInfo=%v,host=%v)", logger, state, assumedPodInfo, host)
 		return assumedPodInfo, fwk.AsStatus(err)
 	}
 
@@ -512,6 +535,7 @@ func (sched *Scheduler) handleBindingCycleError(
 	start time.Time,
 	scheduleResult ScheduleResult,
 	status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering handleBindingCycleError()")
 	logger := klog.FromContext(ctx)
 
 	assumedPod := podInfo.Pod
@@ -535,6 +559,7 @@ func (sched *Scheduler) handleBindingCycleError(
 	}
 
 	sched.FailureHandler(ctx, fwk, podInfo, status, clearNominatedNode, start)
+	logritelog.Default().Printf("<<< Exiting handleBindingCycleError()")
 }
 
 func (sched *Scheduler) frameworkForPod(pod *v1.Pod) (framework.Framework, error) {
@@ -547,6 +572,7 @@ func (sched *Scheduler) frameworkForPod(pod *v1.Pod) (framework.Framework, error
 
 // skipPodSchedule returns true if we could skip scheduling the pod for specified cases.
 func (sched *Scheduler) skipPodSchedule(ctx context.Context, fwk framework.Framework, pod *v1.Pod) bool {
+	logritelog.Default().Printf(">>> Entering skipPodSchedule(ctx=%v,fwk=%v,pod=%v)", ctx, fwk, pod)
 	// Case 1: pod is being deleted.
 	if pod.DeletionTimestamp != nil {
 		logger := klog.FromContext(ctx)
@@ -561,6 +587,7 @@ func (sched *Scheduler) skipPodSchedule(ctx context.Context, fwk framework.Frame
 	isAssumed, err := sched.Cache.IsAssumedPod(pod)
 	if err != nil {
 		utilruntime.HandleErrorWithContext(ctx, err, "Failed to check whether pod is assumed", "pod", klog.KObj(pod))
+	logritelog.Default().Printf("<<< Exiting skipPodSchedule(ctx=%v,fwk=%v,pod=%v)", ctx, fwk, pod)
 		return false
 	}
 	return isAssumed
@@ -570,6 +597,7 @@ func (sched *Scheduler) skipPodSchedule(ctx context.Context, fwk framework.Frame
 // If it succeeds, it will return the name of the node.
 // If it fails, it will return a FitError with reasons.
 func (sched *Scheduler) schedulePod(ctx context.Context, fwk framework.Framework, state fwk.CycleState, podInfo *framework.QueuedPodInfo) (result ScheduleResult, err error) {
+	logritelog.Default().Printf(">>> Entering schedulePod(ctx=%v,fwk=%v,state=%v,podInfo=%v)", ctx, fwk, state, podInfo)
 	pod := podInfo.Pod
 	trace := utiltrace.New("Scheduling", utiltrace.Field{Key: "namespace", Value: pod.Namespace}, utiltrace.Field{Key: "name", Value: pod.Name})
 	defer trace.LogIfLong(100 * time.Millisecond)
@@ -580,6 +608,12 @@ func (sched *Scheduler) schedulePod(ctx context.Context, fwk framework.Framework
 
 	feasibleNodes, diagnosis, nodeHint, err := sched.findNodesThatFitPod(ctx, fwk, state, podInfo)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering findNodesThatFitPod(ctx=%v,schedFramework=%v,state=%v,podInfo=%v)", ctx, schedFramework, state, podInfo)
+		logritelog.Default().Printf("findNodesThatFitPod(ctx=%v,schedFramework=%v,state=%v,podInfo=%v): diagnosis.UnschedulablePlugins → %v", ctx, schedFramework, state, podInfo, diagnosis.UnschedulablePlugins)
+		logritelog.Default().Printf("findNodesThatFitPod(ctx=%v,schedFramework=%v,state=%v,podInfo=%v): diagnosis.PreFilterMsg → %v", ctx, schedFramework, state, podInfo, diagnosis.PreFilterMsg)
+		logritelog.Default().Printf("findNodesThatFitPod(ctx=%v,schedFramework=%v,state=%v,podInfo=%v): nodeHint → %v", ctx, schedFramework, state, podInfo, nodeHint)
+		logritelog.Default().Printf("findNodesThatFitPod(ctx=%v,schedFramework=%v,state=%v,podInfo=%v): nodes → %v", ctx, schedFramework, state, podInfo, nodes)
+		logritelog.Default().Printf("<<< Exiting findNodesThatFitPod(ctx=%v,schedFramework=%v,state=%v,podInfo=%v)", ctx, schedFramework, state, podInfo)
 		return result, err
 	}
 	trace.Step("Computing predicates done")
@@ -607,6 +641,8 @@ func (sched *Scheduler) schedulePod(ctx context.Context, fwk framework.Framework
 
 	priorityList, err := prioritizeNodes(ctx, sched.Extenders, fwk, state, pod, feasibleNodes)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering prioritizeNodes(ctx=%v,extenders=%v,schedFramework=%v,state=%v,pod=%v,nodes=%v)", ctx, extenders, schedFramework, state, pod, nodes)
+		logritelog.Default().Printf("<<< Exiting prioritizeNodes(ctx=%v,extenders=%v,schedFramework=%v,state=%v,pod=%v,nodes=%v)", ctx, extenders, schedFramework, state, pod, nodes)
 		return result, err
 	}
 
@@ -618,6 +654,7 @@ func (sched *Scheduler) schedulePod(ctx context.Context, fwk framework.Framework
 		fwk.StoreScheduleResults(ctx, podInfo.PodSignature, nodeHint, node, sortedPrioritizedNodes, sched.CurrentCycle())
 	}
 
+	logritelog.Default().Printf("<<< Exiting schedulePod(ctx=%v,fwk=%v,state=%v,podInfo=%v)", ctx, fwk, state, podInfo)
 	return ScheduleResult{
 		SuggestedHost:  node,
 		EvaluatedNodes: len(feasibleNodes) + diagnosis.NodeToStatus.Len(),
@@ -699,6 +736,8 @@ func (sched *Scheduler) findNodesThatFitPod(ctx context.Context, schedFramework 
 
 	feasibleNodesAfterExtender, err := findNodesThatPassExtenders(ctx, sched.Extenders, pod, feasibleNodes, diagnosis.NodeToStatus)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering findNodesThatPassExtenders(ctx=%v,extenders=%v,pod=%v,feasibleNodes=%v,statuses=%v)", ctx, extenders, pod, feasibleNodes, statuses)
+		logritelog.Default().Printf("<<< Exiting findNodesThatPassExtenders(ctx=%v,extenders=%v,pod=%v,feasibleNodes=%v,statuses=%v)", ctx, extenders, pod, feasibleNodes, statuses)
 		return nil, diagnosis, nodeHint, err
 	}
 	if len(feasibleNodesAfterExtender) != len(feasibleNodes) {
@@ -720,11 +759,13 @@ func (sched *Scheduler) findNodesThatFitPod(ctx context.Context, schedFramework 
 }
 
 func (sched *Scheduler) evaluateNominatedNode(ctx context.Context, pod *v1.Pod, schedFramework framework.Framework, state fwk.CycleState, nodeHint string, diagnosis framework.Diagnosis) ([]fwk.NodeInfo, error) {
+	logritelog.Default().Printf(">>> Entering evaluateNominatedNode(ctx=%v,pod=%v,schedFramework=%v,state=%v,nodeHint=%v,diagnosis=%v)", ctx, pod, schedFramework, state, nodeHint, diagnosis)
 	// In the future we could potentially use the hint if the nominated node failed.
 	// https://github.com/kubernetes/kubernetes/issues/135163
 	nnn := pod.Status.NominatedNodeName
 	if len(nnn) == 0 {
 		nnn = nodeHint
+		logritelog.Default().Printf("evaluateNominatedNode(ctx=%v,pod=%v,schedFramework=%v,state=%v,nodeHint=%v,diagnosis=%v): nnn → %v", ctx, pod, schedFramework, state, nodeHint, diagnosis, nnn)
 	}
 
 	nodeInfo, err := sched.nodeInfoSnapshot.GetNodeInPlacement(nnn)
@@ -741,11 +782,15 @@ func (sched *Scheduler) evaluateNominatedNode(ctx context.Context, pod *v1.Pod, 
 	node := []fwk.NodeInfo{nodeInfo}
 	feasibleNodes, err := sched.findNodesThatPassFilters(ctx, schedFramework, state, pod, &diagnosis, node)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering findNodesThatPassFilters()")
+		logritelog.Default().Printf("findNodesThatPassFilters(): numNodesToFind → %v", numNodesToFind)
+		logritelog.Default().Printf("<<< Exiting findNodesThatPassFilters()")
 		return nil, err
 	}
 
 	feasibleNodes, err = findNodesThatPassExtenders(ctx, sched.Extenders, pod, feasibleNodes, diagnosis.NodeToStatus)
 	if err != nil {
+	logritelog.Default().Printf("<<< Exiting evaluateNominatedNode(ctx=%v,pod=%v,schedFramework=%v,state=%v,nodeHint=%v,diagnosis=%v)", ctx, pod, schedFramework, state, nodeHint, diagnosis)
 		return nil, err
 	}
 
@@ -754,6 +799,7 @@ func (sched *Scheduler) evaluateNominatedNode(ctx context.Context, pod *v1.Pod, 
 
 // hasScoring checks if scoring nodes is configured.
 func (sched *Scheduler) hasScoring(fwk framework.Framework) bool {
+	logritelog.Default().Printf(">>> Entering hasScoring(fwk=%v)", fwk)
 	if fwk.HasScorePlugins() {
 		return true
 	}
@@ -762,16 +808,19 @@ func (sched *Scheduler) hasScoring(fwk framework.Framework) bool {
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting hasScoring(fwk=%v)", fwk)
 	return false
 }
 
 // hasExtenderFilters checks if any extenders filter nodes.
 func (sched *Scheduler) hasExtenderFilters() bool {
+	logritelog.Default().Printf(">>> Entering hasExtenderFilters()")
 	for _, extender := range sched.Extenders {
 		if extender.IsFilter() {
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting hasExtenderFilters()")
 	return false
 }
 
@@ -864,6 +913,7 @@ func (sched *Scheduler) findNodesThatPassFilters(
 // numFeasibleNodesToFind returns the number of feasible nodes that once found, the scheduler stops
 // its search for more feasible nodes.
 func (sched *Scheduler) numFeasibleNodesToFind(percentageOfNodesToScore *int32, numAllNodes int32) (numNodes int32) {
+	logritelog.Default().Printf(">>> Entering numFeasibleNodesToFind(percentageOfNodesToScore=%v,numAllNodes=%v)", percentageOfNodesToScore, numAllNodes)
 	if numAllNodes < minFeasibleNodesToFind {
 		return numAllNodes
 	}
@@ -884,7 +934,9 @@ func (sched *Scheduler) numFeasibleNodesToFind(percentageOfNodesToScore *int32, 
 	}
 
 	numNodes = numAllNodes * percentage / 100
+	logritelog.Default().Printf("numFeasibleNodesToFind(percentageOfNodesToScore=%v,numAllNodes=%v): numNodes → %v", percentageOfNodesToScore, numAllNodes, numNodes)
 	if numNodes < minFeasibleNodesToFind {
+	logritelog.Default().Printf("<<< Exiting numFeasibleNodesToFind(percentageOfNodesToScore=%v,numAllNodes=%v)", percentageOfNodesToScore, numAllNodes)
 		return minFeasibleNodesToFind
 	}
 
@@ -1098,6 +1150,7 @@ func (sched *Scheduler) assume(logger klog.Logger, state fwk.CycleState, assumed
 // The precedence for binding is: (1) extenders and (2) framework plugins.
 // We expect this to run asynchronously, so we handle binding metrics internally.
 func (sched *Scheduler) bind(ctx context.Context, schedFramework framework.Framework, assumed *v1.Pod, targetNode string, state fwk.CycleState) (status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering bind(ctx=%v,schedFramework=%v,assumed=%v,targetNode=%v,state=%v)", ctx, schedFramework, assumed, targetNode, state)
 	logger := klog.FromContext(ctx)
 	defer func() {
 		sched.finishBinding(logger, schedFramework, assumed, targetNode, status)
@@ -1105,6 +1158,8 @@ func (sched *Scheduler) bind(ctx context.Context, schedFramework framework.Frame
 
 	bound, err := sched.extendersBinding(logger, assumed, targetNode)
 	if bound {
+		logritelog.Default().Printf(">>> Entering extendersBinding(logger=%v,pod=%v,node=%v)", logger, pod, node)
+		logritelog.Default().Printf("<<< Exiting extendersBinding(logger=%v,pod=%v,node=%v)", logger, pod, node)
 		return fwk.AsStatus(err)
 	}
 	return schedFramework.RunBindPlugins(ctx, state, assumed, targetNode)
@@ -1130,18 +1185,22 @@ func (sched *Scheduler) extendersBinding(logger klog.Logger, pod *v1.Pod, node s
 }
 
 func (sched *Scheduler) finishBinding(logger klog.Logger, fwk framework.Framework, assumed *v1.Pod, targetNode string, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering finishBinding(logger=%v,fwk=%v,assumed=%v,targetNode=%v,status=%v)", logger, fwk, assumed, targetNode, status)
 	if !status.IsSuccess() {
 		logger.V(1).Info("Failed to bind pod", "pod", klog.KObj(assumed))
 		return
 	}
 
 	fwk.EventRecorder().WithLogger(logger).Eventf(assumed, nil, v1.EventTypeNormal, "Scheduled", "Binding", "Successfully assigned %v/%v to %v", assumed.Namespace, assumed.Name, targetNode)
+	logritelog.Default().Printf("<<< Exiting finishBinding(logger=%v,fwk=%v,assumed=%v,targetNode=%v,status=%v)", logger, fwk, assumed, targetNode, status)
 }
 
 func getAttemptsLabel(p *framework.QueuedPodInfo) string {
+	logritelog.Default().Printf(">>> Entering getAttemptsLabel(p=%v)", p)
 	// We breakdown the pod scheduling duration by attempts capped to a limit
 	// to avoid ending up with a high cardinality metric.
 	if p.Attempts >= 15 {
+	logritelog.Default().Printf("<<< Exiting getAttemptsLabel(p=%v)", p)
 		return "15+"
 	}
 	return strconv.Itoa(p.Attempts)
@@ -1150,6 +1209,7 @@ func getAttemptsLabel(p *framework.QueuedPodInfo) string {
 // handleSchedulingFailure records an event for the pod that indicates the
 // pod has failed to schedule. Also, update the pod condition and nominated node name if set.
 func (sched *Scheduler) handleSchedulingFailure(ctx context.Context, podFwk framework.Framework, podInfo *framework.QueuedPodInfo, status *fwk.Status, nominatingInfo *fwk.NominatingInfo, start time.Time) {
+	logritelog.Default().Printf(">>> Entering handleSchedulingFailure(ctx=%v,podFwk=%v,podInfo=%v,status=%v,nominatingInfo=%v,start=%v)", ctx, podFwk, podInfo, status, nominatingInfo, start)
 	podInfo = podInfo.DeepCopy()
 	calledDone := false
 	defer func() {
@@ -1260,24 +1320,29 @@ func (sched *Scheduler) handleSchedulingFailure(ctx context.Context, podFwk fram
 	}, nominatingInfo); err != nil {
 		utilruntime.HandleErrorWithContext(ctx, err, "Error updating pod", "pod", klog.KObj(pod))
 	}
+	logritelog.Default().Printf("<<< Exiting handleSchedulingFailure(ctx=%v,podFwk=%v,podInfo=%v,status=%v,nominatingInfo=%v,start=%v)", ctx, podFwk, podInfo, status, nominatingInfo, start)
 }
 
 // truncateMessage truncates a message if it hits the NoteLengthLimit.
 func truncateMessage(message string) string {
+	logritelog.Default().Printf(">>> Entering truncateMessage(message=%v)", message)
 	max := validation.NoteLengthLimit
 	if len(message) <= max {
 		return message
 	}
 	suffix := " ..."
+	logritelog.Default().Printf("<<< Exiting truncateMessage(message=%v)", message)
 	return message[:max-len(suffix)] + suffix
 }
 
 func updatePod(ctx context.Context, client clientset.Interface, apiCacher fwk.APICacher, pod *v1.Pod, condition *v1.PodCondition, nominatingInfo *fwk.NominatingInfo) error {
+	logritelog.Default().Printf(">>> Entering updatePod(ctx=%v,client=%v,apiCacher=%v,pod=%v,condition=%v,nominatingInfo=%v)", ctx, client, apiCacher, pod, condition, nominatingInfo)
 	if apiCacher != nil {
 		// When API cacher is available, use it to patch the status.
 		var conditions []*v1.PodCondition
 		if condition != nil {
 			conditions = []*v1.PodCondition{condition}
+			logritelog.Default().Printf("updatePod(ctx=%v,client=%v,apiCacher=%v,pod=%v,condition=%v,nominatingInfo=%v): conditions → %v", ctx, client, apiCacher, pod, condition, nominatingInfo, conditions)
 		}
 		_, err := apiCacher.PatchPodStatus(pod, conditions, nominatingInfo)
 		return err
@@ -1287,6 +1352,7 @@ func updatePod(ctx context.Context, client clientset.Interface, apiCacher fwk.AP
 	if condition != nil {
 		logValues = append(logValues, "conditionType", condition.Type, "conditionStatus", condition.Status, "conditionReason", condition.Reason)
 	}
+		logritelog.Default().Printf("updatePod(ctx=%v,client=%v,apiCacher=%v,pod=%v,condition=%v,nominatingInfo=%v): logValues → %v", ctx, client, apiCacher, pod, condition, nominatingInfo, logValues)
 	if nominatingInfo != nil {
 		logValues = append(logValues, "nominatedNodeName", nominatingInfo.NominatedNodeName, "nominatingMode", nominatingInfo.Mode())
 	}
@@ -1302,6 +1368,8 @@ func updatePod(ctx context.Context, client clientset.Interface, apiCacher fwk.AP
 	}
 	if nnnNeedsUpdate {
 		podStatusCopy.NominatedNodeName = nominatingInfo.NominatedNodeName
+		logritelog.Default().Printf("updatePod(ctx=%v,client=%v,apiCacher=%v,pod=%v,condition=%v,nominatingInfo=%v): podStatusCopy.NominatedNodeName → %v", ctx, client, apiCacher, pod, condition, nominatingInfo, podStatusCopy.NominatedNodeName)
 	}
+	logritelog.Default().Printf("<<< Exiting updatePod(ctx=%v,client=%v,apiCacher=%v,pod=%v,condition=%v,nominatingInfo=%v)", ctx, client, apiCacher, pod, condition, nominatingInfo)
 	return util.PatchPodStatus(ctx, client, pod.Name, pod.Namespace, &pod.Status, podStatusCopy)
 }

@@ -750,6 +750,7 @@ func TestMain(m *testing.M) {
   // Go!
   main()
 
+echo ">>> Entering main()" >&2
   // Make sure we actually write the profiling information to disk, if we make it here.
   // On long-running services, or anything that calls os.Exit(), this is insufficient,
   // so we also flush periodically with a default period of five seconds (configurable by
@@ -765,6 +766,7 @@ EOF
 kube::golang::delete_coverage_dummy_test() {
   local package="$1"
   rm -f "$(kube::golang::path_for_coverage_dummy_test "${package}")"
+echo "<<< Exiting main()" >&2
 }
 
 # Arguments: a list of kubernetes packages to build.

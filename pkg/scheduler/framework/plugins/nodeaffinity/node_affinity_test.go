@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package nodeaffinity
+import logritelog "log"
 
 import (
 	"context"
@@ -40,6 +41,7 @@ import (
 
 // TODO: Add test case for RequiredDuringSchedulingRequiredDuringExecution after it's implemented.
 func TestNodeAffinity(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNodeAffinity(t=%v)", t)
 	tests := []struct {
 		name                string
 		pod                 *v1.Pod
@@ -912,6 +914,7 @@ func TestNodeAffinity(t *testing.T) {
 
 			p, err := New(ctx, &test.args, nil, feature.Features{})
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestNodeAffinity(t=%v): %v", t, err)
 				t.Fatalf("Creating plugin: %v", err)
 			}
 
@@ -928,13 +931,16 @@ func TestNodeAffinity(t *testing.T) {
 			}
 			gotStatus = p.(fwk.FilterPlugin).Filter(ctx, state, test.pod, nodeInfo)
 			if diff := cmp.Diff(test.wantStatus, gotStatus); diff != "" {
+			logritelog.Default().Printf("TestNodeAffinity(t=%v): gotStatus → %v", t, gotStatus)
 				t.Errorf("unexpected Filter Status (-want,+got):\n%s", diff)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNodeAffinity(t=%v)", t)
 }
 
 func TestNodeAffinityPriority(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNodeAffinityPriority(t=%v)", t)
 	label1 := map[string]string{"foo": "bar"}
 	label2 := map[string]string{"key": "value"}
 	label3 := map[string]string{"az": "az1"}
@@ -1196,12 +1202,14 @@ func TestNodeAffinityPriority(t *testing.T) {
 			fh, _ := runtime.NewFramework(ctx, nil, nil, runtime.WithSnapshotSharedLister(cache.NewSnapshot(nil, test.nodes)))
 			p, err := New(ctx, &test.args, fh, feature.Features{})
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestNodeAffinityPriority(t=%v): %v", t, err)
 				t.Fatalf("Creating plugin: %v", err)
 			}
 			var status *fwk.Status
 			if test.runPreScore {
 				status = p.(fwk.PreScorePlugin).PreScore(ctx, state, test.pod, tf.BuildNodeInfos(test.nodes))
 				if status.Code() != test.wantPreScoreStatus.Code() {
+				logritelog.Default().Printf("TestNodeAffinityPriority(t=%v): status → %v", t, status)
 					t.Errorf("unexpected status code from PreScore: want: %v got: %v", test.wantPreScoreStatus.Code().String(), status.Code().String())
 				}
 				if status.Message() != test.wantPreScoreStatus.Message() {
@@ -1222,6 +1230,7 @@ func TestNodeAffinityPriority(t *testing.T) {
 				}
 				gotList = append(gotList, fwk.NodeScore{Name: nodeName, Score: score})
 			}
+				logritelog.Default().Printf("TestNodeAffinityPriority(t=%v): gotList → %v", t, gotList)
 
 			status = p.(fwk.ScorePlugin).ScoreExtensions().NormalizeScore(ctx, state, test.pod, gotList)
 			if !status.IsSuccess() {
@@ -1233,9 +1242,11 @@ func TestNodeAffinityPriority(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNodeAffinityPriority(t=%v)", t)
 }
 
 func Test_isSchedulableAfterNodeChange(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_isSchedulableAfterNodeChange(t=%v)", t)
 	podWithNodeAffinity := st.MakePod().NodeAffinityIn("foo", []string{"bar"}, st.NodeSelectorTypeMatchExpressions)
 	testcases := map[string]struct {
 		args           *config.NodeAffinityArgs
@@ -1357,6 +1368,7 @@ func Test_isSchedulableAfterNodeChange(t *testing.T) {
 			logger, ctx := ktesting.NewTestContext(t)
 			p, err := New(ctx, tc.args, nil, feature.Features{})
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in Test_isSchedulableAfterNodeChange(t=%v): %v", t, err)
 				t.Fatalf("Creating plugin: %v", err)
 			}
 
@@ -1367,11 +1379,14 @@ func Test_isSchedulableAfterNodeChange(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, tc.expectedHint, actualHint)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_isSchedulableAfterNodeChange(t=%v)", t)
 }
 
 func TestNodeAffinity_DeferredResizeSkipped(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNodeAffinity_DeferredResizeSkipped(t=%v)", t)
 	ctx := context.Background()
 	pod := st.MakePod().Name("p").UID("p").Condition(v1.PodResizePending, v1.ConditionTrue, v1.PodReasonDeferred).Obj()
 	nodeInfo := framework.NewNodeInfo()
@@ -1386,4 +1401,5 @@ func TestNodeAffinity_DeferredResizeSkipped(t *testing.T) {
 	if filterStatus := pl.Filter(ctx, nil, pod, nodeInfo); filterStatus.Code() != fwk.Success {
 		t.Errorf("Filter: got status %v, want Success (nil)", filterStatus.Code())
 	}
+	logritelog.Default().Printf("<<< Exiting TestNodeAffinity_DeferredResizeSkipped(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package buffered
+import logritelog "log"
 
 import (
 	"fmt"
@@ -35,15 +36,18 @@ var (
 )
 
 func newEvents(number int) []*auditinternal.Event {
+	logritelog.Default().Printf(">>> Entering newEvents(number=%v)", number)
 	events := make([]*auditinternal.Event, number)
 	for i := range events {
 		events[i] = &auditinternal.Event{}
 	}
 
+	logritelog.Default().Printf("<<< Exiting newEvents(number=%v)", number)
 	return events
 }
 
 func testBatchConfig() BatchConfig {
+	logritelog.Default().Printf(">>> Entering testBatchConfig()")
 	return BatchConfig{
 		BufferSize:     100,
 		MaxBatchSize:   10,
@@ -54,6 +58,7 @@ func testBatchConfig() BatchConfig {
 }
 
 func TestBatchedBackendCollectEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBatchedBackendCollectEvents(t=%v)", t)
 	config := testBatchConfig()
 	batchSize := config.MaxBatchSize
 	backend := NewBackend(&fake.Backend{}, config).(*bufferedBackend)
@@ -99,11 +104,14 @@ func TestBatchedBackendCollectEvents(t *testing.T) {
 	close(stopCh)
 	wg.Wait()
 	assert.Len(t, batch, 3, "Expected partial batch")
+	logritelog.Default().Printf("<<< Exiting TestBatchedBackendCollectEvents(t=%v)", t)
 }
 
 func TestUnbatchedBackendCollectEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestUnbatchedBackendCollectEvents(t=%v)", t)
 	config := testBatchConfig()
 	config.MaxBatchSize = 1 // No batching.
+	logritelog.Default().Printf("TestUnbatchedBackendCollectEvents(t=%v): config.MaxBatchSize → %v", t, config.MaxBatchSize)
 	backend := NewBackend(&fake.Backend{}, config).(*bufferedBackend)
 
 	t.Log("Max batch size encountered.")
@@ -116,10 +124,12 @@ func TestUnbatchedBackendCollectEvents(t *testing.T) {
 		batch = backend.collectEvents(nil, nil)
 		assert.Len(t, batch, 1, "Expected single event")
 	}
+		logritelog.Default().Printf("TestUnbatchedBackendCollectEvents(t=%v): batch → %v", t, batch)
 
 	t.Log("Collection should hault when stop channel is closed.")
 	stopCh := make(chan struct{})
 	wg := sync.WaitGroup{}
+	logritelog.Default().Printf("<<< Exiting TestUnbatchedBackendCollectEvents(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -131,6 +141,7 @@ func TestUnbatchedBackendCollectEvents(t *testing.T) {
 }
 
 func TestBufferedBackendProcessEventsAfterStop(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBufferedBackendProcessEventsAfterStop(t=%v)", t)
 	t.Parallel()
 
 	backend := NewBackend(&fake.Backend{}, testBatchConfig()).(*bufferedBackend)
@@ -143,21 +154,27 @@ func TestBufferedBackendProcessEventsAfterStop(t *testing.T) {
 	batch := backend.collectEvents(infiniteTimeCh, wait.NeverStop)
 
 	require.Empty(t, batch, "processed events after the backed has been stopped")
+	logritelog.Default().Printf("<<< Exiting TestBufferedBackendProcessEventsAfterStop(t=%v)", t)
 }
 
 func TestBufferedBackendProcessEventsBufferFull(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBufferedBackendProcessEventsBufferFull(t=%v)", t)
 	t.Parallel()
 
 	config := testBatchConfig()
 	config.BufferSize = 1
+	logritelog.Default().Printf("TestBufferedBackendProcessEventsBufferFull(t=%v): config.BufferSize → %v", t, config.BufferSize)
 	backend := NewBackend(&fake.Backend{}, config).(*bufferedBackend)
 
 	backend.ProcessEvents(newEvents(2)...)
 
 	require.Len(t, backend.buffer, 1, "buffed contains more elements than it should")
+	cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
+	logritelog.Default().Printf("<<< Exiting TestBufferedBackendProcessEventsBufferFull(t=%v)", t)
 }
 
 func TestBufferedBackendShutdownWaitsForDelegatedCalls(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBufferedBackendShutdownWaitsForDelegatedCalls(t=%v)", t)
 	t.Parallel()
 
 	delegatedCallStartCh := make(chan struct{})
@@ -178,6 +195,7 @@ func TestBufferedBackendShutdownWaitsForDelegatedCalls(t *testing.T) {
 	<-delegatedCallStartCh
 
 	// Start shutdown procedure.
+	logritelog.Default().Printf("<<< Exiting TestBufferedBackendShutdownWaitsForDelegatedCalls(t=%v)", t)
 	shutdownEndCh := make(chan struct{})
 	go func() {
 		close(stopCh)
@@ -200,10 +218,12 @@ func TestBufferedBackendShutdownWaitsForDelegatedCalls(t *testing.T) {
 }
 
 func TestDelegateProcessEvents(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDelegateProcessEvents(t=%v)", t)
 	for _, async := range []bool{true, false} {
 		t.Run(fmt.Sprintf("async:%t", async), func(t *testing.T) {
 			config := testBatchConfig()
 			config.AsyncDelegate = async
+			logritelog.Default().Printf("TestDelegateProcessEvents(t=%v): config.AsyncDelegate → %v", t, config.AsyncDelegate)
 			wg := sync.WaitGroup{}
 			delegate := &fake.Backend{
 				OnRequest: func(events []*auditinternal.Event) {
@@ -219,4 +239,5 @@ func TestDelegateProcessEvents(t *testing.T) {
 			wg.Wait()
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDelegateProcessEvents(t=%v)", t)
 }

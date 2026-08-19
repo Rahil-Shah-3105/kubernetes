@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kuberc
+import logritelog "log"
 
 import (
 	"bytes"
@@ -72,6 +73,7 @@ type testApplyAlias[T supportedTypes] struct {
 }
 
 func TestApplyOverride(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyOverride(t=%v)", t)
 	tests := []testApplyOverride[string]{
 		{
 			name: "command override",
@@ -868,6 +870,7 @@ func TestApplyOverride(t *testing.T) {
 			}
 			addCommands(rootCmd, test.nestedCmds)
 			pref.getPreferencesFunc = test.getPreferencesFunc
+			logritelog.Default().Printf("TestApplyOverride(t=%v): pref.getPreferencesFunc → %v", t, pref.getPreferencesFunc)
 			errWriter := &bytes.Buffer{}
 
 			_, err := pref.Apply(rootCmd, opts, test.args, errWriter)
@@ -884,11 +887,13 @@ func TestApplyOverride(t *testing.T) {
 
 			actualCmd, _, err := rootCmd.Find(test.args[1:])
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestApplyOverride(t=%v): %v", t, err)
 				t.Fatalf("unable to find the command %v\n", err)
 			}
 
 			err = actualCmd.ParseFlags(test.args[1:])
 			if err != nil {
+			logritelog.Default().Printf("TestApplyOverride(t=%v): err → %v", t, err)
 				t.Fatalf("unexpected error %v\n", err)
 			}
 
@@ -911,9 +916,11 @@ func TestApplyOverride(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyOverride(t=%v)", t)
 }
 
 func TestApplyOverrideBool(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyOverrideBool(t=%v)", t)
 	tests := []testApplyOverride[bool]{
 		{
 			name: "command override",
@@ -1117,10 +1124,12 @@ func TestApplyOverrideBool(t *testing.T) {
 			}
 			addCommands(rootCmd, test.nestedCmds)
 			pref.getPreferencesFunc = test.getPreferencesFunc
+			logritelog.Default().Printf("TestApplyOverrideBool(t=%v): pref.getPreferencesFunc → %v", t, pref.getPreferencesFunc)
 			errWriter := &bytes.Buffer{}
 			opts := genericclioptions.NewConfigFlags(false)
 			_, err := pref.Apply(rootCmd, opts, test.args, errWriter)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestApplyOverrideBool(t=%v): %v", t, err)
 				t.Fatalf("unexpected error %v\n", err)
 			}
 			actualCmd, _, err := rootCmd.Find(test.args[1:])
@@ -1129,6 +1138,7 @@ func TestApplyOverrideBool(t *testing.T) {
 			}
 			err = actualCmd.ParseFlags(test.args[1:])
 			if err != nil {
+			logritelog.Default().Printf("TestApplyOverrideBool(t=%v): err → %v", t, err)
 				t.Fatalf("unexpected error %v\n", err)
 			}
 			if errWriter.String() != "" {
@@ -1153,9 +1163,11 @@ func TestApplyOverrideBool(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyOverrideBool(t=%v)", t)
 }
 
 func TestApplyAliasBool(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyAliasBool(t=%v)", t)
 	tests := []testApplyAlias[bool]{
 		{
 			name: "command override",
@@ -1407,6 +1419,7 @@ func TestApplyAliasBool(t *testing.T) {
 			}
 			addCommands(rootCmd, test.nestedCmds)
 			pref.getPreferencesFunc = test.getPreferencesFunc
+			logritelog.Default().Printf("TestApplyAliasBool(t=%v): pref.getPreferencesFunc → %v", t, pref.getPreferencesFunc)
 			errWriter := &bytes.Buffer{}
 			opts := genericclioptions.NewConfigFlags(false)
 			lastArgs, err := pref.Apply(rootCmd, opts, test.args, errWriter)
@@ -1422,11 +1435,13 @@ func TestApplyAliasBool(t *testing.T) {
 
 			actualCmd, _, err := rootCmd.Find(lastArgs[1:])
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestApplyAliasBool(t=%v): %v", t, err)
 				t.Fatalf("unable to find the command %v\n", err)
 			}
 
 			err = actualCmd.ParseFlags(lastArgs)
 			if err != nil {
+			logritelog.Default().Printf("TestApplyAliasBool(t=%v): err → %v", t, err)
 				t.Fatalf("unexpected error %v\n", err)
 			}
 
@@ -1448,6 +1463,7 @@ func TestApplyAliasBool(t *testing.T) {
 					t.Fatalf("unexpected flag value expected %t actual %s", expectedFlag.value, actualFlag.Value.String())
 				}
 				originalCommand = actualCmd.Annotations[KubeRCOriginalCommandAnnotation]
+				logritelog.Default().Printf("TestApplyAliasBool(t=%v): originalCommand → %v", t, originalCommand)
 				if !strings.Contains(originalCommand, expectedFlag.shorthand) {
 					t.Fatalf("missing command '%s' in original command '%s'", expectedFlag.shorthand, originalCommand)
 				}
@@ -1458,6 +1474,7 @@ func TestApplyAliasBool(t *testing.T) {
 				for _, actualArg := range lastArgs {
 					if actualArg == expectedArg {
 						found = true
+						logritelog.Default().Printf("TestApplyAliasBool(t=%v): found → %v", t, found)
 						break
 					}
 				}
@@ -1470,9 +1487,11 @@ func TestApplyAliasBool(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestApplyAliasBool(t=%v)", t)
 }
 
 func TestApplyAlias(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyAlias(t=%v)", t)
 	tests := []testApplyAlias[string]{
 		{
 			name: "command override",
@@ -2611,6 +2630,7 @@ func TestApplyAlias(t *testing.T) {
 			}
 			addCommands(rootCmd, test.nestedCmds)
 			pref.getPreferencesFunc = test.getPreferencesFunc
+			logritelog.Default().Printf("TestApplyAlias(t=%v): pref.getPreferencesFunc → %v", t, pref.getPreferencesFunc)
 			errWriter := &bytes.Buffer{}
 			opts := genericclioptions.NewConfigFlags(false)
 			lastArgs, err := pref.Apply(rootCmd, opts, test.args, errWriter)
@@ -2626,11 +2646,13 @@ func TestApplyAlias(t *testing.T) {
 
 			actualCmd, _, err := rootCmd.Find(lastArgs[1:])
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestApplyAlias(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 
 			err = actualCmd.ParseFlags(lastArgs)
 			if err != nil {
+			logritelog.Default().Printf("TestApplyAlias(t=%v): err → %v", t, err)
 				t.Fatalf("unexpected error %v\n", err)
 			}
 
@@ -2648,6 +2670,7 @@ func TestApplyAlias(t *testing.T) {
 					t.Fatalf("unexpected flag value expected %s actual %s", expectedFlag.value, actualFlag.Value.String())
 				}
 				originalCommand = actualCmd.Annotations[KubeRCOriginalCommandAnnotation]
+				logritelog.Default().Printf("TestApplyAlias(t=%v): originalCommand → %v", t, originalCommand)
 				if !strings.Contains(originalCommand, actualFlag.Value.String()) {
 					t.Fatalf("missing flag '%s' in original command '%s'", actualFlag.Value.String(), originalCommand)
 				}
@@ -2658,6 +2681,7 @@ func TestApplyAlias(t *testing.T) {
 				for _, actualArg := range lastArgs {
 					if actualArg == expectedArg {
 						found = true
+						logritelog.Default().Printf("TestApplyAlias(t=%v): found → %v", t, found)
 						break
 					}
 				}
@@ -2673,6 +2697,7 @@ func TestApplyAlias(t *testing.T) {
 }
 
 func TestGetExplicitKuberc(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetExplicitKuberc(t=%v)", t)
 	tests := []struct {
 		args        []string
 		expected    string
@@ -2711,6 +2736,7 @@ func TestGetExplicitKuberc(t *testing.T) {
 		t.Run("", func(t *testing.T) {
 			actual, err := getExplicitKuberc(test.args)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestGetExplicitKuberc(t=%v): %v", t, err)
 				if err.Error() != test.expectedErr.Error() {
 					t.Fatalf("unexpected error %v\n", err)
 				}
@@ -2720,6 +2746,7 @@ func TestGetExplicitKuberc(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetExplicitKuberc(t=%v)", t)
 }
 
 // Add list of commands in nested way.
@@ -2756,6 +2783,7 @@ func addCommands[T supportedTypes](rootCmd *cobra.Command, commands []fakeCmds[T
 }
 
 func TestDefaultGetPreferences(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDefaultGetPreferences(t=%v)", t)
 	tests := map[string]struct {
 		defaultKubercFile string
 
@@ -2931,6 +2959,9 @@ unknownField: value`,
 }
 
 func TestApplyPluginPolicy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyPluginPolicy(t=%v)", t)
+	logritelog.Default().Printf("[ERROR] Exception in TestApplyPluginPolicy(t=%v): %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestApplyPluginPolicy(t=%v)", t)
 	kubeconfigData := `
 apiVersion: v1
 clusters:
@@ -2968,6 +2999,7 @@ users:
 
 	opts := genericclioptions.NewConfigFlags(false)
 	opts.KubeConfig = &kubeconfig
+	logritelog.Default().Printf("TestApplyPluginPolicy(t=%v): opts.KubeConfig → %v", t, opts.KubeConfig)
 
 	p := NewPreferences()
 	pref, ok := p.(*Preferences)
@@ -3198,6 +3230,7 @@ credentialPluginPolicy: ""
 				require.Error(t, err, "expected error, but error was nil")
 			} else {
 				require.NoError(t, err)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}

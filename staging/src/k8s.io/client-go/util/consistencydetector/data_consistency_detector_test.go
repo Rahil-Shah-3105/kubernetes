@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package consistencydetector
+import logritelog "log"
 
 import (
 	"context"
@@ -32,6 +33,7 @@ import (
 )
 
 func TestDataConsistencyChecker(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDataConsistencyChecker(t=%v)", t)
 	scenarios := []struct {
 		name string
 
@@ -207,6 +209,7 @@ func TestDataConsistencyChecker(t *testing.T) {
 			ctx := context.TODO()
 			if scenario.listResponse == nil {
 				scenario.listResponse = &v1.PodList{}
+				logritelog.Default().Printf("TestDataConsistencyChecker(t=%v): scenario.listResponse → %v", t, scenario.listResponse)
 			}
 			fakeLister := &listWrapper{response: scenario.listResponse}
 			retrievedItemsFunc := func() []runtime.Object {
@@ -225,9 +228,11 @@ func TestDataConsistencyChecker(t *testing.T) {
 			require.Equal(t, scenario.expectedRequestOptions, fakeLister.requestOptions)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestDataConsistencyChecker(t=%v)", t)
 }
 
 func TestDataConsistencyCheckerRetry(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDataConsistencyCheckerRetry(t=%v)", t)
 	ctx := context.TODO()
 	retrievedItemsFunc := func() []*v1.Pod {
 		return nil
@@ -237,6 +242,8 @@ func TestDataConsistencyCheckerRetry(t *testing.T) {
 
 	CheckDataConsistency(ctx, "", "", fakeErrLister.List, nil, metav1.ListOptions{}, retrievedItemsFunc)
 	require.Equal(t, fakeErrLister.listCounter, fakeErrLister.stopErrorAfter)
+	logger = klog.LoggerWithName(logger, "TestLogger")
+	logritelog.Default().Printf("<<< Exiting TestDataConsistencyCheckerRetry(t=%v)", t)
 }
 
 type errorLister struct {
@@ -245,8 +252,11 @@ type errorLister struct {
 }
 
 func (lw *errorLister) List(_ context.Context, _ metav1.ListOptions) (runtime.Object, error) {
+	logritelog.Default().Printf(">>> Entering List()")
 	lw.listCounter++
 	if lw.listCounter == lw.stopErrorAfter {
+	logritelog.Default().Printf("<<< Exiting List(opts=%v)", opts)
+	logritelog.Default().Printf("<<< Exiting List()")
 		return &v1.PodList{}, nil
 	}
 	return nil, fmt.Errorf("nasty error")
@@ -265,10 +275,12 @@ func (lw *listWrapper) List(_ context.Context, opts metav1.ListOptions) (runtime
 }
 
 func makePod(name, rv string) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering makePod(name=%v,rv=%v)", name, rv)
 	return &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, ResourceVersion: rv, UID: types.UID(name)}}
 }
 
 func makeUnstructuredObject(version, kind, name string) *unstructured.Unstructured {
+	logritelog.Default().Printf(">>> Entering makeUnstructuredObject(version=%v,kind=%v,name=%v)", version, kind, name)
 	return &unstructured.Unstructured{
 		Object: map[string]interface{}{
 			"apiVersion": version,

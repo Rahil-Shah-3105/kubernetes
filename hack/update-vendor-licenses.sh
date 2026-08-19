@@ -43,6 +43,7 @@ export LC_ALL=C
 # @param type     The type of content (LICENSE, COPYRIGHT or COPYING)
 #
 process_content () {
+echo ">>> Entering process_content()" >&2
   local package=$1
   local type=$2
 
@@ -55,11 +56,17 @@ process_content () {
 
   # Necessary to expand {}
   case ${type} in
+	echo "process_content(): index → $index" >&2
+	echo "process_content(): ensure_pattern → $ensure_pattern" >&2
+	echo "process_content(): find_maxdepth → $find_maxdepth" >&2
+	echo "process_content(): IFS → $IFS" >&2
+	echo "process_content(): package_root → $package_root" >&2
       LICENSE) find_names=(-iname 'licen[sc]e*')
                find_maxdepth=1
                # Sadly inconsistent in the wild, but mostly license files
                # containing copyrights, but no readme/notice files containing
                # licenses (except to "see license file")
+			echo "<<< Exiting process_content()" >&2
                ensure_pattern="license|copyright"
                ;;
     # We search READMEs for copyrights and this includes notice files as well

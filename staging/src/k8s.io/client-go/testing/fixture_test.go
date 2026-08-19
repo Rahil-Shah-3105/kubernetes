@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package testing
+import logritelog "log"
 
 import (
 	"fmt"
@@ -44,6 +45,7 @@ import (
 )
 
 func getArbitraryResource(s schema.GroupVersionResource, name, namespace string) *unstructured.Unstructured {
+	logritelog.Default().Printf(">>> Entering getArbitraryResource(s=%v,name=%v,namespace=%v)", s, name, namespace)
 	return &unstructured.Unstructured{
 		Object: map[string]interface{}{
 			"kind":       s.Resource,
@@ -61,10 +63,12 @@ func getArbitraryResource(s schema.GroupVersionResource, name, namespace string)
 }
 
 func TestWatchCallNonNamespace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCallNonNamespace(t=%v)", t)
 	testResource := schema.GroupVersionResource{Group: "", Version: "test_version", Resource: "test_kind"}
 	testObj := getArbitraryResource(testResource, "test_name", "test_namespace")
 	accessor, err := meta.Accessor(testObj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestWatchCallNonNamespace(t=%v): %v", t, err)
 		t.Fatalf("unexpected error: %v", err)
 	}
 	ns := accessor.GetNamespace()
@@ -75,6 +79,7 @@ func TestWatchCallNonNamespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("test resource watch failed in %s: %v ", ns, err)
 	}
+		logritelog.Default().Printf("<<< Exiting TestWatchCallNonNamespace(t=%v)", t)
 	go func() {
 		err := o.Create(testResource, testObj, ns)
 		if err != nil {
@@ -86,10 +91,12 @@ func TestWatchCallNonNamespace(t *testing.T) {
 }
 
 func TestWatchCallAllNamespace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCallAllNamespace(t=%v)", t)
 	testResource := schema.GroupVersionResource{Group: "", Version: "test_version", Resource: "test_kind"}
 	testObj := getArbitraryResource(testResource, "test_name", "test_namespace")
 	accessor, err := meta.Accessor(testObj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestWatchCallAllNamespace(t=%v): %v", t, err)
 		t.Fatalf("unexpected error: %v", err)
 	}
 	ns := accessor.GetNamespace()
@@ -104,6 +111,7 @@ func TestWatchCallAllNamespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("test resource watch failed in all namespaces: %v", err)
 	}
+		logritelog.Default().Printf("<<< Exiting TestWatchCallAllNamespace(t=%v)", t)
 	go func() {
 		err := o.Create(testResource, testObj, ns)
 		assert.NoError(t, err, "test resource creation failed")
@@ -137,6 +145,7 @@ func TestWatchCallAllNamespace(t *testing.T) {
 }
 
 func TestWatchCallMultipleInvocation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchCallMultipleInvocation(t=%v)", t)
 	cases := []struct {
 		name string
 		op   watch.EventType
@@ -202,8 +211,10 @@ func TestWatchCallMultipleInvocation(t *testing.T) {
 		watchNamespace := watchNamespace
 		w, err := o.Watch(testResource, watchNamespace)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestWatchCallMultipleInvocation(t=%v): %v", t, err)
 			t.Fatalf("test resource watch failed in %s: %v", watchNamespace, err)
 		}
+			logritelog.Default().Printf("<<< Exiting TestWatchCallMultipleInvocation(t=%v)", t)
 		go func() {
 			assert.NoError(t, err, "watch invocation failed")
 			for _, c := range cases {
@@ -239,10 +250,12 @@ func TestWatchCallMultipleInvocation(t *testing.T) {
 }
 
 func TestWatchAddAfterStop(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWatchAddAfterStop(t=%v)", t)
 	testResource := schema.GroupVersionResource{Group: "", Version: "test_version", Resource: "test_kind"}
 	testObj := getArbitraryResource(testResource, "test_name", "test_namespace")
 	accessor, err := meta.Accessor(testObj)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestWatchAddAfterStop(t=%v): %v", t, err)
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -255,6 +268,7 @@ func TestWatchAddAfterStop(t *testing.T) {
 		t.Errorf("watch creation failed: %v", err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting TestWatchAddAfterStop(t=%v)", t)
 	// When the watch is stopped it should ignore later events without panicking.
 	defer func() {
 		if r := recover(); r != nil {
@@ -270,6 +284,7 @@ func TestWatchAddAfterStop(t *testing.T) {
 }
 
 func TestPatchWithMissingObject(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPatchWithMissingObject(t=%v)", t)
 	nodesResource := schema.GroupVersionResource{Group: "", Version: "v1", Resource: "nodes"}
 
 	scheme := runtime.NewScheme()
@@ -281,9 +296,11 @@ func TestPatchWithMissingObject(t *testing.T) {
 	assert.True(t, handled)
 	assert.Nil(t, node)
 	assert.EqualError(t, err, `nodes "node-1" not found`)
+	logritelog.Default().Printf("<<< Exiting TestPatchWithMissingObject(t=%v)", t)
 }
 
 func TestApplyCreate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyCreate(t=%v)", t)
 	cmResource := schema.GroupVersionResource{Group: "", Version: "v1", Resource: "configMaps"}
 	scheme := runtime.NewScheme()
 	scheme.AddKnownTypes(cmResource.GroupVersion(), &v1.ConfigMap{})
@@ -297,13 +314,16 @@ func TestApplyCreate(t *testing.T) {
 	handled, configMap, err := reaction(action)
 	assert.True(t, handled)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestApplyCreate(t=%v): %v", t, err)
 		t.Fatalf("Failed to create a resource with apply: %v", err)
 	}
 	cm := configMap.(*v1.ConfigMap)
 	assert.Equal(t, map[string]string{"k": "v"}, cm.Data)
+	logritelog.Default().Printf("<<< Exiting TestApplyCreate(t=%v)", t)
 }
 
 func TestApplyNoMeta(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyNoMeta(t=%v)", t)
 	cmResource := schema.GroupVersionResource{Group: "", Version: "v1", Resource: "configMaps"}
 	scheme := runtime.NewScheme()
 	scheme.AddKnownTypes(cmResource.GroupVersion(), &v1.ConfigMap{})
@@ -317,14 +337,17 @@ func TestApplyNoMeta(t *testing.T) {
 	handled, configMap, err := reaction(action)
 	assert.True(t, handled)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestApplyNoMeta(t=%v): %v", t, err)
 		t.Fatalf("Failed to create a resource with apply: %v", err)
 	}
 	cm := configMap.(*v1.ConfigMap)
 	assert.Equal(t, "cm-1", cm.Name)
 	assert.Equal(t, map[string]string{"k": "v"}, cm.Data)
+	logritelog.Default().Printf("<<< Exiting TestApplyNoMeta(t=%v)", t)
 }
 
 func TestApplyUpdateMultipleFieldManagers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplyUpdateMultipleFieldManagers(t=%v)", t)
 	cmResource := schema.GroupVersionResource{Group: "", Version: "v1", Resource: "configMaps"}
 	scheme := runtime.NewScheme()
 	scheme.AddKnownTypes(cmResource.GroupVersion(), &v1.ConfigMap{})
@@ -347,6 +370,7 @@ func TestApplyUpdateMultipleFieldManagers(t *testing.T) {
 	handled, _, err := reaction(action)
 	assert.True(t, handled)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestApplyUpdateMultipleFieldManagers(t=%v): %v", t, err)
 		t.Errorf("Failed to create resource: %v", err)
 	}
 
@@ -370,6 +394,7 @@ func TestApplyUpdateMultipleFieldManagers(t *testing.T) {
 	handled, _, err = reaction(applyAction)
 	assert.True(t, handled)
 	if assert.Error(t, err) {
+	logritelog.Default().Printf("TestApplyUpdateMultipleFieldManagers(t=%v): patch → %v", t, patch)
 		assert.Equal(t, "Apply failed with 1 conflict: conflict with \"test-manager-1\": .data.k1", err.Error())
 	}
 
@@ -433,9 +458,11 @@ func TestApplyUpdateMultipleFieldManagers(t *testing.T) {
 	}
 	typedCm := configMap.(*v1.ConfigMap)
 	assert.Equal(t, map[string]string{"k99": "v99"}, typedCm.Data)
+	logritelog.Default().Printf("<<< Exiting TestApplyUpdateMultipleFieldManagers(t=%v)", t)
 }
 
 func TestGetWithExactMatch(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetWithExactMatch(t=%v)", t)
 	scheme := runtime.NewScheme()
 	codecs := serializer.NewCodecFactory(scheme)
 
@@ -480,9 +507,12 @@ func TestGetWithExactMatch(t *testing.T) {
 	assert.Error(t, err)
 	errNotFound = errors.NewNotFound(gvr.GroupResource(), "pod")
 	assert.EqualError(t, err, errNotFound.Error())
+	logritelog.Default().Printf("TestGetWithExactMatch(t=%v): errNotFound → %v", t, errNotFound)
+	logritelog.Default().Printf("<<< Exiting TestGetWithExactMatch(t=%v)", t)
 }
 
 func Test_resourceCovers(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering Test_resourceCovers(t=%v)", t)
 	type args struct {
 		resource string
 		action   Action
@@ -567,14 +597,17 @@ func Test_resourceCovers(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting Test_resourceCovers(t=%v)", t)
 }
 
 func configMapTypeConverter(scheme *runtime.Scheme) managedfields.TypeConverter {
+	logritelog.Default().Printf(">>> Entering configMapTypeConverter(scheme=%v)", scheme)
 	parser, err := typed.NewParser(configMapTypedSchema)
 	if err != nil {
 		panic(fmt.Sprintf("Failed to parse schema: %v", err))
 	}
 
+	logritelog.Default().Printf("<<< Exiting configMapTypeConverter(scheme=%v)", scheme)
 	return managedfields.NewSchemeTypeConverter(scheme, parser)
 }
 
@@ -666,6 +699,7 @@ var configMapTypedSchema = typed.YAMLObject(`types:
 `)
 
 func TestManagedFieldsObjectTrackerReloadsScheme(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestManagedFieldsObjectTrackerReloadsScheme(t=%v)", t)
 	cmResource := schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
 	scheme := runtime.NewScheme()
 	codecs := serializer.NewCodecFactory(scheme)
@@ -685,9 +719,11 @@ func TestManagedFieldsObjectTrackerReloadsScheme(t *testing.T) {
 
 	err := tracker.Create(cmResource, cm, "default", metav1.CreateOptions{FieldManager: "test-manager"})
 	assert.NoError(t, err, "Create should succeed after registering type")
+	logritelog.Default().Printf("<<< Exiting TestManagedFieldsObjectTrackerReloadsScheme(t=%v)", t)
 }
 
 func TestManagedFielsdObjectTrackerWithUnstructured(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestManagedFielsdObjectTrackerWithUnstructured(t=%v)", t)
 	cmResource := schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
 	cmGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
 	scheme := runtime.NewScheme()
@@ -735,14 +771,18 @@ func TestManagedFielsdObjectTrackerWithUnstructured(t *testing.T) {
 	cmActualUntyped, err = tracker.Get(cmResource, "default", cm.GetName())
 	require.NoError(t, err)
 
+	logritelog.Default().Printf("TestManagedFielsdObjectTrackerWithUnstructured(t=%v): cmOriginal → %v", t, cmOriginal)
 	cmActual, ok = cmActualUntyped.(*unstructured.Unstructured)
 	require.True(t, ok)
 
 	unstructured.RemoveNestedField(cmActual.Object, "metadata", "managedFields")
 	require.Empty(t, cmp.Diff(cmOriginal, cmActual))
+	logger = klog.LoggerWithName(logger, "TestLogger")
+	logritelog.Default().Printf("<<< Exiting TestManagedFielsdObjectTrackerWithUnstructured(t=%v)", t)
 }
 
 func TestDoesClientSupportWatchListSemantics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDoesClientSupportWatchListSemantics(t=%v)", t)
 	scheme := runtime.NewScheme()
 	codecs := serializer.NewCodecFactory(scheme)
 
@@ -751,4 +791,5 @@ func TestDoesClientSupportWatchListSemantics(t *testing.T) {
 	if !watchlist.DoesClientNotSupportWatchListSemantics(target) {
 		t.Fatalf("ObjectTracker should NOT support WatchList semantics")
 	}
+	logritelog.Default().Printf("<<< Exiting TestDoesClientSupportWatchListSemantics(t=%v)", t)
 }

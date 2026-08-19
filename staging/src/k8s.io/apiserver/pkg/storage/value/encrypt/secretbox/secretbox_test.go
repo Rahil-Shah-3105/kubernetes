@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package secretbox
+import logritelog "log"
 
 import (
 	"bytes"
@@ -35,6 +36,7 @@ var (
 )
 
 func TestSecretboxKeyRotation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSecretboxKeyRotation(t=%v)", t)
 	testErr := fmt.Errorf("test error")
 	ctx := context.Background()
 	dataCtx := value.DefaultContext([]byte("authenticated_data"))
@@ -45,6 +47,7 @@ func TestSecretboxKeyRotation(t *testing.T) {
 	)
 	out, err := p.TransformToStorage(ctx, []byte("firstvalue"), dataCtx)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestSecretboxKeyRotation(t=%v): %v", t, err)
 		t.Fatal(err)
 	}
 	if !bytes.HasPrefix(out, []byte("first:")) {
@@ -77,9 +80,11 @@ func TestSecretboxKeyRotation(t *testing.T) {
 	if !stale || !bytes.Equal([]byte("firstvalue"), from) {
 		t.Fatalf("unexpected data: %t %q", stale, from)
 	}
+	logritelog.Default().Printf("<<< Exiting TestSecretboxKeyRotation(t=%v)", t)
 }
 
 func BenchmarkSecretboxRead(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkSecretboxRead(b=%v)", b)
 	tests := []struct {
 		keyLength   int
 		valueLength int
@@ -95,9 +100,11 @@ func BenchmarkSecretboxRead(b *testing.B) {
 			benchmarkSecretboxRead(b, t.keyLength, t.valueLength, t.expectStale)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkSecretboxRead(b=%v)", b)
 }
 
 func BenchmarkSecretboxWrite(b *testing.B) {
+	logritelog.Default().Printf(">>> Entering BenchmarkSecretboxWrite(b=%v)", b)
 	tests := []struct {
 		keyLength   int
 		valueLength int
@@ -111,9 +118,11 @@ func BenchmarkSecretboxWrite(b *testing.B) {
 			benchmarkSecretboxWrite(b, t.keyLength, t.valueLength)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting BenchmarkSecretboxWrite(b=%v)", b)
 }
 
 func benchmarkSecretboxRead(b *testing.B, keyLength int, valueLength int, expectStale bool) {
+	logritelog.Default().Printf(">>> Entering benchmarkSecretboxRead(b=%v,keyLength=%v,valueLength=%v,expectStale=%v)", b, keyLength, valueLength, expectStale)
 	p := value.NewPrefixTransformers(nil,
 		value.PrefixTransformer{Prefix: []byte("first:"), Transformer: NewSecretboxTransformer(key1)},
 		value.PrefixTransformer{Prefix: []byte("second:"), Transformer: NewSecretboxTransformer(key2)},
@@ -125,6 +134,7 @@ func benchmarkSecretboxRead(b *testing.B, keyLength int, valueLength int, expect
 
 	out, err := p.TransformToStorage(ctx, v, dataCtx)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in benchmarkSecretboxRead(b=%v,keyLength=%v,valueLength=%v,expectStale=%v): %v", b, keyLength, valueLength, expectStale, err)
 		b.Fatal(err)
 	}
 	// reverse the key order if expecting stale
@@ -138,6 +148,7 @@ func benchmarkSecretboxRead(b *testing.B, keyLength int, valueLength int, expect
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		from, stale, err := p.TransformFromStorage(ctx, out, dataCtx)
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -146,9 +157,11 @@ func benchmarkSecretboxRead(b *testing.B, keyLength int, valueLength int, expect
 		}
 	}
 	b.StopTimer()
+	logritelog.Default().Printf("<<< Exiting benchmarkSecretboxRead(b=%v,keyLength=%v,valueLength=%v,expectStale=%v)", b, keyLength, valueLength, expectStale)
 }
 
 func benchmarkSecretboxWrite(b *testing.B, keyLength int, valueLength int) {
+	logritelog.Default().Printf(">>> Entering benchmarkSecretboxWrite(b=%v,keyLength=%v,valueLength=%v)", b, keyLength, valueLength)
 	p := value.NewPrefixTransformers(nil,
 		value.PrefixTransformer{Prefix: []byte("first:"), Transformer: NewSecretboxTransformer(key1)},
 		value.PrefixTransformer{Prefix: []byte("second:"), Transformer: NewSecretboxTransformer(key2)},
@@ -162,13 +175,16 @@ func benchmarkSecretboxWrite(b *testing.B, keyLength int, valueLength int) {
 	for i := 0; i < b.N; i++ {
 		_, err := p.TransformToStorage(ctx, v, dataCtx)
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in benchmarkSecretboxWrite(b=%v,keyLength=%v,valueLength=%v): %v", b, keyLength, valueLength, err)
 			b.Fatal(err)
 		}
 	}
 	b.StopTimer()
+	logritelog.Default().Printf("<<< Exiting benchmarkSecretboxWrite(b=%v,keyLength=%v,valueLength=%v)", b, keyLength, valueLength)
 }
 
 func TestRoundTrip(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRoundTrip(t=%v)", t)
 	lengths := []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 128, 1024}
 
 	ctx := context.Background()
@@ -194,6 +210,7 @@ func TestRoundTrip(t *testing.T) {
 
 				ciphertext, err := tt.t.TransformToStorage(ctx, data, dataCtx)
 				if err != nil {
+					logritelog.Default().Printf("[ERROR] Exception in TestRoundTrip(t=%v): %v", t, err)
 					t.Errorf("TransformToStorage error = %v", err)
 					continue
 				}
@@ -219,4 +236,5 @@ func TestRoundTrip(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestRoundTrip(t=%v)", t)
 }

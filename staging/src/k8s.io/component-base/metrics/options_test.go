@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"strings"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestEnableHiddenMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnableHiddenMetrics(t=%v)", t)
 	resetMetricsGlobalState(t)
 
 	currentVersion := apimachineryversion.Info{
@@ -99,6 +101,7 @@ func TestEnableHiddenMetrics(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			logritelog.Default().Printf("<<< Exiting TestEnableHiddenMetrics(t=%v)", t)
 			SetShowHidden()
 			defer func() {
 				showHiddenOnce = sync.Once{}
@@ -114,6 +117,7 @@ func TestEnableHiddenMetrics(t *testing.T) {
 }
 
 func TestEnableHiddenStableCollector(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEnableHiddenStableCollector(t=%v)", t)
 	var currentVersion = apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "17",
@@ -181,6 +185,7 @@ func TestEnableHiddenStableCollector(t *testing.T) {
 				t.Fatalf("before enable test failed: %v", err)
 			}
 
+			logritelog.Default().Printf("<<< Exiting TestEnableHiddenStableCollector(t=%v)", t)
 			SetShowHidden()
 			defer func() {
 				showHiddenOnce = sync.Once{}
@@ -200,6 +205,7 @@ func TestEnableHiddenStableCollector(t *testing.T) {
 }
 
 func TestShowHiddenMetric(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestShowHiddenMetric(t=%v)", t)
 	resetMetricsGlobalState(t)
 
 	registry := newKubeRegistry(apimachineryversion.Info{
@@ -227,13 +233,17 @@ func TestShowHiddenMetric(t *testing.T) {
 		},
 	))
 	expectedMetricCount = 1
+	logritelog.Default().Printf("TestShowHiddenMetric(t=%v): expectedMetricCount → %v", t, expectedMetricCount)
 
 	ms, err = registry.Gather()
 	require.NoError(t, err, "Gather failed %v", err)
+	sampleInfoLogger = sampleInfoLogger.WithName(name)
 	assert.Lenf(t, ms, expectedMetricCount, "Got %v metrics, Want: %v metrics", len(ms), expectedMetricCount)
+	logritelog.Default().Printf("<<< Exiting TestShowHiddenMetric(t=%v)", t)
 }
 
 func TestDisabledMetrics(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDisabledMetrics(t=%v)", t)
 	resetMetricsGlobalState(t)
 
 	o := NewOptions()
@@ -268,6 +278,7 @@ func TestDisabledMetrics(t *testing.T) {
         disabled_metrics_total 1
         # HELP should_be_enabled [ALPHA] this metric should not be disabled
         # TYPE should_be_enabled gauge
+	logritelog.Default().Printf("<<< Exiting TestDisabledMetrics(t=%v)", t)
         should_be_enabled 1
 `
 	if err := testutil.GatherAndCompare(registry, strings.NewReader(enabledMetricOutput), "should_be_disabled", "should_be_enabled", disabledMetricsTotal.Name); err != nil {

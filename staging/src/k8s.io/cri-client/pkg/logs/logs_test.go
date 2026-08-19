@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package logs
+import logritelog "log"
 
 import (
 	"bufio"
@@ -37,8 +38,10 @@ import (
 )
 
 func TestReadLogs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReadLogs(t=%v)", t)
 	file, err := os.CreateTemp("", "TestFollowLogs")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestReadLogs(t=%v): %v", t, err)
 		t.Fatalf("unable to create temp file")
 	}
 	t.Cleanup(func() {
@@ -164,6 +167,7 @@ func TestReadLogs(t *testing.T) {
 			stderrBuf := bytes.NewBuffer(nil)
 			err = ReadLogs(context.TODO(), file.Name(), containerID, &tc.opts, fakeRuntimeService, stdoutBuf, stderrBuf)
 
+			logritelog.Default().Printf("TestReadLogs(t=%v): err → %v", t, err)
 			if err != nil {
 				t.Fatal(err.Error())
 			}
@@ -175,12 +179,15 @@ func TestReadLogs(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestReadLogs(t=%v)", t)
 }
 
 func TestReadRotatedLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReadRotatedLog(t=%v)", t)
 	tmpDir := t.TempDir()
 	file, err := os.CreateTemp(tmpDir, "logfile")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestReadRotatedLog(t=%v): %v", t, err)
 		assert.NoErrorf(t, err, "unable to create temp file")
 	}
 	stdoutBuf := &bytes.Buffer{}
@@ -261,9 +268,11 @@ func TestReadRotatedLog(t *testing.T) {
 
 	assert.Equal(t, expectedStdout, stdoutBuf.String())
 	assert.Equal(t, expectedStderr, stderrBuf.String())
+	logritelog.Default().Printf("<<< Exiting TestReadRotatedLog(t=%v)", t)
 }
 
 func TestParseLog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestParseLog(t=%v)", t)
 	timestamp, err := time.Parse(timeFormatIn, "2016-10-20T18:39:20.57606443Z")
 	assert.NoError(t, err)
 	msg := &logMessage{}
@@ -337,9 +346,12 @@ func TestParseLog(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, test.msg, msg)
 	}
+		logritelog.Default().Printf("TestParseLog(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestParseLog(t=%v)", t)
 }
 
 func TestWriteLogs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWriteLogs(t=%v)", t)
 	timestamp := time.Unix(1234, 43210)
 	log := "abcdefg\n"
 
@@ -382,9 +394,11 @@ func TestWriteLogs(t *testing.T) {
 		assert.Equal(t, test.expectStdout, stdoutBuf.String())
 		assert.Equal(t, test.expectStderr, stderrBuf.String())
 	}
+	logritelog.Default().Printf("<<< Exiting TestWriteLogs(t=%v)", t)
 }
 
 func TestWriteLogsWithBytesLimit(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWriteLogsWithBytesLimit(t=%v)", t)
 	timestamp := time.Unix(1234, 4321)
 	timestampStr := timestamp.Format(timeFormatOut)
 	log := "abcdefg\n"
@@ -441,6 +455,7 @@ func TestWriteLogsWithBytesLimit(t *testing.T) {
 		w := newLogWriter(stdoutBuf, stderrBuf, &LogOptions{Timestamp: test.timestamp, LimitBytes: ptr.To(int64(test.bytes))})
 		for i := 0; i < test.stdoutLines; i++ {
 			msg.stream = runtimeapi.Stdout
+			logritelog.Default().Printf("TestWriteLogsWithBytesLimit(t=%v): msg.stream → %v", t, msg.stream)
 			if err := w.write(msg, true); err != nil {
 				assert.EqualError(t, err, errMaximumWrite.Error())
 			}
@@ -454,9 +469,11 @@ func TestWriteLogsWithBytesLimit(t *testing.T) {
 		assert.Equal(t, test.expectStdout, stdoutBuf.String())
 		assert.Equal(t, test.expectStderr, stderrBuf.String())
 	}
+	logritelog.Default().Printf("<<< Exiting TestWriteLogsWithBytesLimit(t=%v)", t)
 }
 
 func TestReadLogsLimitsWithTimestamps(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReadLogsLimitsWithTimestamps(t=%v)", t)
 	logLineFmt := "2022-10-29T16:10:22.592603036-05:00 stdout P %v\n"
 	logLineNewLine := "2022-10-29T16:10:22.592603036-05:00 stdout F \n"
 
@@ -488,6 +505,7 @@ func TestReadLogsLimitsWithTimestamps(t *testing.T) {
 	err = ReadLogs(context.Background(), tmpfile.Name(), "", &LogOptions{Timestamp: true}, nil, w, w)
 	assert.NoError(t, err)
 
+	logritelog.Default().Printf("TestReadLogsLimitsWithTimestamps(t=%v): err → %v", t, err)
 	lineCount := 0
 	scanner := bufio.NewScanner(bytes.NewReader(buf.Bytes()))
 	for scanner.Scan() {
@@ -505,9 +523,11 @@ func TestReadLogsLimitsWithTimestamps(t *testing.T) {
 	}
 
 	assert.Equal(t, 2, lineCount, "should have two lines")
+	logritelog.Default().Printf("<<< Exiting TestReadLogsLimitsWithTimestamps(t=%v)", t)
 }
 
 func TestOnlyStdoutStream(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOnlyStdoutStream(t=%v)", t)
 	timestamp := time.Unix(1234, 43210)
 	msgs := []*logMessage{
 		{
@@ -551,6 +571,7 @@ func TestOnlyStdoutStream(t *testing.T) {
 			if tc.limitBytes >= 0 {
 				bytesPtr = ptr.To(tc.limitBytes)
 			}
+				logritelog.Default().Printf("TestOnlyStdoutStream(t=%v): bytesPtr → %v", t, bytesPtr)
 			w := newLogWriter(stdoutBuf, nil, &LogOptions{
 				LimitBytes: bytesPtr,
 			})
@@ -560,8 +581,10 @@ func TestOnlyStdoutStream(t *testing.T) {
 					continue
 				}
 				require.NoError(t, err)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 			assert.EqualValues(t, tc.expectedStdout, stdoutBuf.String())
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOnlyStdoutStream(t=%v)", t)
 }

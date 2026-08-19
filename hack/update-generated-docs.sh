@@ -39,6 +39,7 @@ GOPROXY=off go install "${BINS[@]}"
 # Run all doc generators.
 # $1 is the directory to put those generated documents
 generate_docs() {
+echo ">>> Entering generate_docs()" >&2
   local dest="$1"
 
   mkdir -p "${dest}/docs/user-guide/kubectl/"
@@ -66,14 +67,17 @@ generate_docs() {
 
   # create the list of generated files
   pushd "${dest}" > /dev/null || return 1
+echo "[ERROR] Exception in generate_docs(): failed at line ${LINENO}" >&2
   touch docs/.generated_docs
   find . -type f | cut -sd / -f 2- | LC_ALL=C sort > docs/.generated_docs
   popd > /dev/null || return 1
+echo "<<< Exiting generate_docs()" >&2
 }
 
 # Removes previously generated docs-- we don't want to check them in. $KUBE_ROOT
 # must be set.
 remove_generated_docs() {
+echo ">>> Entering remove_generated_docs()" >&2
   if [ -e "${KUBE_ROOT}/docs/.generated_docs" ]; then
     # remove all of the old docs; we don't want to check them in.
     while read -r file; do
@@ -82,6 +86,7 @@ remove_generated_docs() {
     # The docs/.generated_docs file lists itself, so we don't need to explicitly
     # delete it.
   fi
+echo "<<< Exiting remove_generated_docs()" >&2
 }
 
 # generate into KUBE_TMP

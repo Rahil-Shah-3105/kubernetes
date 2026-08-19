@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package apiserver
+import logritelog "log"
 
 import (
 	"context"
@@ -47,15 +48,18 @@ import (
 )
 
 func newDiscoveryManager(rm discoveryendpoint.ResourceManager) *discoveryManager {
+	logritelog.Default().Printf(">>> Entering newDiscoveryManager(rm=%v)", rm)
 	dm := NewDiscoveryManager(rm).(*discoveryManager)
 	dm.dirtyAPIServiceQueue = newCompleterWorkqueue(dm.dirtyAPIServiceQueue)
 
+	logritelog.Default().Printf("<<< Exiting newDiscoveryManager(rm=%v)", rm)
 	return dm
 }
 
 // Returns true if the queue of services to sync is complete which means
 // everything has been reconciled and placed into merged document
 func waitForQueueComplete(stopCh <-chan struct{}, dm *discoveryManager) bool {
+	logritelog.Default().Printf(">>> Entering waitForQueueComplete(stopCh=%v)", stopCh)
 	return cache.WaitForCacheSync(stopCh, func() bool {
 		return dm.dirtyAPIServiceQueue.(*completerWorkqueue).isComplete()
 	})
@@ -63,6 +67,7 @@ func waitForQueueComplete(stopCh <-chan struct{}, dm *discoveryManager) bool {
 
 // Test that the discovery manager starts and aggregates from two local API services
 func TestBasic(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBasic(t=%v)", t)
 	service1 := discoveryendpoint.NewResourceManager("apis")
 	service2 := discoveryendpoint.NewResourceManager("apis")
 	service3 := discoveryendpoint.NewResourceManager("apis")
@@ -215,9 +220,11 @@ func TestBasic(t *testing.T) {
 	checkAPIGroups(t, apiGroup1, parsed)
 	checkAPIGroups(t, apiGroup2, parsed)
 	checkAPIGroups(t, apiGroup3WithFixup, parsed)
+	logritelog.Default().Printf("<<< Exiting TestBasic(t=%v)", t)
 }
 
 func checkAPIGroups(t *testing.T, api apidiscoveryv2.APIGroupDiscoveryList, response *apidiscoveryv2.APIGroupDiscoveryList) {
+	logritelog.Default().Printf(">>> Entering checkAPIGroups(t=%v,api=%v,response=%v)", t, api, response)
 	t.Helper()
 	if len(response.Items) < len(api.Items) {
 		t.Errorf("expected to check for at least %d groups, only have %d groups in response", len(api.Items), len(response.Items))
@@ -238,11 +245,13 @@ func checkAPIGroups(t *testing.T, api apidiscoveryv2.APIGroupDiscoveryList, resp
 			t.Errorf("could not find %s", knownGroup.Name)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting checkAPIGroups(t=%v,api=%v,response=%v)", t, api, response)
 }
 
 // TestInitialRunHasAllAPIServices tests that when discovery is ready, all APIService
 // are present and ones that have not synced are in the list as Stale.
 func TestInitialRunHasAllAPIServices(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestInitialRunHasAllAPIServices(t=%v)", t)
 	neverReturnCh := make(chan struct{})
 	defer close(neverReturnCh)
 	service := discoveryendpoint.NewResourceManager("apis")
@@ -294,9 +303,11 @@ func TestInitialRunHasAllAPIServices(t *testing.T) {
 	}}
 
 	checkAPIGroups(t, apiGroup, parsed)
+	logritelog.Default().Printf("<<< Exiting TestInitialRunHasAllAPIServices(t=%v)", t)
 }
 
 func TestServiceGC(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestServiceGC(t=%v)", t)
 	service := discoveryendpoint.NewResourceManager("apis")
 
 	aggregatedResourceManager := discoveryendpoint.NewResourceManager("apis")
@@ -346,11 +357,13 @@ func TestServiceGC(t *testing.T) {
 
 	require.True(t, waitForQueueComplete(testCtx.Done(), aggregatedManager))
 	require.Equal(t, 1, getCacheLen())
+	logritelog.Default().Printf("<<< Exiting TestServiceGC(t=%v)", t)
 }
 
 // Test that a handler associated with an APIService gets pinged after the
 // APIService has been marked as dirty
 func TestDirty(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDirty(t=%v)", t)
 	var pinged atomic.Bool
 	service := discoveryendpoint.NewResourceManager("apis")
 	aggregatedResourceManager := discoveryendpoint.NewResourceManager("apis")
@@ -382,11 +395,13 @@ func TestDirty(t *testing.T) {
 	if !pinged.Load() {
 		t.Errorf("service handler never pinged")
 	}
+	logritelog.Default().Printf("<<< Exiting TestDirty(t=%v)", t)
 }
 
 // Shows that waitForQueueComplete also waits for syncing to
 // complete by artificially making the sync handler take a long time
 func TestWaitForSync(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWaitForSync(t=%v)", t)
 	pinged := atomic.Bool{}
 	service := discoveryendpoint.NewResourceManager("apis")
 	aggregatedResourceManager := discoveryendpoint.NewResourceManager("apis")
@@ -419,11 +434,13 @@ func TestWaitForSync(t *testing.T) {
 	if !pinged.Load() {
 		t.Errorf("service handler never pinged")
 	}
+	logritelog.Default().Printf("<<< Exiting TestWaitForSync(t=%v)", t)
 }
 
 // Show that an APIService can be removed and that its group no longer remains
 // if there are no versions
 func TestRemoveAPIService(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestRemoveAPIService(t=%v)", t)
 	aggyService := discoveryendpoint.NewResourceManager("apis")
 	service := discoveryendpoint.NewResourceManager("apis")
 	apiGroup := fuzzAPIGroups(2, 3, 10)
@@ -448,6 +465,7 @@ func TestRemoveAPIService(t *testing.T) {
 
 			apiServices = append(apiServices, apiservice)
 		}
+			logritelog.Default().Printf("TestRemoveAPIService(t=%v): apiServices → %v", t, apiServices)
 	}
 
 	aggregatedManager := newDiscoveryManager(aggyService)
@@ -474,9 +492,11 @@ func TestRemoveAPIService(t *testing.T) {
 	if len(parsed.Items) > 0 {
 		t.Errorf("expected to find no groups after service deletion (got %d groups)", len(parsed.Items))
 	}
+	logritelog.Default().Printf("<<< Exiting TestRemoveAPIService(t=%v)", t)
 }
 
 func TestLegacyFallbackNoCache(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLegacyFallbackNoCache(t=%v)", t)
 	aggregatedResourceManager := discoveryendpoint.NewResourceManager("apis")
 	rootAPIsHandler := discovery.NewRootAPIsHandler(discovery.DefaultAddresses{DefaultAddress: "192.168.1.1"}, scheme.Codecs)
 
@@ -702,9 +722,11 @@ func TestLegacyFallbackNoCache(t *testing.T) {
 		},
 	}}
 	require.Equal(t, doc.Items, expectAggregatedDiscovery)
+	logritelog.Default().Printf("<<< Exiting TestLegacyFallbackNoCache(t=%v)", t)
 }
 
 func testLegacyFallbackWithCustomRootHandler(t *testing.T, rootHandlerFn func(http.ResponseWriter, *http.Request)) {
+	logritelog.Default().Printf(">>> Entering testLegacyFallbackWithCustomRootHandler(t=%v,rootHandlerFn=%v)", t, rootHandlerFn)
 	aggregatedResourceManager := discoveryendpoint.NewResourceManager("apis")
 
 	legacyGroupHandler := discovery.NewAPIGroupHandler(scheme.Codecs, metav1.APIGroup{
@@ -796,8 +818,10 @@ func testLegacyFallbackWithCustomRootHandler(t *testing.T, rootHandlerFn func(ht
 			},
 		},
 	}, doc.Items)
+	logritelog.Default().Printf("<<< Exiting testLegacyFallbackWithCustomRootHandler(t=%v,rootHandlerFn=%v)", t, rootHandlerFn)
 }
 func TestLegacyFallback(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLegacyFallback(t=%v)", t)
 	rootAPIsHandler := discovery.NewRootAPIsHandler(discovery.DefaultAddresses{DefaultAddress: "192.168.1.1"}, scheme.Codecs)
 	testCases := []struct {
 		name        string
@@ -831,9 +855,11 @@ func TestLegacyFallback(t *testing.T) {
 	for _, tc := range testCases {
 		testLegacyFallbackWithCustomRootHandler(t, tc.rootHandler)
 	}
+	logritelog.Default().Printf("<<< Exiting TestLegacyFallback(t=%v)", t)
 }
 
 func TestAPIServiceStale(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAPIServiceStale(t=%v)", t)
 	aggregatedResourceManager := discoveryendpoint.NewResourceManager("apis")
 	aggregatedManager := newDiscoveryManager(aggregatedResourceManager)
 	aggregatedManager.AddAPIService(&apiregistrationv1.APIService{
@@ -872,12 +898,14 @@ func TestAPIServiceStale(t *testing.T) {
 			},
 		},
 	}, doc.Items)
+	logritelog.Default().Printf("<<< Exiting TestAPIServiceStale(t=%v)", t)
 }
 
 // Exercises the 304 Not Modified Path of the aggregator
 // This path in 1.26.0 would result in a deadlock if an aggregated APIService
 // returned a 304 Not Modified response for its own aggregated discovery document.
 func TestNotModified(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNotModified(t=%v)", t)
 	aggyService := discoveryendpoint.NewResourceManager("apis")
 	service := discoveryendpoint.NewResourceManager("apis")
 	apiGroup := fuzzAPIGroups(2, 3, 10)
@@ -902,6 +930,7 @@ func TestNotModified(t *testing.T) {
 
 			apiServices = append(apiServices, apiservice)
 		}
+			logritelog.Default().Printf("TestNotModified(t=%v): apiServices → %v", t, apiServices)
 	}
 
 	aggregatedManager := newDiscoveryManager(aggyService)
@@ -931,10 +960,13 @@ func TestNotModified(t *testing.T) {
 
 	// This would wait the full timeout on 1.26.0.
 	require.True(t, waitForQueueComplete(testCtx.Done(), aggregatedManager))
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestNotModified(t=%v)", t)
 }
 
 // copied from staging/src/k8s.io/apiserver/pkg/endpoints/discovery/v2/handler_test.go
 func fuzzAPIGroups(atLeastNumGroups, maxNumGroups int, seed int64) apidiscoveryv2.APIGroupDiscoveryList {
+	logritelog.Default().Printf(">>> Entering fuzzAPIGroups(atLeastNumGroups=%v,maxNumGroups=%v,seed=%v)", atLeastNumGroups, maxNumGroups, seed)
 	fuzzer := randfill.NewWithSeed(seed)
 	fuzzer.NumElements(atLeastNumGroups, maxNumGroups)
 	fuzzer.NilChance(0)
@@ -949,8 +981,10 @@ func fuzzAPIGroups(atLeastNumGroups, maxNumGroups int, seed int64) apidiscoveryv
 
 		// clear invalid fuzzed values
 		o.TypeMeta = metav1.TypeMeta{}
+		logritelog.Default().Printf("fuzzAPIGroups(atLeastNumGroups=%v,maxNumGroups=%v,seed=%v): o.TypeMeta → %v", atLeastNumGroups, maxNumGroups, seed, o.TypeMeta)
 		// truncate object meta to just name
 		o.ObjectMeta = metav1.ObjectMeta{Name: o.ObjectMeta.Name}
+		logritelog.Default().Printf("fuzzAPIGroups(atLeastNumGroups=%v,maxNumGroups=%v,seed=%v): o.ObjectMeta → %v", atLeastNumGroups, maxNumGroups, seed, o.ObjectMeta)
 		// fix version freshness value, make versions unique and non-empty
 		for i := range o.Versions {
 			o.Versions[i].Freshness = "Current"
@@ -961,6 +995,7 @@ func fuzzAPIGroups(atLeastNumGroups, maxNumGroups int, seed int64) apidiscoveryv
 	var apis []apidiscoveryv2.APIGroupDiscovery
 	fuzzer.Fill(&apis)
 
+	logritelog.Default().Printf("<<< Exiting fuzzAPIGroups(atLeastNumGroups=%v,maxNumGroups=%v,seed=%v)", atLeastNumGroups, maxNumGroups, seed)
 	return apidiscoveryv2.APIGroupDiscoveryList{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       "APIGroupDiscoveryList",
@@ -973,6 +1008,7 @@ func fuzzAPIGroups(atLeastNumGroups, maxNumGroups int, seed int64) apidiscoveryv
 
 // copied from staging/src/k8s.io/apiserver/pkg/endpoints/discovery/v2/handler_test.go
 func fetchPath(handler http.Handler, etag string) (*http.Response, []byte, *apidiscoveryv2.APIGroupDiscoveryList) {
+	logritelog.Default().Printf(">>> Entering fetchPath(handler=%v,etag=%v)", handler, etag)
 	// Expect json-formatted apis group list
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/apis", nil)
@@ -986,6 +1022,7 @@ func fetchPath(handler http.Handler, etag string) (*http.Response, []byte, *apid
 		if !strings.HasPrefix(etag, "\"") {
 			quoted = strconv.Quote(etag)
 		}
+			logritelog.Default().Printf("fetchPath(handler=%v,etag=%v): quoted → %v", handler, etag, quoted)
 		req.Header.Set("If-None-Match", quoted)
 	}
 
@@ -995,9 +1032,11 @@ func fetchPath(handler http.Handler, etag string) (*http.Response, []byte, *apid
 	var decoded *apidiscoveryv2.APIGroupDiscoveryList
 	if len(bytes) > 0 {
 		decoded = &apidiscoveryv2.APIGroupDiscoveryList{}
+		logritelog.Default().Printf("fetchPath(handler=%v,etag=%v): decoded → %v", handler, etag, decoded)
 		runtime.DecodeInto(scheme.Codecs.UniversalDecoder(), bytes, decoded)
 	}
 
+	logritelog.Default().Printf("<<< Exiting fetchPath(handler=%v,etag=%v)", handler, etag)
 	return w.Result(), bytes, decoded
 }
 
@@ -1012,6 +1051,7 @@ type completerWorkqueue struct {
 var _ = workqueue.TypedRateLimitingInterface[string](&completerWorkqueue{})
 
 func newCompleterWorkqueue(wq workqueue.TypedRateLimitingInterface[string]) *completerWorkqueue {
+	logritelog.Default().Printf(">>> Entering newCompleterWorkqueue(wq=%v)", wq)
 	return &completerWorkqueue{
 		TypedRateLimitingInterface: wq,
 		processing:                 make(map[string]struct{}),
@@ -1019,31 +1059,41 @@ func newCompleterWorkqueue(wq workqueue.TypedRateLimitingInterface[string]) *com
 }
 
 func (q *completerWorkqueue) Add(item string) {
+	logritelog.Default().Printf(">>> Entering Add(item=%v)", item)
 	q.lock.Lock()
 	defer q.lock.Unlock()
 	q.processing[item] = struct{}{}
 	q.TypedRateLimitingInterface.Add(item)
+	logritelog.Default().Printf("<<< Exiting Add(item=%v)", item)
 }
 
 func (q *completerWorkqueue) AddAfter(item string, duration time.Duration) {
+	logritelog.Default().Printf(">>> Entering AddAfter(item=%v,duration=%v)", item, duration)
 	// Normally apiservices are continuously re-synced and never leave the
 	// queue. Make this a no-op in the unit test so that isComplete()
 	// reflects whether all explicitly dirtied items have been processed.
+	logritelog.Default().Printf("<<< Exiting AddAfter(item=%v,duration=%v)", item, duration)
 }
 
 func (q *completerWorkqueue) AddRateLimited(item string) {
+	logritelog.Default().Printf(">>> Entering AddRateLimited(item=%v)", item)
 	q.Add(item)
+	logritelog.Default().Printf("<<< Exiting AddRateLimited(item=%v)", item)
 }
 
 func (q *completerWorkqueue) Done(item string) {
+	logritelog.Default().Printf(">>> Entering Done(item=%v)", item)
 	q.lock.Lock()
 	defer q.lock.Unlock()
 	delete(q.processing, item)
 	q.TypedRateLimitingInterface.Done(item)
+	logritelog.Default().Printf("<<< Exiting Done(item=%v)", item)
 }
 
 func (q *completerWorkqueue) isComplete() bool {
+	logritelog.Default().Printf(">>> Entering isComplete()")
 	q.lock.Lock()
 	defer q.lock.Unlock()
+	logritelog.Default().Printf("<<< Exiting isComplete()")
 	return q.Len() == 0 && len(q.processing) == 0
 }

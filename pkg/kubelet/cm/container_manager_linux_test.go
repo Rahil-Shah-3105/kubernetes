@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package cm
+import logritelog "log"
 
 import (
 	"errors"
@@ -50,14 +51,17 @@ type mockCPUAllocationReader struct {
 }
 
 func (m *mockCPUAllocationReader) GetExclusiveCPUs(podUID, containerName string) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetExclusiveCPUs(podUID=%v,containerName=%v)", podUID, containerName)
 	key := podUID + "/" + containerName
 	if cset, ok := m.sets[key]; ok {
+	logritelog.Default().Printf("<<< Exiting GetExclusiveCPUs(podUID=%v,containerName=%v)", podUID, containerName)
 		return cset
 	}
 	return cpuset.New()
 }
 
 func (m *mockCPUAllocationReader) GetResourceIsolationLevel(pod *v1.Pod, container *v1.Container) cmqos.ResourceIsolationLevel {
+	logritelog.Default().Printf(">>> Entering GetResourceIsolationLevel(pod=%v,container=%v)", pod, container)
 	key := string(pod.UID) + "/" + container.Name
 	if level, ok := m.isolationLevels[key]; ok {
 		return level
@@ -66,12 +70,14 @@ func (m *mockCPUAllocationReader) GetResourceIsolationLevel(pod *v1.Pod, contain
 	// to maintain compatibility with other tests or provide a reasonable default.
 	// For TestContainerHasExclusiveCPUs, we set isolationLevels explicitly.
 	if _, ok := m.sets[key]; ok {
+	logritelog.Default().Printf("<<< Exiting GetResourceIsolationLevel(pod=%v,container=%v)", pod, container)
 		return cmqos.ResourceIsolationContainer
 	}
 	return cmqos.ResourceIsolationHost
 }
 
 func fakeContainerMgrMountInt() mount.Interface {
+	logritelog.Default().Printf(">>> Entering fakeContainerMgrMountInt()")
 	return mount.NewFakeMounter(
 		[]mount.MountPoint{
 			{
@@ -98,6 +104,7 @@ func fakeContainerMgrMountInt() mount.Interface {
 }
 
 func TestCgroupMountValidationSuccess(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCgroupMountValidationSuccess(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	f, err := validateSystemRequirements(logger, fakeContainerMgrMountInt())
 	assert.NoError(t, err)
@@ -106,9 +113,11 @@ func TestCgroupMountValidationSuccess(t *testing.T) {
 	} else {
 		assert.False(t, f.cpuHardcapping, "cpu hardcapping is expected to be disabled")
 	}
+	logritelog.Default().Printf("<<< Exiting TestCgroupMountValidationSuccess(t=%v)", t)
 }
 
 func TestCgroupMountValidationMemoryMissing(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCgroupMountValidationMemoryMissing(t=%v)", t)
 	if cgroups.IsCgroup2UnifiedMode() {
 		t.Skip("skipping cgroup v1 test on a cgroup v2 system")
 	}
@@ -133,9 +142,11 @@ func TestCgroupMountValidationMemoryMissing(t *testing.T) {
 		})
 	_, err := validateSystemRequirements(logger, mountInt)
 	assert.Error(t, err)
+	logritelog.Default().Printf("<<< Exiting TestCgroupMountValidationMemoryMissing(t=%v)", t)
 }
 
 func TestCgroupMountValidationMultipleSubsystem(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCgroupMountValidationMultipleSubsystem(t=%v)", t)
 	if cgroups.IsCgroup2UnifiedMode() {
 		t.Skip("skipping cgroup v1 test on a cgroup v2 system")
 	}
@@ -160,9 +171,11 @@ func TestCgroupMountValidationMultipleSubsystem(t *testing.T) {
 		})
 	_, err := validateSystemRequirements(logger, mountInt)
 	assert.NoError(t, err)
+	logritelog.Default().Printf("<<< Exiting TestCgroupMountValidationMultipleSubsystem(t=%v)", t)
 }
 
 func TestGetCpuWeight(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetCpuWeight(t=%v)", t)
 	assert.Equal(t, uint64(0), getCPUWeight(nil))
 
 	v := uint64(2)
@@ -173,9 +186,11 @@ func TestGetCpuWeight(t *testing.T) {
 
 	v = uint64(1000000000)
 	assert.Equal(t, uint64(10000), getCPUWeight(&v))
+	logritelog.Default().Printf("<<< Exiting TestGetCpuWeight(t=%v)", t)
 }
 
 func TestSoftRequirementsValidationSuccess(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSoftRequirementsValidationSuccess(t=%v)", t)
 	if cgroups.IsCgroup2UnifiedMode() {
 		t.Skip("skipping cgroup v1 test on a cgroup v2 system")
 	}
@@ -210,9 +225,11 @@ func TestSoftRequirementsValidationSuccess(t *testing.T) {
 	f, err := validateSystemRequirements(logger, mountInt)
 	assert.NoError(t, err)
 	assert.True(t, f.cpuHardcapping, "cpu hardcapping is expected to be enabled")
+	logritelog.Default().Printf("<<< Exiting TestSoftRequirementsValidationSuccess(t=%v)", t)
 }
 
 func TestGetCapacity(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetCapacity(t=%v)", t)
 	ephemeralStorageFromCapacity := int64(2000)
 	ephemeralStorageFromCadvisor := int64(8000)
 
@@ -295,9 +312,11 @@ func TestGetCapacity(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetCapacity(t=%v)", t)
 }
 
 func TestNewPodContainerManager(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNewPodContainerManager(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	info := QOSContainersInfo{
 		Guaranteed: CgroupName{"guaranteed"},
@@ -381,9 +400,11 @@ func TestNewPodContainerManager(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestNewPodContainerManager(t=%v)", t)
 }
 
 func TestContainerHasExclusiveCPUs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContainerHasExclusiveCPUs(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	guaranteedQOSResources := v1.ResourceRequirements{
 		Requests: v1.ResourceList{
@@ -558,18 +579,22 @@ func TestContainerHasExclusiveCPUs(t *testing.T) {
 			for i := range tc.pod.Spec.Containers {
 				if tc.pod.Spec.Containers[i].Name == tc.containerName {
 					targetContainer = &tc.pod.Spec.Containers[i]
+					logritelog.Default().Printf("TestContainerHasExclusiveCPUs(t=%v): targetContainer → %v", t, targetContainer)
 					break
 				}
 			}
 			require.NotNil(t, targetContainer, "container %s not found in pod spec", tc.containerName)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 			result := cm.ContainerHasExclusiveCPUs(logger, tc.pod, targetContainer)
 			assert.Equal(t, tc.expectExclusiveCPUs, result)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestContainerHasExclusiveCPUs(t=%v)", t)
 }
 
 func TestPodHasExclusiveCPUs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPodHasExclusiveCPUs(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	testCases := []struct {
 		name                            string
@@ -727,4 +752,5 @@ func TestPodHasExclusiveCPUs(t *testing.T) {
 			assert.Equal(t, tc.expectExclusiveCPUs, result)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPodHasExclusiveCPUs(t=%v)", t)
 }

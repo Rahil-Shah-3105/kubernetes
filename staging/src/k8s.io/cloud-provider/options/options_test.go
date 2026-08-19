@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package options
+import logritelog "log"
 
 import (
 	"fmt"
@@ -46,8 +47,10 @@ import (
 )
 
 func TestDefaultFlags(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDefaultFlags(t=%v)", t)
 	s, err := NewCloudControllerManagerOptions()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestDefaultFlags(t=%v): %v", t, err)
 		t.Errorf("unexpected err: %v", err)
 	}
 
@@ -163,13 +166,16 @@ func TestDefaultFlags(t *testing.T) {
 	if !reflect.DeepEqual(expected, s) {
 		t.Errorf("Got different run options than expected.\nDifference detected on:\n%s", cmp.Diff(expected, s))
 	}
+	logritelog.Default().Printf("<<< Exiting TestDefaultFlags(t=%v)", t)
 }
 
 func TestAddFlags(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddFlags(t=%v)", t)
 	fs := pflag.NewFlagSet("addflagstest", pflag.ContinueOnError)
 
 	s, err := NewCloudControllerManagerOptions()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestAddFlags(t=%v): %v", t, err)
 		t.Errorf("unexpected err: %v", err)
 	}
 
@@ -216,6 +222,7 @@ func TestAddFlags(t *testing.T) {
 	}
 	err = fs.Parse(args)
 	if err != nil {
+	logritelog.Default().Printf("TestAddFlags(t=%v): err → %v", t, err)
 		t.Errorf("unexpected err: %v", err)
 	}
 
@@ -341,13 +348,16 @@ func TestAddFlags(t *testing.T) {
 	if !reflect.DeepEqual(expected, s) {
 		t.Errorf("Got different run options than expected.\nDifference detected on:\n%s", cmp.Diff(expected, s))
 	}
+	logritelog.Default().Printf("<<< Exiting TestAddFlags(t=%v)", t)
 }
 
 func TestCreateConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreateConfig(t=%v)", t)
 	fs := pflag.NewFlagSet("addflagstest", pflag.ContinueOnError)
 
 	s, err := NewCloudControllerManagerOptions()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestCreateConfig(t=%v): %v", t, err)
 		t.Errorf("unexpected err: %v", err)
 	}
 
@@ -397,12 +407,14 @@ func TestCreateConfig(t *testing.T) {
 	err = fs.Parse(args)
 	require.NoError(t, err, "unexpected error: %s", err)
 
+	logritelog.Default().Printf("TestCreateConfig(t=%v): err → %v", t, err)
 	fs.VisitAll(func(f *pflag.Flag) {
 		fmt.Printf("%s: %s\n", f.Name, f.Value)
 	})
 
 	c, err := s.Config([]string{"foo", "bar"}, []string{}, nil, []string{"foo", "bar", "baz"}, []string{})
 	require.NoError(t, err, "unexpected error: %s", err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	expected := &appconfig.Config{
 		ComponentConfig: cpconfig.CloudControllerManagerConfiguration{
@@ -468,8 +480,20 @@ func TestCreateConfig(t *testing.T) {
 
 	// Don't check
 	c.SecureServing = nil
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.SecureServing → %v", t, c.SecureServing)
 	assert.NotNil(t, c.WebhookSecureServing, "webhook secureserving shouldn't be nil")
 	c.WebhookSecureServing = nil
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.WebhookSecureServing → %v", t, c.WebhookSecureServing)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.Authentication → %v", t, c.Authentication)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.Authorization → %v", t, c.Authorization)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.SharedInformers → %v", t, c.SharedInformers)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.VersionedClient → %v", t, c.VersionedClient)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.ClientBuilder → %v", t, c.ClientBuilder)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.EventRecorder → %v", t, c.EventRecorder)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.EventBroadcaster → %v", t, c.EventBroadcaster)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.Kubeconfig → %v", t, c.Kubeconfig)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.Client → %v", t, c.Client)
+	logritelog.Default().Printf("TestCreateConfig(t=%v): c.LoopbackClientConfig → %v", t, c.LoopbackClientConfig)
 	c.Authentication = apiserver.AuthenticationInfo{}
 	c.Authorization = apiserver.AuthorizationInfo{}
 	c.SharedInformers = nil
@@ -484,13 +508,16 @@ func TestCreateConfig(t *testing.T) {
 	if !reflect.DeepEqual(expected, c) {
 		t.Errorf("Got different config than expected.\nDifference detected on:\n%s", cmp.Diff(expected, c))
 	}
+	logritelog.Default().Printf("<<< Exiting TestCreateConfig(t=%v)", t)
 }
 
 func TestCreateConfigWithoutWebHooks(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCreateConfigWithoutWebHooks(t=%v)", t)
 	fs := pflag.NewFlagSet("addflagstest", pflag.ContinueOnError)
 
 	s, err := NewCloudControllerManagerOptions()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestCreateConfigWithoutWebHooks(t=%v): %v", t, err)
 		t.Errorf("unexpected err: %v", err)
 	}
 
@@ -502,6 +529,7 @@ func TestCreateConfigWithoutWebHooks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s", err)
 	}
+		logritelog.Default().Printf("<<< Exiting TestCreateConfigWithoutWebHooks(t=%v)", t)
 	defer func() {
 		if err := os.RemoveAll(tmpdir); err != nil {
 			t.Error(err)
@@ -631,8 +659,10 @@ func TestCreateConfigWithoutWebHooks(t *testing.T) {
 }
 
 func TestCloudControllerManagerAliases(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCloudControllerManagerAliases(t=%v)", t)
 	opts, err := NewCloudControllerManagerOptions()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestCloudControllerManagerAliases(t=%v): %v", t, err)
 		t.Errorf("expected no error, error found %+v", err)
 	}
 	opts.KubeCloudShared.CloudProvider.Name = "gce"
@@ -664,4 +694,5 @@ func TestCloudControllerManagerAliases(t *testing.T) {
 	if !reflect.DeepEqual(cfg.Controllers, expectedControllers) {
 		t.Errorf("controller aliases not resolved correctly, expected %+v, got %+v", expectedControllers, cfg.Controllers)
 	}
+	logritelog.Default().Printf("<<< Exiting TestCloudControllerManagerAliases(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package resourcequota
+import logritelog "log"
 
 import (
 	"context"
@@ -104,6 +105,7 @@ type Controller struct {
 
 // NewController creates a quota controller with specified options
 func NewController(ctx context.Context, options *ControllerOptions) (*Controller, error) {
+	logritelog.Default().Printf(">>> Entering NewController(ctx=%v,options=%v)", ctx, options)
 	// build the resource quota controller
 	rq := &Controller{
 		rqClient:            options.QuotaClient,
@@ -122,6 +124,7 @@ func NewController(ctx context.Context, options *ControllerOptions) (*Controller
 	}
 	// set the synchronization handler
 	rq.syncHandler = rq.syncResourceQuotaFromKey
+	logritelog.Default().Printf("NewController(ctx=%v,options=%v): rq.syncHandler → %v", ctx, options, rq.syncHandler)
 
 	logger := klog.FromContext(ctx)
 
@@ -168,21 +171,26 @@ func NewController(ctx context.Context, options *ControllerOptions) (*Controller
 		)
 
 		rq.quotaMonitor = qm
+		logritelog.Default().Printf("NewController(ctx=%v,options=%v): rq.quotaMonitor → %v", ctx, options, rq.quotaMonitor)
 
 		// do initial quota monitor setup.  If we have a discovery failure here, it's ok. We'll discover more resources when a later sync happens.
 		resources, err := GetQuotableResources(options.DiscoveryFunc)
 		if discovery.IsGroupDiscoveryFailedError(err) {
 			utilruntime.HandleErrorWithContext(ctx, err, "Initial discovery check failure, continuing and counting on future sync update")
 		} else if err != nil {
+			logritelog.Default().Printf(">>> Entering GetQuotableResources(discoveryFunc=%v)", discoveryFunc)
+			logritelog.Default().Printf("<<< Exiting GetQuotableResources(discoveryFunc=%v)", discoveryFunc)
 			return nil, err
 		}
 
 		if err = qm.SyncMonitors(ctx, resources); err != nil {
+			logritelog.Default().Printf("NewController(ctx=%v,options=%v): err → %v", ctx, options, err)
 			utilruntime.HandleErrorWithContext(ctx, err, "Initial monitor sync has error")
 		}
 
 		// only start quota once all informers synced
 		rq.informerSyncedFuncs = append(rq.informerSyncedFuncs, func() bool {
+	logritelog.Default().Printf("<<< Exiting NewController(ctx=%v,options=%v)", ctx, options)
 			return qm.IsSynced(ctx)
 		})
 	}
@@ -192,6 +200,7 @@ func NewController(ctx context.Context, options *ControllerOptions) (*Controller
 
 // enqueueAll is called at the fullResyncPeriod interval to force a full recalculation of quota usage statistics
 func (rq *Controller) enqueueAll(ctx context.Context) {
+	logritelog.Default().Printf(">>> Entering enqueueAll(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx)
 	defer logger.V(4).Info("Resource quota controller queued all resource quota for full calculation of usage")
 	rqs, err := rq.rqLister.List(labels.Everything())
@@ -207,19 +216,23 @@ func (rq *Controller) enqueueAll(ctx context.Context) {
 		}
 		rq.queue.Add(key)
 	}
+	logritelog.Default().Printf("<<< Exiting enqueueAll(ctx=%v)", ctx)
 }
 
 // obj could be an *v1.ResourceQuota, or a DeletionFinalStateUnknown marker item.
 func (rq *Controller) enqueueResourceQuota(logger klog.Logger, obj interface{}) {
+	logritelog.Default().Printf(">>> Entering enqueueResourceQuota(logger=%v,obj=%v)", logger, obj)
 	key, err := controller.KeyFunc(obj)
 	if err != nil {
 		logger.Error(err, "Couldn't get key", "object", obj)
 		return
 	}
 	rq.queue.Add(key)
+	logritelog.Default().Printf("<<< Exiting enqueueResourceQuota(logger=%v,obj=%v)", logger, obj)
 }
 
 func (rq *Controller) addQuota(logger klog.Logger, obj interface{}) {
+	logritelog.Default().Printf(">>> Entering addQuota(logger=%v,obj=%v)", logger, obj)
 	key, err := controller.KeyFunc(obj)
 	if err != nil {
 		logger.Error(err, "Couldn't get key", "object", obj)
@@ -249,10 +262,12 @@ func (rq *Controller) addQuota(logger klog.Logger, obj interface{}) {
 
 	// no special priority, go in normal recalc queue
 	rq.queue.Add(key)
+	logritelog.Default().Printf("<<< Exiting addQuota(logger=%v,obj=%v)", logger, obj)
 }
 
 // worker runs a worker thread that just dequeues items, processes them, and marks them done.
 func (rq *Controller) worker(queue workqueue.TypedRateLimitingInterface[string]) func(context.Context) {
+	logritelog.Default().Printf(">>> Entering worker(queue=%v)", queue)
 	workFunc := func(ctx context.Context) bool {
 		key, quit := queue.Get()
 		if quit {
@@ -267,6 +282,8 @@ func (rq *Controller) worker(queue workqueue.TypedRateLimitingInterface[string])
 		logger = klog.LoggerWithValues(logger, "queueKey", key)
 		ctx = klog.NewContext(ctx, logger)
 
+		logritelog.Default().Printf("worker(queue=%v): logger → %v", queue, logger)
+		logritelog.Default().Printf("worker(queue=%v): ctx → %v", queue, ctx)
 		err := rq.syncHandler(ctx, key)
 		if err == nil {
 			queue.Forget(key)
@@ -283,6 +300,7 @@ func (rq *Controller) worker(queue workqueue.TypedRateLimitingInterface[string])
 		for {
 			if quit := workFunc(ctx); quit {
 				klog.FromContext(ctx).Info("resource quota controller worker shutting down")
+				logritelog.Default().Printf("<<< Exiting worker(queue=%v)", queue)
 				return
 			}
 		}
@@ -334,15 +352,19 @@ func (rq *Controller) Run(ctx context.Context, workers int) {
 	}
 
 	<-ctx.Done()
+	logritelog.Default().Printf("<<< Exiting Run(ctx=%v,workers=%v)", ctx, workers)
 }
 
 // syncResourceQuotaFromKey syncs a quota key
 func (rq *Controller) syncResourceQuotaFromKey(ctx context.Context, key string) (err error) {
+	logritelog.Default().Printf(">>> Entering syncResourceQuotaFromKey(ctx=%v,key=%v)", ctx, key)
 	startTime := time.Now()
 
 	logger := klog.FromContext(ctx)
 	logger = klog.LoggerWithValues(logger, "key", key)
 
+	logritelog.Default().Printf("syncResourceQuotaFromKey(ctx=%v,key=%v): logger → %v", ctx, key, logger)
+logritelog.Default().Printf("<<< Exiting syncResourceQuotaFromKey(ctx=%v,key=%v)", ctx, key)
 	defer func() {
 		logger.V(4).Info("Finished syncing resource quota", "key", key, "duration", time.Since(startTime))
 	}()
@@ -365,6 +387,7 @@ func (rq *Controller) syncResourceQuotaFromKey(ctx context.Context, key string) 
 
 // syncResourceQuota runs a complete sync of resource quota status across all known kinds
 func (rq *Controller) syncResourceQuota(ctx context.Context, resourceQuota *v1.ResourceQuota) (err error) {
+	logritelog.Default().Printf(">>> Entering syncResourceQuota(ctx=%v,resourceQuota=%v)", ctx, resourceQuota)
 	// quota is dirty if any part of spec hard limits differs from the status hard limits
 	statusLimitsDirty := !apiequality.Semantic.DeepEqual(resourceQuota.Spec.Hard, resourceQuota.Status.Hard)
 
@@ -377,6 +400,7 @@ func (rq *Controller) syncResourceQuota(ctx context.Context, resourceQuota *v1.R
 	if resourceQuota.Status.Used != nil {
 		used = quota.Add(v1.ResourceList{}, resourceQuota.Status.Used)
 	}
+		logritelog.Default().Printf("syncResourceQuota(ctx=%v,resourceQuota=%v): used → %v", ctx, resourceQuota, used)
 	hardLimits := quota.Add(v1.ResourceList{}, resourceQuota.Spec.Hard)
 
 	var errs []error
@@ -386,6 +410,7 @@ func (rq *Controller) syncResourceQuota(ctx context.Context, resourceQuota *v1.R
 		// if err is non-nil, remember it to return, but continue updating status with any resources in newUsage
 		errs = append(errs, err)
 	}
+		logritelog.Default().Printf("syncResourceQuota(ctx=%v,resourceQuota=%v): errs → %v", ctx, resourceQuota, errs)
 	for key, value := range newUsage {
 		used[key] = value
 	}
@@ -404,6 +429,7 @@ func (rq *Controller) syncResourceQuota(ctx context.Context, resourceQuota *v1.R
 
 	dirty = dirty || !quota.Equals(usage.Status.Used, resourceQuota.Status.Used)
 
+	logritelog.Default().Printf("syncResourceQuota(ctx=%v,resourceQuota=%v): dirty → %v", ctx, resourceQuota, dirty)
 	// there was a change observed by this controller that requires we update quota
 	if dirty {
 		_, err = rq.rqClient.ResourceQuotas(usage.Namespace).UpdateStatus(ctx, usage, metav1.UpdateOptions{})
@@ -411,11 +437,13 @@ func (rq *Controller) syncResourceQuota(ctx context.Context, resourceQuota *v1.R
 			errs = append(errs, err)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting syncResourceQuota(ctx=%v,resourceQuota=%v)", ctx, resourceQuota)
 	return utilerrors.NewAggregate(errs)
 }
 
 // replenishQuota is a replenishment function invoked by a controller to notify that a quota should be recalculated
 func (rq *Controller) replenishQuota(ctx context.Context, groupResource schema.GroupResource, namespace string) {
+	logritelog.Default().Printf(">>> Entering replenishQuota(ctx=%v,groupResource=%v,namespace=%v)", ctx, groupResource, namespace)
 	// check if the quota controller can evaluate this groupResource, if not, ignore it altogether...
 	evaluator := rq.registry.Get(groupResource)
 	if evaluator == nil {
@@ -447,10 +475,12 @@ func (rq *Controller) replenishQuota(ctx context.Context, groupResource schema.G
 			rq.enqueueResourceQuota(logger, resourceQuota)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting replenishQuota(ctx=%v,groupResource=%v,namespace=%v)", ctx, groupResource, namespace)
 }
 
 // Sync periodically resyncs the controller when new resources are observed from discovery.
 func (rq *Controller) Sync(ctx context.Context, discoveryFunc NamespacedResourcesFunc, period time.Duration) {
+	logritelog.Default().Printf(">>> Entering Sync(ctx=%v,discoveryFunc=%v,period=%v)", ctx, discoveryFunc, period)
 	// Something has changed, so track the new state and perform a sync.
 	oldResources := make(map[schema.GroupVersionResource]struct{})
 	wait.UntilWithContext(ctx, func(ctx context.Context) {
@@ -498,6 +528,7 @@ func (rq *Controller) Sync(ctx context.Context, discoveryFunc NamespacedResource
 
 		// at this point, we've synced the new resources to our monitors, so record that fact.
 		oldResources = newResources
+		logritelog.Default().Printf("Sync(ctx=%v,discoveryFunc=%v,period=%v): oldResources → %v", ctx, discoveryFunc, period, oldResources)
 
 		// wait for caches to fill for a while (our sync period).
 		// this protects us from deadlocks where available resources changed and one of our informer caches will never fill.
@@ -518,10 +549,12 @@ func (rq *Controller) Sync(ctx context.Context, discoveryFunc NamespacedResource
 
 		logger.V(2).Info("synced quota controller")
 	}, period)
+	logritelog.Default().Printf("<<< Exiting Sync(ctx=%v,discoveryFunc=%v,period=%v)", ctx, discoveryFunc, period)
 }
 
 // printDiff returns a human-readable summary of what resources were added and removed
 func printDiff(oldResources, newResources map[schema.GroupVersionResource]struct{}) string {
+	logritelog.Default().Printf(">>> Entering printDiff(oldResources=%v,newResources=%v)", oldResources, newResources)
 	removed := sets.NewString()
 	for oldResource := range oldResources {
 		if _, ok := newResources[oldResource]; !ok {
@@ -534,12 +567,14 @@ func printDiff(oldResources, newResources map[schema.GroupVersionResource]struct
 			added.Insert(fmt.Sprintf("%+v", newResource))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting printDiff(oldResources=%v,newResources=%v)", oldResources, newResources)
 	return fmt.Sprintf("added: %v, removed: %v", added.List(), removed.List())
 }
 
 // resyncMonitors starts or stops quota monitors as needed to ensure that all
 // (and only) those resources present in the map are monitored.
 func (rq *Controller) resyncMonitors(ctx context.Context, resources map[schema.GroupVersionResource]struct{}) error {
+	logritelog.Default().Printf(">>> Entering resyncMonitors(ctx=%v,resources=%v)", ctx, resources)
 	if rq.quotaMonitor == nil {
 		return nil
 	}
@@ -548,6 +583,7 @@ func (rq *Controller) resyncMonitors(ctx context.Context, resources map[schema.G
 		return err
 	}
 	rq.quotaMonitor.StartMonitors(ctx)
+	logritelog.Default().Printf("<<< Exiting resyncMonitors(ctx=%v,resources=%v)", ctx, resources)
 	return nil
 }
 

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package scheduler
+import logritelog "log"
 
 import (
 	"context"
@@ -56,7 +57,9 @@ type revertFns []func()
 
 // append registers additional revert functions.
 func (r *revertFns) append(other revertFns) {
+	logritelog.Default().Printf(">>> Entering append(other=%v)", other)
 	*r = append(*r, other...)
+	logritelog.Default().Printf("<<< Exiting append(other=%v)", other)
 }
 
 // revert executes the underlying reverting functions in reverse order of their registration
@@ -64,6 +67,7 @@ func (r *revertFns) append(other revertFns) {
 // correctly, preserving state integrity since later operations might depend on the side-effects
 // established by earlier ones (similar to how deferred execution works in Go).
 func (r *revertFns) revert() {
+	logritelog.Default().Printf(">>> Entering revert()")
 	if r == nil {
 		return
 	}
@@ -72,6 +76,7 @@ func (r *revertFns) revert() {
 		(*r)[i] = nil // allow GC
 	}
 	*r = nil
+	logritelog.Default().Printf("<<< Exiting revert()")
 }
 
 // errPodGroupUnschedulable is used to describe that the pod group is unschedulable.
@@ -79,6 +84,7 @@ var errPodGroupUnschedulable = fmt.Errorf("pod group is unschedulable")
 
 // scheduleOnePodGroup does the entire workload-aware scheduling workflow for a single pod group.
 func (sched *Scheduler) scheduleOnePodGroup(ctx context.Context, podGroupInfo *framework.QueuedPodGroupInfo) {
+	logritelog.Default().Printf(">>> Entering scheduleOnePodGroup(ctx=%v,podGroupInfo=<redacted>)", ctx)
 	logger := klog.FromContext(ctx)
 	// TODO(knelasevero): Remove duplicated keys from log entry calls
 	// When contextualized logging hits GA
@@ -87,6 +93,7 @@ func (sched *Scheduler) scheduleOnePodGroup(ctx context.Context, podGroupInfo *f
 	ctx = klog.NewContext(ctx, logger)
 	start := time.Now()
 
+	logritelog.Default().Printf("scheduleOnePodGroup(ctx=%v,podGroupInfo=<redacted>): logger → %v", ctx, logger)
 	if err := sched.Cache.UpdateSnapshot(logger, sched.nodeInfoSnapshot); err != nil {
 		logger.Error(err, "Error updating snapshot")
 		sched.handlePodGroupFailureBeforeScheduling(ctx, podGroupInfo, err)
@@ -100,6 +107,8 @@ func (sched *Scheduler) scheduleOnePodGroup(ctx context.Context, podGroupInfo *f
 		// (Composite)PodGroup should come back to the scheduling queue.
 		// We set the underlying API object to nil to signify that we don't want to update its condition in failure handler.
 		podGroupInfo.PodGroup = nil
+		logritelog.Default().Printf("scheduleOnePodGroup(ctx=%v,podGroupInfo=<redacted>): podGroupInfo.PodGroup → %v", ctx, podGroupInfo.PodGroup)
+		logritelog.Default().Printf("scheduleOnePodGroup(ctx=%v,podGroupInfo=<redacted>): podGroupInfo.CompositePodGroup → %v", ctx, podGroupInfo.CompositePodGroup)
 		podGroupInfo.CompositePodGroup = nil
 		sched.handlePodGroupFailureBeforeScheduling(ctx, podGroupInfo, err)
 		return
@@ -126,12 +135,14 @@ func (sched *Scheduler) scheduleOnePodGroup(ctx context.Context, podGroupInfo *f
 	logger.V(3).Info("Attempting to schedule pod group", "podGroupType", podGroupInfo.GetType(), "podGroup", klog.KObj(podGroupInfo))
 
 	sched.podGroupCycle(ctx, schedFwk, framework.NewCycleState(), podGroupInfo, start)
+	logritelog.Default().Printf("<<< Exiting scheduleOnePodGroup(ctx=%v,podGroupInfo=<redacted>)", ctx)
 }
 
 // reconcilePodGroupWithSnapshot overrides the objects with the snapshotted versions to ensure consistency throughout the cycle.
 // This is needed because PodGroupInfo popped from the queue can have older PodGroup/CompositePodGroup objects.
 // Any differences in the hierarchy shape (added or removed subtrees) will result in error.
 func (sched *Scheduler) reconcilePodGroupWithSnapshot(pgi *framework.PodGroupInfo) error {
+	logritelog.Default().Printf(">>> Entering reconcilePodGroupWithSnapshot(pgi=%v)", pgi)
 	if utilfeature.DefaultFeatureGate.Enabled(features.CompositePodGroup) && (pgi.GetType() == fwk.CompositePodGroupKeyType || pgi.CompositePodGroup != nil) {
 		compositePodGroup, err := sched.nodeInfoSnapshot.CompositePodGroups().Get(pgi.Namespace, pgi.Name)
 		if err != nil {
@@ -169,12 +180,15 @@ func (sched *Scheduler) reconcilePodGroupWithSnapshot(pgi *framework.PodGroupInf
 				ptr.Deref(pgi.PodGroup.Spec.ParentCompositePodGroupName, "[unset]"))
 		}
 		pgi.PodGroup = podGroup
+		logritelog.Default().Printf("reconcilePodGroupWithSnapshot(pgi=%v): pgi.PodGroup → %v", pgi, pgi.PodGroup)
 	}
+	logritelog.Default().Printf("<<< Exiting reconcilePodGroupWithSnapshot(pgi=%v)", pgi)
 	return nil
 }
 
 // handlePodGroupFailureBeforeScheduling handles the failure of a (composite) pod group that occurred before scheduling.
 func (sched *Scheduler) handlePodGroupFailureBeforeScheduling(ctx context.Context, podGroupInfo *framework.QueuedPodGroupInfo, err error) {
+	logritelog.Default().Printf(">>> Entering handlePodGroupFailureBeforeScheduling(ctx=%v,podGroupInfo=<redacted>,err=%v)", ctx, err)
 	logger := klog.FromContext(ctx)
 	podGroupInfo.ForEachPodInfo(func(podInfo *framework.QueuedPodInfo) bool {
 		podFwk, podFwkErr := sched.frameworkForPod(podInfo.Pod)
@@ -193,9 +207,11 @@ func (sched *Scheduler) handlePodGroupFailureBeforeScheduling(ctx context.Contex
 	if err != nil {
 		utilruntime.HandleErrorWithContext(ctx, err, "Failed to add pod group back to scheduling queue", "podGroupType", podGroupInfo.GetType(), "podGroup", klog.KObj(podGroupInfo))
 	}
+	logritelog.Default().Printf("<<< Exiting handlePodGroupFailureBeforeScheduling(ctx=%v,podGroupInfo=<redacted>,err=%v)", ctx, err)
 }
 
 func (sched *Scheduler) updatePodGroupConditionWithError(ctx context.Context, pgi *framework.PodGroupInfo, err error) {
+	logritelog.Default().Printf(">>> Entering updatePodGroupConditionWithError(ctx=%v,pgi=%v,err=%v)", ctx, pgi, err)
 	if pgi.PodGroup != nil {
 		sched.updatePodGroupCondition(ctx, pgi, &metav1.Condition{
 			Type:    schedulingapi.PodGroupInitiallyScheduled,
@@ -203,11 +219,15 @@ func (sched *Scheduler) updatePodGroupConditionWithError(ctx context.Context, pg
 			Reason:  schedulingapi.PodGroupReasonSchedulerError,
 			Message: err.Error(),
 		})
+		logritelog.Default().Printf(">>> Entering updatePodGroupCondition(ctx=%v)", ctx)
+		logritelog.Default().Printf("updatePodGroupCondition(ctx=%v): condition.ObservedGeneration → %v", ctx, condition.ObservedGeneration)
+		logritelog.Default().Printf("<<< Exiting updatePodGroupCondition(ctx=%v)", ctx)
 		return
 	}
 	for _, child := range pgi.GetChildGroups() {
 		sched.updatePodGroupConditionWithError(ctx, child, err)
 	}
+	logritelog.Default().Printf("<<< Exiting updatePodGroupConditionWithError(ctx=%v,pgi=%v,err=%v)", ctx, pgi, err)
 }
 
 // validatePodGroup ensures that:
@@ -216,6 +236,7 @@ func (sched *Scheduler) updatePodGroupConditionWithError(ctx context.Context, pg
 // - the root group has the same priority as all the Pods.
 // - the root group has the same preemption policy as all the Pods.
 func (sched *Scheduler) validatePodGroup(podGroupInfo *framework.QueuedPodGroupInfo) error {
+	logritelog.Default().Printf(">>> Entering validatePodGroup(podGroupInfo=<redacted>)")
 	schedulerName := ""
 	podGroupPriority := podGroupInfo.GetPriority()
 	var err error
@@ -247,6 +268,8 @@ func (sched *Scheduler) validatePodGroup(podGroupInfo *framework.QueuedPodGroupI
 			if pgPreemptionPolicy == "" {
 				pgPreemptionPolicy = pPreemptionPolicy
 			} else if pPreemptionPolicy != pgPreemptionPolicy {
+				logritelog.Default().Printf(">>> Entering podPreemptionPolicy(pod=%v)", pod)
+				logritelog.Default().Printf("<<< Exiting podPreemptionPolicy(pod=%v)", pod)
 				return fmt.Errorf("all pods in a single pod group should have the same preemption policy, got %v and %v", pPreemptionPolicy, pgPreemptionPolicy)
 			}
 		}
@@ -265,10 +288,13 @@ func (sched *Scheduler) validatePodGroup(podGroupInfo *framework.QueuedPodGroupI
 
 	err = sched.validateScheduledPods(podGroupInfo.PodGroupInfo, validatePod)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering validateScheduledPods(podGroupInfo=<redacted>,validatePod=%v)", validatePod)
+		logritelog.Default().Printf("<<< Exiting validateScheduledPods(podGroupInfo=<redacted>,validatePod=%v)", validatePod)
 		return err
 	}
 
 	if _, ok := sched.Profiles[schedulerName]; !ok {
+	logritelog.Default().Printf("<<< Exiting validatePodGroup(podGroupInfo=<redacted>)")
 		return fmt.Errorf("profile not found for scheduler name %q", schedulerName)
 	}
 
@@ -278,10 +304,12 @@ func (sched *Scheduler) validatePodGroup(podGroupInfo *framework.QueuedPodGroupI
 // podGroupPreemptionPolicy returns the PreemptionPolicy set in the pod group, or the default policy
 // (PreemptLowerPriority) if not set.
 func podGroupPreemptionPolicy(podGroupInfo *framework.QueuedPodGroupInfo) v1.PreemptionPolicy {
+	logritelog.Default().Printf(">>> Entering podGroupPreemptionPolicy(podGroupInfo=<redacted>)")
 	if pg := podGroupInfo.PodGroup; pg != nil && pg.Spec.PreemptionPolicy != nil {
 		return v1.PreemptionPolicy(*pg.Spec.PreemptionPolicy)
 	}
 	if cpg := podGroupInfo.CompositePodGroup; cpg != nil && cpg.Spec.PreemptionPolicy != nil {
+	logritelog.Default().Printf("<<< Exiting podGroupPreemptionPolicy(podGroupInfo=<redacted>)")
 		return v1.PreemptionPolicy(*cpg.Spec.PreemptionPolicy)
 	}
 	return v1.PreemptLowerPriority
@@ -325,9 +353,11 @@ func (sched *Scheduler) validateScheduledPods(podGroupInfo *framework.PodGroupIn
 // frameworkForPodGroup obtains the concrete scheduler framework for the entire pod group.
 // Assumes [Scheduler.validatePodGroup] has been called before.
 func (sched *Scheduler) frameworkForPodGroup(podGroupInfo *framework.QueuedPodGroupInfo) framework.Framework {
+	logritelog.Default().Printf(">>> Entering frameworkForPodGroup(podGroupInfo=<redacted>)")
 	var result framework.Framework
 	podGroupInfo.ForEachPodInfo(func(pInfo *framework.QueuedPodInfo) bool {
 		result = sched.Profiles[pInfo.Pod.Spec.SchedulerName]
+	logritelog.Default().Printf("<<< Exiting frameworkForPodGroup(podGroupInfo=<redacted>)")
 		return false
 	})
 	return result
@@ -337,6 +367,7 @@ func (sched *Scheduler) frameworkForPodGroup(podGroupInfo *framework.QueuedPodGr
 // This can happen when the pod is already being deleted (i.e., when its deletionTimestamp is set)
 // or when the pod has already been assumed.
 func (sched *Scheduler) skipPodGroupPodSchedule(ctx context.Context, schedFwk framework.Framework, podGroupInfo *framework.QueuedPodGroupInfo) {
+	logritelog.Default().Printf(">>> Entering skipPodGroupPodSchedule(ctx=%v,schedFwk=%v,podGroupInfo=<redacted>)", ctx, schedFwk)
 	queuedPodInfosToUpdate := map[fwk.EntityKey][]*framework.QueuedPodInfo{}
 	for pgKey, pInfos := range podGroupInfo.QueuedPodInfos {
 		filteredQueuedPodInfos := make([]*framework.QueuedPodInfo, 0, len(pInfos))
@@ -348,6 +379,7 @@ func (sched *Scheduler) skipPodGroupPodSchedule(ctx context.Context, schedFwk fr
 			}
 			filteredQueuedPodInfos = append(filteredQueuedPodInfos, podInfo)
 		}
+			logritelog.Default().Printf("skipPodGroupPodSchedule(ctx=%v,schedFwk=%v,podGroupInfo=<redacted>): filteredQueuedPodInfos → %v", ctx, schedFwk, filteredQueuedPodInfos)
 		if len(filteredQueuedPodInfos) != len(pInfos) {
 			podGroupInfo.QueuedPodInfos[pgKey] = filteredQueuedPodInfos
 			if len(filteredQueuedPodInfos) == 0 {
@@ -357,12 +389,14 @@ func (sched *Scheduler) skipPodGroupPodSchedule(ctx context.Context, schedFwk fr
 		}
 	}
 	sched.updateUnscheduledPods(podGroupInfo.PodGroupInfo, queuedPodInfosToUpdate)
+	logritelog.Default().Printf("<<< Exiting skipPodGroupPodSchedule(ctx=%v,schedFwk=%v,podGroupInfo=<redacted>)", ctx, schedFwk)
 }
 
 // updateUnscheduledPods synchronizes the list of unscheduled pods in the pod group hierarchy
 // after filtering out pods that are deleted or already assumed. It recursively traverses the
 // group hierarchy to update each leaf pod group's list of unscheduled pods.
 func (sched *Scheduler) updateUnscheduledPods(pgi *framework.PodGroupInfo, queuedPodInfosToUpdate map[fwk.EntityKey][]*framework.QueuedPodInfo) {
+	logritelog.Default().Printf(">>> Entering updateUnscheduledPods(pgi=%v,queuedPodInfosToUpdate=%v)", pgi, queuedPodInfosToUpdate)
 	if len(queuedPodInfosToUpdate) == 0 {
 		return
 	}
@@ -380,6 +414,7 @@ func (sched *Scheduler) updateUnscheduledPods(pgi *framework.PodGroupInfo, queue
 		}
 		delete(queuedPodInfosToUpdate, key)
 	}
+	logritelog.Default().Printf("<<< Exiting updateUnscheduledPods(pgi=%v,queuedPodInfosToUpdate=%v)", pgi, queuedPodInfosToUpdate)
 }
 
 // podSchedulingContext holds the precomputed data needed to handle the pod scheduling.
@@ -393,12 +428,14 @@ type podSchedulingContext struct {
 
 // initPodSchedulingContext initializes the scheduling context of a single pod for pod group scheduling cycle.
 func initPodSchedulingContext(ctx context.Context, pod *v1.Pod, placementCycleState *framework.CycleState) *podSchedulingContext {
+	logritelog.Default().Printf(">>> Entering initPodSchedulingContext(ctx=%v,pod=%v,placementCycleState=%v)", ctx, pod, placementCycleState)
 	logger := klog.FromContext(ctx)
 	// TODO(knelasevero): Remove duplicated keys from log entry calls
 	// When contextualized logging hits GA
 	// https://github.com/kubernetes/kubernetes/issues/111672
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod))
 
+	logritelog.Default().Printf("initPodSchedulingContext(ctx=%v,pod=%v,placementCycleState=%v): logger → %v", ctx, pod, placementCycleState, logger)
 	// Synchronously attempt to find a fit for the pod.
 	state := framework.NewCycleState()
 	// For the sake of performance, scheduler does not measure and export the scheduler_plugin_execution_duration metric
@@ -416,6 +453,7 @@ func initPodSchedulingContext(ctx context.Context, pod *v1.Pod, placementCycleSt
 	// Set the placement cycle state so per-pod plugins can access placement-scoped data.
 	state.SetPlacementCycleState(placementCycleState)
 
+	logritelog.Default().Printf("<<< Exiting initPodSchedulingContext(ctx=%v,pod=%v,placementCycleState=%v)", ctx, pod, placementCycleState)
 	return &podSchedulingContext{
 		logger:         logger,
 		state:          state,
@@ -426,12 +464,14 @@ func initPodSchedulingContext(ctx context.Context, pod *v1.Pod, placementCycleSt
 // podGroupCycle runs a pod group scheduling cycle for the given pod group.
 // Cluster state should be snapshotted before calling this method.
 func (sched *Scheduler) podGroupCycle(ctx context.Context, schedFwk framework.Framework, podGroupCycleState *framework.CycleState, rootPodGroupInfo *framework.QueuedPodGroupInfo, start time.Time) {
+	logritelog.Default().Printf(">>> Entering podGroupCycle(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>,start=%v)", ctx, schedFwk, podGroupCycleState, start)
 	pgResults := sched.runRootSchedulingAlgorithm(ctx, schedFwk, podGroupCycleState, rootPodGroupInfo)
 	rootStatus := pgResults[pgKey(rootPodGroupInfo.PodGroupInfo)].status
 	var completePGResults map[fwk.EntityKey]*podGroupAlgorithmResult
 	if utilfeature.DefaultFeatureGate.Enabled(features.CompositePodGroup) && rootPodGroupInfo.GetType() == fwk.CompositePodGroupKeyType {
 		completePGResults = completeCompositePodGroupAlgorithmResult(ctx, rootPodGroupInfo, podGroupCycleState, pgResults)
 	} else {
+		logritelog.Default().Printf("podGroupCycle(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>,start=%v): completePGResults → %v", ctx, schedFwk, podGroupCycleState, start, completePGResults)
 		// pgResults has exactly 1 element.
 		queuedPodInfos := rootPodGroupInfo.QueuedPodInfos[pgKey(rootPodGroupInfo.PodGroupInfo)]
 		result := completePodGroupAlgorithmResult(ctx, queuedPodInfos, podGroupCycleState, pgResults[pgKey(rootPodGroupInfo.PodGroupInfo)])
@@ -449,6 +489,7 @@ func (sched *Scheduler) podGroupCycle(ctx context.Context, schedFwk framework.Fr
 			for _, res := range results {
 				proposedAssignments = append(proposedAssignments, makeProposedAssignments(res)...)
 			}
+				logritelog.Default().Printf("podGroupCycle(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>,start=%v): proposedAssignments → %v", ctx, schedFwk, podGroupCycleState, start, proposedAssignments)
 			return &fwk.PodGroupAssignments{
 				ProposedAssignments: proposedAssignments,
 			}, results[pgKey(rootPodGroupInfo.PodGroupInfo)].status
@@ -458,6 +499,7 @@ func (sched *Scheduler) podGroupCycle(ctx context.Context, schedFwk framework.Fr
 	}
 
 	sched.submitPodGroupAlgorithmResult(ctx, schedFwk, podGroupCycleState, rootPodGroupInfo, completePGResults, start, rootStatus)
+	logritelog.Default().Printf("<<< Exiting podGroupCycle(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>,start=%v)", ctx, schedFwk, podGroupCycleState, start)
 }
 
 // runRootSchedulingAlgorithm orchestrates the scheduling attempt for a root pod group.
@@ -465,12 +507,14 @@ func (sched *Scheduler) podGroupCycle(ctx context.Context, schedFwk framework.Fr
 // and eventually cleans up the tentative reservations that the algorithm makes during its execution.
 // The returned map aggregates scheduling results across the entire pod group hierarchy.
 func (sched *Scheduler) runRootSchedulingAlgorithm(ctx context.Context, schedFwk framework.Framework, podGroupCycleState *framework.CycleState, rootPodGroupInfo *framework.QueuedPodGroupInfo) map[fwk.EntityKey]*podGroupAlgorithmResult {
+	logritelog.Default().Printf(">>> Entering runRootSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>)", ctx, schedFwk, podGroupCycleState)
 	var revertFns revertFns
 	defer revertFns.revert()
 	if utilfeature.DefaultFeatureGate.Enabled(features.CompositePodGroup) && rootPodGroupInfo.GetType() == fwk.CompositePodGroupKeyType {
 		result := map[fwk.EntityKey]*podGroupAlgorithmResult{}
 		rootResult, childRevertFns := sched.podGroupSchedulingRecursiveAlgorithm(ctx, schedFwk, podGroupCycleState, rootPodGroupInfo, rootPodGroupInfo.PodGroupInfo, result)
 		revertFns = childRevertFns
+		logritelog.Default().Printf("runRootSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>): revertFns → %v", ctx, schedFwk, podGroupCycleState, revertFns)
 		if rootResult.status.IsSuccess() && !rootResult.anyScheduled {
 			// The framework requires at least 1 pod to be scheduled in order to return a success status.
 			rootResult.status = fwk.NewStatus(fwk.Unschedulable).WithError(errPodGroupUnschedulable)
@@ -484,6 +528,7 @@ func (sched *Scheduler) runRootSchedulingAlgorithm(ctx context.Context, schedFwk
 		// The framework requires at least 1 pod to be scheduled in order to return a success status.
 		result.status = fwk.NewStatus(fwk.Unschedulable).WithError(errPodGroupUnschedulable)
 	}
+	logritelog.Default().Printf("<<< Exiting runRootSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,rootPodGroupInfo=<redacted>)", ctx, schedFwk, podGroupCycleState)
 	return map[fwk.EntityKey]*podGroupAlgorithmResult{pgKey(result.podGroupInfo): result}
 }
 
@@ -502,18 +547,22 @@ type algorithmResult struct {
 }
 
 func (ar *algorithmResult) GetPod() *v1.Pod {
+	logritelog.Default().Printf(">>> Entering GetPod()")
 	return ar.podInfo.Pod
 }
 
 func (ar *algorithmResult) GetPodInfo() fwk.PodInfo {
+	logritelog.Default().Printf(">>> Entering GetPodInfo()")
 	return ar.podInfo
 }
 
 func (ar *algorithmResult) GetNodeName() string {
+	logritelog.Default().Printf(">>> Entering GetNodeName()")
 	return ar.scheduleResult.SuggestedHost
 }
 
 func (ar *algorithmResult) GetCycleState() fwk.CycleState {
+	logritelog.Default().Printf(">>> Entering GetCycleState()")
 	return ar.podCtx.state
 }
 
@@ -652,6 +701,7 @@ func (sched *Scheduler) podGroupSchedulingDefaultAlgorithm(ctx context.Context, 
 // The returned revert function rolls back tentative node reservations for the pod if the overall
 // pod group fails to schedule.
 func (sched *Scheduler) podGroupPodSchedulingAlgorithm(ctx context.Context, schedFwk framework.Framework, placementCycleState *framework.CycleState, podGroupInfo *framework.PodGroupInfo, podInfo *framework.QueuedPodInfo) (algorithmResult, func()) {
+	logritelog.Default().Printf(">>> Entering podGroupPodSchedulingAlgorithm(ctx=%v,schedFwk=%v,placementCycleState=%v,podGroupInfo=<redacted>,podInfo=%v)", ctx, schedFwk, placementCycleState, podInfo)
 	pod := podInfo.Pod
 	podCtx := initPodSchedulingContext(ctx, pod, placementCycleState)
 	logger := podCtx.logger
@@ -672,6 +722,8 @@ func (sched *Scheduler) podGroupPodSchedulingAlgorithm(ctx context.Context, sche
 	}
 	assumeStatus, revertFn := sched.assumeAndReserveWithRevert(ctx, podCtx.state, schedFwk, podInfo, scheduleResult)
 	if !assumeStatus.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering assumeAndReserveWithRevert(ctx=%v)", ctx)
+		logritelog.Default().Printf("<<< Exiting assumeAndReserveWithRevert(ctx=%v)", ctx)
 		return algorithmResult{
 			podInfo:            podInfo,
 			scheduleResult:     ScheduleResult{nominatingInfo: clearNominatedNode},
@@ -681,6 +733,7 @@ func (sched *Scheduler) podGroupPodSchedulingAlgorithm(ctx context.Context, sche
 		}, nil
 	}
 
+	logritelog.Default().Printf("<<< Exiting podGroupPodSchedulingAlgorithm(ctx=%v,schedFwk=%v,placementCycleState=%v,podGroupInfo=<redacted>,podInfo=%v)", ctx, schedFwk, placementCycleState, podInfo)
 	return algorithmResult{
 		podInfo:            podInfo,
 		scheduleResult:     scheduleResult,
@@ -710,6 +763,7 @@ func (sched *Scheduler) assumeAndReserveWithRevert(ctx context.Context,
 
 // completePodGroupAlgorithmResult ensures that the podGroupAlgorithmResult contains the same number of podResults as there are pods in QueuedPodInfos.
 func completePodGroupAlgorithmResult(ctx context.Context, queuedPodInfos []*framework.QueuedPodInfo, podGroupState *framework.CycleState, podGroupResult *podGroupAlgorithmResult) *podGroupAlgorithmResult {
+	logritelog.Default().Printf(">>> Entering completePodGroupAlgorithmResult(ctx=%v,queuedPodInfos=%v,podGroupState=%v,podGroupResult=%v)", ctx, queuedPodInfos, podGroupState, podGroupResult)
 	numInResult := len(podGroupResult.podResults)
 	numInQueue := len(queuedPodInfos)
 	if numInResult == numInQueue {
@@ -728,6 +782,8 @@ func completePodGroupAlgorithmResult(ctx context.Context, queuedPodInfos []*fram
 		}
 	}
 	podGroupResult.podResults = newResults
+	logritelog.Default().Printf("completePodGroupAlgorithmResult(ctx=%v,queuedPodInfos=%v,podGroupState=%v,podGroupResult=%v): podGroupResult.podResults → %v", ctx, queuedPodInfos, podGroupState, podGroupResult, podGroupResult.podResults)
+	logritelog.Default().Printf("<<< Exiting completePodGroupAlgorithmResult(ctx=%v,queuedPodInfos=%v,podGroupState=%v,podGroupResult=%v)", ctx, queuedPodInfos, podGroupState, podGroupResult)
 	return podGroupResult
 }
 
@@ -735,12 +791,14 @@ func completePodGroupAlgorithmResult(ctx context.Context, queuedPodInfos []*fram
 // It ensures that every pod in every subgroup has a fully populated status and that failure statuses
 // are propagated down the tree before finalizing the cycle.
 func completeCompositePodGroupAlgorithmResult(ctx context.Context, rootPodGroupInfo *framework.QueuedPodGroupInfo, rootCycleState *framework.CycleState, pgResults map[fwk.EntityKey]*podGroupAlgorithmResult) map[fwk.EntityKey]*podGroupAlgorithmResult {
+	logritelog.Default().Printf(">>> Entering completeCompositePodGroupAlgorithmResult(ctx=%v,rootPodGroupInfo=<redacted>,rootCycleState=%v,pgResults=%v)", ctx, rootCycleState, pgResults)
 	completeCompositePodGroupAlgorithmResultMap(ctx, rootPodGroupInfo.PodGroupInfo, pgResults, &podGroupAlgorithmResult{})
 	for pgKey, queuedPodInfos := range rootPodGroupInfo.QueuedPodInfos {
 		pgResult := pgResults[pgKey]
 		// Ensure podResults has an entry for each pod in the pod group with a status.
 		completePodGroupAlgorithmResult(ctx, queuedPodInfos, rootCycleState, pgResult)
 	}
+	logritelog.Default().Printf("<<< Exiting completeCompositePodGroupAlgorithmResult(ctx=%v,rootPodGroupInfo=<redacted>,rootCycleState=%v,pgResults=%v)", ctx, rootCycleState, pgResults)
 	return pgResults
 }
 
@@ -748,6 +806,7 @@ func completeCompositePodGroupAlgorithmResult(ctx context.Context, rootPodGroupI
 // This is necessary because child pod groups cannot be committed or bound if their parent composite
 // pod group fails to meet its scheduling requirements.
 func completeCompositePodGroupAlgorithmResultMap(ctx context.Context, podGroupInfo *framework.PodGroupInfo, pgResults map[fwk.EntityKey]*podGroupAlgorithmResult, parentResult *podGroupAlgorithmResult) {
+	logritelog.Default().Printf(">>> Entering completeCompositePodGroupAlgorithmResultMap(ctx=%v,podGroupInfo=<redacted>,pgResults=%v,parentResult=%v)", ctx, pgResults, parentResult)
 	key := pgKey(podGroupInfo)
 	result, ok := pgResults[key]
 	// When a parent composite pod group fails, any child that previously succeeded during its own evaluation
@@ -764,6 +823,7 @@ func completeCompositePodGroupAlgorithmResultMap(ctx context.Context, podGroupIn
 			completeCompositePodGroupAlgorithmResultMap(ctx, child, pgResults, result)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting completeCompositePodGroupAlgorithmResultMap(ctx=%v,podGroupInfo=<redacted>,pgResults=%v,parentResult=%v)", ctx, pgResults, parentResult)
 }
 
 // applyPodGroupPostFilterResult updates the final scheduling results of the pod group hierarchy
@@ -772,12 +832,14 @@ func completeCompositePodGroupAlgorithmResultMap(ctx context.Context, podGroupIn
 // errors, and preemption states are propagated down the hierarchy (including composite groups)
 // to prevent invalid bindings and ensure accurate root-level metrics.
 func applyPodGroupPostFilterResult(completePGResults map[fwk.EntityKey]*podGroupAlgorithmResult, pgPostFilterResult *fwk.PodGroupPostFilterResult, status *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering applyPodGroupPostFilterResult(completePGResults=%v,pgPostFilterResult=%v,status=%v)", completePGResults, pgPostFilterResult, status)
 	if status.IsSuccess() {
 		// Post-filter plugins successfully identified preemption candidates.
 		// Mark all pod groups in the hierarchy as waiting on preemption.
 		// Also associate nominated nodes with individual pods in the leaf groups to preserve placement decisions.
 		for _, pgResult := range completePGResults {
 			pgResult.waitingOnPreemption = true
+			logritelog.Default().Printf("applyPodGroupPostFilterResult(completePGResults=%v,pgPostFilterResult=%v,status=%v): pgResult.waitingOnPreemption → %v", completePGResults, pgPostFilterResult, status, pgResult.waitingOnPreemption)
 			if pgResult.podGroupInfo.CompositePodGroup != nil {
 				continue
 			}
@@ -793,12 +855,14 @@ func applyPodGroupPostFilterResult(completePGResults map[fwk.EntityKey]*podGroup
 	if status.IsError() {
 		for _, pgResult := range completePGResults {
 			pgResult.status = status
+			logritelog.Default().Printf("applyPodGroupPostFilterResult(completePGResults=%v,pgPostFilterResult=%v,status=%v): pgResult.status → %v", completePGResults, pgPostFilterResult, status, pgResult.status)
 		}
 	} else {
 		for _, pgResult := range completePGResults {
 			pgResult.status.AppendReason(status.String())
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting applyPodGroupPostFilterResult(completePGResults=%v,pgPostFilterResult=%v,status=%v)", completePGResults, pgPostFilterResult, status)
 }
 
 // submitPodGroupAlgorithmResult submits the result of the pod group scheduling algorithm.
@@ -810,6 +874,7 @@ func applyPodGroupPostFilterResult(completePGResults map[fwk.EntityKey]*podGroup
 // If the preemption is required for this pod group, all pods are moved back to the scheduling queue
 // and require the next pod group scheduling cycle to verify the preemption outcome.
 func (sched *Scheduler) submitPodGroupAlgorithmResult(ctx context.Context, schedFwk framework.Framework, podGroupState *framework.CycleState, rootPodGroupInfo *framework.QueuedPodGroupInfo, podGroupResults map[fwk.EntityKey]*podGroupAlgorithmResult, start time.Time, rootStatus *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering submitPodGroupAlgorithmResult(ctx=%v,schedFwk=%v,podGroupState=%v,rootPodGroupInfo=<redacted>,podGroupResults=%v,start=%v,rootStatus=%v)", ctx, schedFwk, podGroupState, podGroupResults, start, rootStatus)
 	logger := klog.FromContext(ctx)
 
 	for _, podGroupResult := range podGroupResults {
@@ -824,6 +889,7 @@ func (sched *Scheduler) submitPodGroupAlgorithmResult(ctx context.Context, sched
 			logger.Error(fmt.Errorf("some pods were not processed"), "scheduling error for pod group", "podGroup", klog.KObj(pgi))
 			podGroupResult.status = fwk.NewStatus(fwk.Error, "scheduling error for pod group, some pods were not processed")
 			podGroupResult.podResults = nil
+			logritelog.Default().Printf("submitPodGroupAlgorithmResult(ctx=%v,schedFwk=%v,podGroupState=%v,rootPodGroupInfo=<redacted>,podGroupResults=%v,start=%v,rootStatus=%v): podGroupResult.podResults → %v", ctx, schedFwk, podGroupState, podGroupResults, start, rootStatus, podGroupResult.podResults)
 			completePodGroupAlgorithmResult(ctx, queuedPodInfos, podGroupState, podGroupResult)
 		}
 		var scheduledPods, unschedulablePods int
@@ -937,6 +1003,7 @@ func (sched *Scheduler) submitPodGroupAlgorithmResult(ctx context.Context, sched
 	if err := sched.SchedulingQueue.AddAttemptedPodGroupIfNeeded(logger, rootPodGroupInfo, sched.SchedulingQueue.SchedulingCycle(), rootStatus); err != nil {
 		utilruntime.HandleErrorWithContext(ctx, err, "Failed to add attempted pod group to scheduling queue", rootPodGroupInfo.Type, klog.KObj(rootPodGroupInfo))
 	}
+	logritelog.Default().Printf("<<< Exiting submitPodGroupAlgorithmResult(ctx=%v,schedFwk=%v,podGroupState=%v,rootPodGroupInfo=<redacted>,podGroupResults=%v,start=%v,rootStatus=%v)", ctx, schedFwk, podGroupState, podGroupResults, start, rootStatus)
 }
 
 // updatePodGroupCondition patches the given condition on a PodGroup.
@@ -969,6 +1036,7 @@ func (sched *Scheduler) updatePodGroupCondition(ctx context.Context,
 // Then for each placement it tries to schedule the pod group through podGroupSchedulingDefaultAlgorithm.
 // Finally, it runs placement scorer plugins to select the best placement.
 func (sched *Scheduler) podGroupSchedulingPlacementAlgorithm(ctx context.Context, schedFwk framework.Framework, podGroupCycleState *framework.CycleState, podGroupInfo *framework.PodGroupInfo, queuedPodGroupInfo *framework.QueuedPodGroupInfo) (finalResult *podGroupAlgorithmResult, revertFns revertFns) {
+	logritelog.Default().Printf(">>> Entering podGroupSchedulingPlacementAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,queuedPodGroupInfo=<redacted>)", ctx, schedFwk, podGroupCycleState)
 	logger := klog.FromContext(ctx)
 	allNodes, err := sched.nodeInfoSnapshot.ListNodesInPlacement()
 	if err != nil {
@@ -1044,6 +1112,8 @@ func (sched *Scheduler) podGroupSchedulingPlacementAlgorithm(ctx context.Context
 
 	bestPlacement, status := sched.findBestPodGroupPlacement(ctx, schedFwk, podGroupCycleState, podGroupInfo, successfulResults)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering findBestPodGroupPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,successfulResults=%v)", ctx, schedFwk, podGroupCycleState, successfulResults)
+		logritelog.Default().Printf("<<< Exiting findBestPodGroupPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,successfulResults=%v)", ctx, schedFwk, podGroupCycleState, successfulResults)
 		return &podGroupAlgorithmResult{
 			podGroupInfo: podGroupInfo,
 			status:       status,
@@ -1054,12 +1124,15 @@ func (sched *Scheduler) podGroupSchedulingPlacementAlgorithm(ctx context.Context
 	if utilfeature.DefaultFeatureGate.Enabled(features.CompositePodGroup) {
 		revertFns, err = sched.assumeSubtreeWithRevert(ctx, schedFwk, podGroupInfo, map[fwk.EntityKey]*podGroupAlgorithmResult{pgKey(podGroupInfo): bestResult})
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering assumeSubtreeWithRevert(ctx=%v,schedFwk=%v,pgi=%v,results=%v)", ctx, schedFwk, pgi, results)
+			logritelog.Default().Printf("<<< Exiting assumeSubtreeWithRevert(ctx=%v,schedFwk=%v,pgi=%v,results=%v)", ctx, schedFwk, pgi, results)
 			return &podGroupAlgorithmResult{
 				podGroupInfo: podGroupInfo,
 				status:       fwk.AsStatus(fmt.Errorf("failed to assume the subtree: %w", err)),
 			}, nil
 		}
 
+	logritelog.Default().Printf("<<< Exiting podGroupSchedulingPlacementAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,queuedPodGroupInfo=<redacted>)", ctx, schedFwk, podGroupCycleState)
 		return bestResult, revertFns
 	}
 	return bestResult, nil
@@ -1150,6 +1223,8 @@ func (sched *Scheduler) compositePodGroupSchedulingPlacementAlgorithm(ctx contex
 
 	bestPlacement, status := sched.findBestCompositePodGroupPlacement(ctx, schedFwk, podGroupCycleState, podGroupInfo, successfulResults)
 	if !status.IsSuccess() {
+		logritelog.Default().Printf(">>> Entering findBestCompositePodGroupPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,successfulResults=%v)", ctx, schedFwk, podGroupCycleState, successfulResults)
+		logritelog.Default().Printf("<<< Exiting findBestCompositePodGroupPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,successfulResults=%v)", ctx, schedFwk, podGroupCycleState, successfulResults)
 		return &podGroupAlgorithmResult{
 			podGroupInfo: podGroupInfo,
 			status:       status,
@@ -1194,6 +1269,7 @@ func (sched *Scheduler) findBestCompositePodGroupPlacement(ctx context.Context, 
 
 // findBestPlacement uses PlacementScore plugins to determine the best placement based on the scheduling results.
 func (sched *Scheduler) findBestPlacement(ctx context.Context, schedFwk framework.Framework, podGroupCycleState fwk.PodGroupCycleState, podGroupInfo *framework.PodGroupInfo, placementPodGroupAssignments []*fwk.PodGroupAssignments, placementStates []fwk.PlacementCycleState) (*fwk.Placement, *fwk.Status) {
+	logritelog.Default().Printf(">>> Entering findBestPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,placementPodGroupAssignments=%v,placementStates=%v)", ctx, schedFwk, podGroupCycleState, placementPodGroupAssignments, placementStates)
 	scores, status := schedFwk.RunPlacementScorePlugins(ctx, podGroupCycleState, podGroupInfo, placementPodGroupAssignments, placementStates)
 	if !status.IsSuccess() {
 		return nil, status
@@ -1219,14 +1295,17 @@ func (sched *Scheduler) findBestPlacement(ctx context.Context, schedFwk framewor
 			score.TotalScore == bestScore.TotalScore &&
 				score.Randomizer > bestScore.Randomizer {
 			bestScore = &score
+			logritelog.Default().Printf("findBestPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,placementPodGroupAssignments=%v,placementStates=%v): bestScore → %v", ctx, schedFwk, podGroupCycleState, placementPodGroupAssignments, placementStates, bestScore)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting findBestPlacement(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,placementPodGroupAssignments=%v,placementStates=%v)", ctx, schedFwk, podGroupCycleState, placementPodGroupAssignments, placementStates)
 	return bestScore.Placement, nil
 }
 
 // makePodGroupAssignments converts scheduling results for PodGroup from candidate placements into the format
 // required by PlacementScore plugins to score and select the best placement for the pod group.
 func makePodGroupAssignments(successfulResults map[*fwk.Placement]*podGroupAlgorithmResult) ([]*fwk.PodGroupAssignments, []fwk.PlacementCycleState) {
+	logritelog.Default().Printf(">>> Entering makePodGroupAssignments(successfulResults=%v)", successfulResults)
 	placementPodGroupAssignments := make([]*fwk.PodGroupAssignments, 0, len(successfulResults))
 	placementStates := make([]fwk.PlacementCycleState, 0, len(successfulResults))
 	for placement, result := range successfulResults {
@@ -1237,18 +1316,22 @@ func makePodGroupAssignments(successfulResults map[*fwk.Placement]*podGroupAlgor
 		})
 		placementStates = append(placementStates, result.placementCycleState)
 	}
+		logritelog.Default().Printf("makePodGroupAssignments(successfulResults=%v): placementStates → %v", successfulResults, placementStates)
+	logritelog.Default().Printf("<<< Exiting makePodGroupAssignments(successfulResults=%v)", successfulResults)
 	return placementPodGroupAssignments, placementStates
 }
 
 // makePodGroupAssignments converts scheduling results for CompositePodGroup from candidate placements into the format
 // required by PlacementScore plugins to score and select the best placement for the composite pod group.
 func makeCompositePodGroupAssignments(pgi *framework.PodGroupInfo, successfulResults map[*fwk.Placement]map[fwk.EntityKey]*podGroupAlgorithmResult) ([]*fwk.PodGroupAssignments, []fwk.PlacementCycleState) {
+	logritelog.Default().Printf(">>> Entering makeCompositePodGroupAssignments(pgi=%v,successfulResults=%v)", pgi, successfulResults)
 	placementPodGroupAssignments := make([]*fwk.PodGroupAssignments, 0)
 	placementStates := make([]fwk.PlacementCycleState, 0)
 	for placement, subtreeResults := range successfulResults {
 		var combinedProposedAssignments []fwk.ProposedAssignment
 		for result := range successfulLeafResults(pgi, subtreeResults) {
 			combinedProposedAssignments = append(combinedProposedAssignments, makeProposedAssignments(result)...)
+			logritelog.Default().Printf("makeCompositePodGroupAssignments(pgi=%v,successfulResults=%v): combinedProposedAssignments → %v", pgi, successfulResults, combinedProposedAssignments)
 		}
 		placementPodGroupAssignments = append(placementPodGroupAssignments, &fwk.PodGroupAssignments{
 			Placement:           placement,
@@ -1256,23 +1339,29 @@ func makeCompositePodGroupAssignments(pgi *framework.PodGroupInfo, successfulRes
 		})
 		placementStates = append(placementStates, subtreeResults[pgKey(pgi)].placementCycleState)
 	}
+		logritelog.Default().Printf("makeCompositePodGroupAssignments(pgi=%v,successfulResults=%v): placementStates → %v", pgi, successfulResults, placementStates)
+	logritelog.Default().Printf("<<< Exiting makeCompositePodGroupAssignments(pgi=%v,successfulResults=%v)", pgi, successfulResults)
 	return placementPodGroupAssignments, placementStates
 }
 
 // makeProposedAssignments builds a list of proposedAssignments from the result of a pod group scheduling attempt.
 func makeProposedAssignments(res *podGroupAlgorithmResult) []fwk.ProposedAssignment {
+	logritelog.Default().Printf(">>> Entering makeProposedAssignments(res=%v)", res)
 	proposedAssignments := make([]fwk.ProposedAssignment, 0)
 	for _, podRes := range res.podResults {
 		if podRes.status.IsSuccess() && podRes.GetNodeName() != "" {
 			proposedAssignments = append(proposedAssignments, &podRes)
 		}
+			logritelog.Default().Printf("makeProposedAssignments(res=%v): proposedAssignments → %v", res, proposedAssignments)
 	}
+	logritelog.Default().Printf("<<< Exiting makeProposedAssignments(res=%v)", res)
 	return proposedAssignments
 }
 
 // podGroupSchedulingAlgorithm attempts to schedule pods in the pod group according to the policy and constraints and returns the scheduling result for all evaluated pods in the pod group, not necessarily all pods in the pod group.
 // The returned revertFns accumulates revert functions for all scheduled pods, allowing the caller to rollback tentative reservations if the pod group scheduling cycle fails.
 func (sched *Scheduler) podGroupSchedulingAlgorithm(ctx context.Context, schedFwk framework.Framework, podGroupCycleState *framework.CycleState, podGroupInfo *framework.PodGroupInfo, queuedPodGroupInfo *framework.QueuedPodGroupInfo) (*podGroupAlgorithmResult, revertFns) {
+	logritelog.Default().Printf(">>> Entering podGroupSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,queuedPodGroupInfo=<redacted>)", ctx, schedFwk, podGroupCycleState)
 	podGroupCycleCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -1284,6 +1373,7 @@ func (sched *Scheduler) podGroupSchedulingAlgorithm(ctx context.Context, schedFw
 	// extension points can use the same state plumbing as TAS.
 	placementCycleState := framework.NewCycleState()
 	placementCycleState.SetPodGroupSchedulingCycle(podGroupCycleState)
+	logritelog.Default().Printf("<<< Exiting podGroupSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,podGroupInfo=<redacted>,queuedPodGroupInfo=<redacted>)", ctx, schedFwk, podGroupCycleState)
 	return sched.podGroupSchedulingDefaultAlgorithm(podGroupCycleCtx, schedFwk, placementCycleState, podGroupInfo, queuedPodGroupInfo)
 }
 
@@ -1292,6 +1382,7 @@ func (sched *Scheduler) podGroupSchedulingAlgorithm(ctx context.Context, schedFw
 // Otherwise, the pod group info wraps a leaf pod group for which we invoke the standard pod group scheduling algorithm.
 // The returned revertFns propagates revert functions from all child pod group evaluations up to the root level.
 func (sched *Scheduler) podGroupSchedulingRecursiveAlgorithm(ctx context.Context, schedFwk framework.Framework, podGroupCycleState *framework.CycleState, root *framework.QueuedPodGroupInfo, podGroupInfo *framework.PodGroupInfo, results map[fwk.EntityKey]*podGroupAlgorithmResult) (*podGroupAlgorithmResult, revertFns) {
+	logritelog.Default().Printf(">>> Entering podGroupSchedulingRecursiveAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,root=%v,podGroupInfo=<redacted>,results=%v)", ctx, schedFwk, podGroupCycleState, root, results)
 	logger := klog.FromContext(ctx)
 	logger.V(5).Info("Running recursive podgroup scheduling algorithm", "rootType", podGroupInfo.Type, "root", klog.KObj(podGroupInfo))
 
@@ -1303,14 +1394,17 @@ func (sched *Scheduler) podGroupSchedulingRecursiveAlgorithm(ctx context.Context
 	} else {
 		algorithmResult, childRevertFns = sched.compositePodGroupSchedulingAlgorithm(ctx, schedFwk, podGroupCycleState, root, podGroupInfo, results)
 	}
+	logritelog.Default().Printf("<<< Exiting podGroupSchedulingRecursiveAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,root=%v,podGroupInfo=<redacted>,results=%v)", ctx, schedFwk, podGroupCycleState, root, results)
 	return algorithmResult, childRevertFns
 }
 
 func (sched *Scheduler) compositePodGroupSchedulingAlgorithm(ctx context.Context, schedFwk framework.Framework, podGroupCycleState *framework.CycleState, root *framework.QueuedPodGroupInfo, podGroupInfo *framework.PodGroupInfo, results map[fwk.EntityKey]*podGroupAlgorithmResult) (result *podGroupAlgorithmResult, revertFns revertFns) {
+	logritelog.Default().Printf(">>> Entering compositePodGroupSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,root=%v,podGroupInfo=<redacted>,results=%v)", ctx, schedFwk, podGroupCycleState, root, results)
 	podGroupCycleCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	// CPG requires TopologyAwareWorkloadScheduling feature to be enabled
+	logritelog.Default().Printf("<<< Exiting compositePodGroupSchedulingAlgorithm(ctx=%v,schedFwk=%v,podGroupCycleState=%v,root=%v,podGroupInfo=<redacted>,results=%v)", ctx, schedFwk, podGroupCycleState, root, results)
 	return sched.compositePodGroupSchedulingPlacementAlgorithm(podGroupCycleCtx, schedFwk, podGroupCycleState, root, podGroupInfo, results)
 }
 
@@ -1319,6 +1413,7 @@ func (sched *Scheduler) compositePodGroupSchedulingAlgorithm(ctx context.Context
 // remain satisfiable at each step of the recursion, aborting and reverting early if they cannot be met.
 // The returned revertFns propagates revert functions from all child pod group evaluations up to the root level.
 func (sched *Scheduler) compositePodGroupSchedulingDefaultAlgorithm(ctx context.Context, schedFwk framework.Framework, placementCycleState *framework.CycleState, root *framework.QueuedPodGroupInfo, podGroupInfo *framework.PodGroupInfo, results map[fwk.EntityKey]*podGroupAlgorithmResult) (result *podGroupAlgorithmResult, revertFns revertFns) {
+	logritelog.Default().Printf(">>> Entering compositePodGroupSchedulingDefaultAlgorithm(ctx=%v,schedFwk=%v,placementCycleState=%v,root=%v,podGroupInfo=<redacted>,results=%v)", ctx, schedFwk, placementCycleState, root, results)
 	logger := klog.FromContext(ctx)
 	defer func() {
 		results[pgKey(podGroupInfo)] = result
@@ -1379,7 +1474,9 @@ func (sched *Scheduler) compositePodGroupSchedulingDefaultAlgorithm(ctx context.
 }
 
 func pgKey(pgi *framework.PodGroupInfo) fwk.EntityKey {
+	logritelog.Default().Printf(">>> Entering pgKey(pgi=%v)", pgi)
 	if pgi.Type == fwk.CompositePodGroupKeyType {
+	logritelog.Default().Printf("<<< Exiting pgKey(pgi=%v)", pgi)
 		return fwk.CompositePodGroupKey(pgi.Namespace, pgi.Name)
 	}
 	return fwk.PodGroupKey(pgi.Namespace, pgi.Name)
@@ -1421,9 +1518,11 @@ func (sched *Scheduler) assumeSubtreeWithRevert(ctx context.Context, schedFwk fr
 // A leaf is only deemed successful if its ancestors are also successful.
 // If the results are missing for a given subtree, that subtree is skipped.
 func successfulLeafResults(root *framework.PodGroupInfo, results map[fwk.EntityKey]*podGroupAlgorithmResult) iter.Seq[*podGroupAlgorithmResult] {
+	logritelog.Default().Printf(">>> Entering successfulLeafResults(root=%v,results=%v)", root, results)
 	return func(yield func(*podGroupAlgorithmResult) bool) {
 		var walk func(pgi *framework.PodGroupInfo) bool
 		walk = func(pgi *framework.PodGroupInfo) bool {
+			logritelog.Default().Printf("successfulLeafResults(root=%v,results=%v): walk → %v", root, results, walk)
 			result, ok := results[pgKey(pgi)]
 			// Result may be missing because it may have been skipped due to PlacementFeasible status.
 			// If the result for a given subtree is non-success (e.g. actualCount < minGroupCount), we treat all of its descendants as non-success with 0 pods scheduled.

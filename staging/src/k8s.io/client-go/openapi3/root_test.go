@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package openapi3
+import logritelog "log"
 
 import (
 	"fmt"
@@ -29,6 +30,7 @@ import (
 )
 
 func TestOpenAPIV3Root_GroupVersions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIV3Root_GroupVersions(t=%v)", t)
 	tests := []struct {
 		name        string
 		paths       map[string]openapi.GroupVersion
@@ -106,9 +108,11 @@ func TestOpenAPIV3Root_GroupVersions(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIV3Root_GroupVersions(t=%v)", t)
 }
 
 func TestOpenAPIV3Root_GVSpec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIV3Root_GVSpec(t=%v)", t)
 	tests := []struct {
 		name          string
 		gv            schema.GroupVersion
@@ -165,9 +169,11 @@ func TestOpenAPIV3Root_GVSpec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIV3Root_GVSpec(t=%v)", t)
 }
 
 func TestOpenAPIV3Root_GVSpecAsMap(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIV3Root_GVSpecAsMap(t=%v)", t)
 	tests := []struct {
 		name          string
 		gv            schema.GroupVersion
@@ -224,9 +230,11 @@ func TestOpenAPIV3Root_GVSpecAsMap(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIV3Root_GVSpecAsMap(t=%v)", t)
 }
 
 func TestOpenAPIV3Root_GroupVersionToPath(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIV3Root_GroupVersionToPath(t=%v)", t)
 	tests := []struct {
 		name         string
 		groupVersion schema.GroupVersion
@@ -264,9 +272,11 @@ func TestOpenAPIV3Root_GroupVersionToPath(t *testing.T) {
 				test.expectedPath, actualPath)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIV3Root_GroupVersionToPath(t=%v)", t)
 }
 
 func TestOpenAPIV3Root_PathToGroupVersion(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOpenAPIV3Root_PathToGroupVersion(t=%v)", t)
 	tests := []struct {
 		name        string
 		path        string
@@ -310,9 +320,11 @@ func TestOpenAPIV3Root_PathToGroupVersion(t *testing.T) {
 				require.Error(t, err, "should have received error for path: %s", test.path)
 			} else {
 				require.NoError(t, err, "expected no error, got (%v)", err)
+				logger = klog.LoggerWithName(logger, "TestLogger")
 				assert.Equal(t, test.expectedGV, actualGV, "expected GroupVersion (%s), got (%s)",
 					test.expectedGV, actualGV)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOpenAPIV3Root_PathToGroupVersion(t=%v)", t)
 }

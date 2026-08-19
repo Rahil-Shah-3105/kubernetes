@@ -18,6 +18,8 @@ import argparse
 import os
 import re
 import sys
+import logging
+logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("filenames", help="list of files to check, all files if unspecified", nargs='*')
@@ -30,11 +32,15 @@ def is_binary(pathname):
     @attention: found @ http://bytes.com/topic/python/answers/21222-determine-file-type-binary-text on 6/08/2010
     @author: Trent Mick <TrentM@ActiveState.com>
     @author: Jorge Orpinel <jorge@orpinel.com>"""
+    logger.debug(">>> Entering is_binary(pathname=%s)", pathname)
     try:
         with open(pathname, 'r') as f:
+            logger.error("Exception in is_binary(pathname=%s)", pathname, exc_info=True)
             CHUNKSIZE = 1024
+            logger.debug("is_binary(pathname=%s): CHUNKSIZE → %s", pathname, CHUNKSIZE)
             while True:
                 chunk = f.read(CHUNKSIZE)
+                logger.debug("is_binary(pathname=%s): chunk → %s", pathname, chunk)
                 if '\0' in chunk: # found null byte
                     return True
                 if len(chunk) < CHUNKSIZE:
@@ -42,10 +48,13 @@ def is_binary(pathname):
     except:
         return True
 
+    logger.debug("<<< Exiting is_binary(pathname=%s)", pathname)
     return False
 
 def get_all_files(rootdir):
+    logger.debug(">>> Entering get_all_files(rootdir=%s)", rootdir)
     all_files = []
+    logger.debug("get_all_files(rootdir=%s): all_files → %s", rootdir, all_files)
     for root, dirs, files in os.walk(rootdir):
         # don't visit certain dirs
         if 'vendor' in dirs:
@@ -61,18 +70,24 @@ def get_all_files(rootdir):
 
         for name in files:
             pathname = os.path.join(root, name)
+            logger.debug("get_all_files(rootdir=%s): pathname → %s", rootdir, pathname)
             if not is_binary(pathname):
                 all_files.append(pathname)
+    logger.debug("<<< Exiting get_all_files(rootdir=%s)", rootdir)
     return all_files
 
 # Collects all the flags used in golang files and verifies the flags do
 # not contain underscore. If any flag needs to be excluded from this check,
 # need to add that flag in hack/verify-flags/excluded-flags.txt.
 def check_underscore_in_flags(rootdir, files):
+    logger.debug(">>> Entering check_underscore_in_flags(rootdir=%s,files=%s)", rootdir, files)
     # preload the 'known' flags which don't follow the - standard
     pathname = os.path.join(rootdir, "hack/verify-flags/excluded-flags.txt")
+    logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): pathname → %s", rootdir, files, pathname)
     f = open(pathname, 'r')
+    logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): f → %s", rootdir, files, f)
     excluded_flags = set(f.read().splitlines())
+    logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): excluded_flags → %s", rootdir, files, excluded_flags)
     f.close()
 
     regexs = [ re.compile('Var[P]?\([^,]*, "([^"]*)"'),
@@ -83,14 +98,17 @@ def check_underscore_in_flags(rootdir, files):
                re.compile('.StringSlice[P]?\("([^"]*)",[^,]+,[^)]+\)') ]
 
     new_excluded_flags = set()
+    logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): new_excluded_flags → %s", rootdir, files, new_excluded_flags)
     # walk all the files looking for any flags being declared
     for pathname in files:
         if not pathname.endswith(".go"):
             continue
         f = open(pathname, 'r')
         data = f.read()
+        logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): data → %s", rootdir, files, data)
         f.close()
         matches = []
+        logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): matches → %s", rootdir, files, matches)
         for regex in regexs:
             matches = matches + regex.findall(data)
         for flag in matches:
@@ -102,20 +120,26 @@ def check_underscore_in_flags(rootdir, files):
         print("Found a flag declared with an _ but which is not explicitly listed as a valid flag name in hack/verify-flags/excluded-flags.txt")
         print("Are you certain this flag should not have been declared with an - instead?")
         l = list(new_excluded_flags)
+        logger.debug("check_underscore_in_flags(rootdir=%s,files=%s): l → %s", rootdir, files, l)
         l.sort()
         print(("%s" % "\n".join(l)))
         sys.exit(1)
+        logger.debug("<<< Exiting check_underscore_in_flags(rootdir=%s,files=%s)", rootdir, files)
 
 def main():
+    logger.debug(">>> Entering main()")
     rootdir = os.path.dirname(__file__) + "/../"
     rootdir = os.path.abspath(rootdir)
+    logger.debug("main(): rootdir → %s", rootdir)
 
     if len(args.filenames) > 0:
         files = args.filenames
+        logger.debug("main(): files → %s", files)
     else:
         files = get_all_files(rootdir)
 
     check_underscore_in_flags(rootdir, files)
+    logger.debug("<<< Exiting main()")
 
 if __name__ == "__main__":
   sys.exit(main())

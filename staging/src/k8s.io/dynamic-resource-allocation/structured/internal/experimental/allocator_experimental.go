@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package experimental
+import logritelog "log"
 
 import (
 	"context"
@@ -46,6 +47,7 @@ type DeviceID = internal.DeviceID
 type Stats = internal.Stats
 
 func MakeDeviceID(driver, pool, device string) DeviceID {
+	logritelog.Default().Printf(">>> Entering MakeDeviceID(driver=%v,pool=%v,device=%v)", driver, pool, device)
 	return internal.MakeDeviceID(driver, pool, device)
 }
 
@@ -56,19 +58,23 @@ type ConsumedCapacity = internal.ConsumedCapacity
 type AllocatedState = internal.AllocatedState
 
 func GenerateNewShareID() *types.UID {
+	logritelog.Default().Printf(">>> Entering GenerateNewShareID()")
 	return internal.GenerateShareID()
 }
 
 func NewConsumedCapacity() ConsumedCapacity {
+	logritelog.Default().Printf(">>> Entering NewConsumedCapacity()")
 	return internal.NewConsumedCapacity()
 }
 
 func NewDeviceConsumedCapacity(deviceID DeviceID,
 	consumedCapacity map[resourceapi.QualifiedName]resource.Quantity) DeviceConsumedCapacity {
+	logritelog.Default().Printf(">>> Entering NewDeviceConsumedCapacity(deviceID=%v,consumedCapacity=%v)", deviceID, consumedCapacity)
 	return internal.NewDeviceConsumedCapacity(deviceID, consumedCapacity)
 }
 
 func NewConsumedCapacityCollection() ConsumedCapacityCollection {
+	logritelog.Default().Printf(">>> Entering NewConsumedCapacityCollection()")
 	return internal.NewConsumedCapacityCollection()
 }
 
@@ -161,10 +167,12 @@ func NewAllocator(ctx context.Context,
 }
 
 func (a *Allocator) Channel() internal.AllocatorChannel {
+	logritelog.Default().Printf(">>> Entering Channel()")
 	return internal.Experimental
 }
 
 func (a *Allocator) Allocate(ctx context.Context, node *v1.Node, claims []*resourceapi.ResourceClaim) (finalResult []resourceapi.AllocationResult, finalErr error) {
+	logritelog.Default().Printf(">>> Entering Allocate(ctx=%v,node=%v,claims=%v)", ctx, node, claims)
 	alloc := &allocator{
 		Allocator:              a,
 		ctx:                    ctx, // all methods share the same a and thus ctx
@@ -266,6 +274,9 @@ func (a *Allocator) Allocate(ctx context.Context, node *v1.Node, claims []*resou
 					reqData, err := alloc.validateDeviceRequest(&deviceSubRequestAccessor{subRequest: &subReq},
 						&exactDeviceRequestAccessor{request: request}, requestKey, pools)
 					if err != nil {
+						logritelog.Default().Printf(">>> Entering validateDeviceRequest(request=%v,parentRequest=%v,requestKey=%v,pools=%v)", request, parentRequest, requestKey, pools)
+						logritelog.Default().Printf("validateDeviceRequest(request=%v,parentRequest=%v,requestKey=%v,pools=%v): requestData.class → %v", request, parentRequest, requestKey, pools, requestData.class)
+						logritelog.Default().Printf("<<< Exiting validateDeviceRequest(request=%v,parentRequest=%v,requestKey=%v,pools=%v)", request, parentRequest, requestKey, pools)
 						return nil, err
 					}
 					alloc.requestData[requestKey] = reqData
@@ -367,6 +378,14 @@ func (a *Allocator) Allocate(ctx context.Context, node *v1.Node, claims []*resou
 	// without further wrapping.
 	done, err := alloc.allocateOne(deviceIndices{}, false, deviceLocation{})
 	if errors.Is(err, errStop) {
+		logritelog.Default().Printf(">>> Entering allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v)", r, allocateSubRequest, startLocation)
+		logritelog.Default().Printf("allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v): nextSubRequestKey.subRequestIndex → %v", r, allocateSubRequest, startLocation, nextSubRequestKey.subRequestIndex)
+		logritelog.Default().Printf("allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v): r.subRequestIndex → %v", r, allocateSubRequest, startLocation, r.subRequestIndex)
+		logritelog.Default().Printf("allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v): allAllocationExceeded → %v", r, allocateSubRequest, startLocation, allAllocationExceeded)
+		logritelog.Default().Printf("allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v): requestData.selectedSubRequestIndex → %v", r, allocateSubRequest, startLocation, requestData.selectedSubRequestIndex)
+		logritelog.Default().Printf("allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v): sliceStart → %v", r, allocateSubRequest, startLocation, sliceStart)
+		logritelog.Default().Printf("allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v): deviceStart → %v", r, allocateSubRequest, startLocation, deviceStart)
+		logritelog.Default().Printf("<<< Exiting allocateOne(r=%v,allocateSubRequest=%v,startLocation=%v)", r, allocateSubRequest, startLocation)
 		return nil, nil
 	}
 	if err != nil {
@@ -534,18 +553,24 @@ func (a *Allocator) Allocate(ctx context.Context, node *v1.Node, claims []*resou
 		// Determine node selector.
 		nodeSelector, err := alloc.createNodeSelector(internalResult.devices, node.Name)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering createNodeSelector(result=%v,targetNodeName=%v)", result, targetNodeName)
+			logritelog.Default().Printf("createNodeSelector(result=%v,targetNodeName=%v): nodeSelector → %v", result, targetNodeName, nodeSelector)
+			logritelog.Default().Printf("<<< Exiting createNodeSelector(result=%v,targetNodeName=%v)", result, targetNodeName)
 			return nil, fmt.Errorf("create NodeSelector for claim %s: %w", claim.Name, err)
 		}
 		allocationResult.NodeSelector = nodeSelector
 	}
 
+	logritelog.Default().Printf("<<< Exiting Allocate(ctx=%v,node=%v,claims=%v)", ctx, node, claims)
 	return result, nil
 }
 
 func (a *Allocator) GetStats() Stats {
+	logritelog.Default().Printf(">>> Entering GetStats()")
 	s := Stats{
 		NumAllocateOneInvocations: a.numAllocateOneInvocations.Load(),
 	}
+	logritelog.Default().Printf("<<< Exiting GetStats()")
 	return s
 }
 
@@ -588,6 +613,7 @@ func (alloc *allocator) validateDeviceRequest(request requestAccessor, parentReq
 	}
 	class, err := alloc.classLister.Get(request.deviceClassName())
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering deviceClassName()")
 		return requestData, fmt.Errorf("claim %s, request %s: could not retrieve device class %s: %w", klog.KObj(claim), request.name(), request.deviceClassName(), err)
 	}
 
@@ -600,6 +626,7 @@ func (alloc *allocator) validateDeviceRequest(request requestAccessor, parentReq
 		numDevices := request.count()
 		if numDevices > math.MaxInt {
 			// Allowed by API validation, but doesn't make sense.
+			logritelog.Default().Printf(">>> Entering count()")
 			return requestData, fmt.Errorf("claim %s, request %s: exact count %d is too large", klog.KObj(claim), request.name(), numDevices)
 		}
 		requestData.numDevices = int(numDevices)
@@ -624,6 +651,8 @@ func (alloc *allocator) validateDeviceRequest(request requestAccessor, parentReq
 				for deviceIndex := range slice.Spec.Devices {
 					selectable, err := alloc.isSelectable(requestKey, requestData, slice, deviceIndex)
 					if err != nil {
+						logritelog.Default().Printf(">>> Entering isSelectable(r=%v,requestData=%v,slice=%v,deviceIndex=%v)", r, requestData, slice, deviceIndex)
+						logritelog.Default().Printf("<<< Exiting isSelectable(r=%v,requestData=%v,slice=%v,deviceIndex=%v)", r, requestData, slice, deviceIndex)
 						return requestData, err
 					}
 					if selectable {
@@ -640,6 +669,7 @@ func (alloc *allocator) validateDeviceRequest(request requestAccessor, parentReq
 							success, err := CmpRequestOverCapacity(emptyConsumedCapacity, requestData.request.capacities(),
 								apiDevice.AllowMultipleAllocations, apiDevice.Capacity, emptyConsumedCapacity, alloc.features.FractionalCapacityRange)
 							if err != nil {
+								logritelog.Default().Printf(">>> Entering capacities()")
 								return requestData, fmt.Errorf("claim %s, request %s: checking capacity for device %s: %w", klog.KObj(claim), requestData.request.name(), apiDevice.Name, err)
 							}
 							if !success {
@@ -781,7 +811,9 @@ type requestData struct {
 }
 
 func (rd *requestData) requestName() string {
+	logritelog.Default().Printf(">>> Entering requestName()")
 	if rd.parentRequest != nil {
+	logritelog.Default().Printf("<<< Exiting requestName()")
 		return fmt.Sprintf("%s/%s", rd.parentRequest.name(), rd.request.name())
 	}
 	return rd.request.name()
@@ -817,10 +849,12 @@ func (idr internalDeviceResult) requestName() string {
 }
 
 func (idr internalDeviceResult) lookupRequest(claim *resourceapi.ResourceClaim) requestAccessor {
+	logritelog.Default().Printf(">>> Entering lookupRequest(claim=%v)", claim)
 	requestName := idr.request
 	if idr.parentRequest != "" {
 		requestName = idr.parentRequest
 	}
+	logritelog.Default().Printf("lookupRequest(claim=%v): requestName → %v", claim, requestName)
 	for i := range claim.Spec.Devices.Requests {
 		request := &claim.Spec.Devices.Requests[i]
 		if request.Name != requestName {
@@ -838,6 +872,7 @@ func (idr internalDeviceResult) lookupRequest(claim *resourceapi.ResourceClaim) 
 			return &deviceSubRequestAccessor{subRequest}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting lookupRequest(claim=%v)", claim)
 	return nil
 }
 
@@ -864,6 +899,7 @@ type deviceAttributeListAsSet struct {
 // intersection returns the new intersection set of two attribute sets as a new set.
 // Returns nil if there is no intersection or if the types do not match.
 func (s *deviceAttributeListAsSet) intersection(other *deviceAttributeListAsSet) *deviceAttributeListAsSet {
+	logritelog.Default().Printf(">>> Entering intersection(other=%v)", other)
 	result := &deviceAttributeListAsSet{}
 
 	switch {
@@ -873,6 +909,7 @@ func (s *deviceAttributeListAsSet) intersection(other *deviceAttributeListAsSet)
 			return nil
 		}
 		result.intValue = intersection
+		logritelog.Default().Printf("intersection(other=%v): result.intValue → %v", other, result.intValue)
 		return result
 	case s.boolValue != nil && other.boolValue != nil:
 		intersection := s.boolValue.Intersection(other.boolValue)
@@ -880,6 +917,7 @@ func (s *deviceAttributeListAsSet) intersection(other *deviceAttributeListAsSet)
 			return nil
 		}
 		result.boolValue = intersection
+		logritelog.Default().Printf("intersection(other=%v): result.boolValue → %v", other, result.boolValue)
 		return result
 	case s.stringValue != nil && other.stringValue != nil:
 		intersection := s.stringValue.Intersection(other.stringValue)
@@ -887,6 +925,7 @@ func (s *deviceAttributeListAsSet) intersection(other *deviceAttributeListAsSet)
 			return nil
 		}
 		result.stringValue = intersection
+		logritelog.Default().Printf("intersection(other=%v): result.stringValue → %v", other, result.stringValue)
 		return result
 	case s.versionValue != nil && other.versionValue != nil:
 		intersection := s.versionValue.Intersection(other.versionValue)
@@ -894,9 +933,11 @@ func (s *deviceAttributeListAsSet) intersection(other *deviceAttributeListAsSet)
 			return nil
 		}
 		result.versionValue = intersection
+		logritelog.Default().Printf("intersection(other=%v): result.versionValue → %v", other, result.versionValue)
 		return result
 	default:
 		// Type mismatch
+		logritelog.Default().Printf("<<< Exiting intersection(other=%v)", other)
 		return nil
 	}
 }
@@ -907,6 +948,7 @@ func (s *deviceAttributeListAsSet) intersection(other *deviceAttributeListAsSet)
 // For list values, creates a set from all elements.
 // Returns nil if the attribute type is unknown or empty.
 func attributeAsSet(attribute *resourceapi.DeviceAttribute) *deviceAttributeListAsSet {
+	logritelog.Default().Printf(">>> Entering attributeAsSet(attribute=%v)", attribute)
 	if attribute == nil {
 		return nil
 	}
@@ -939,6 +981,7 @@ func attributeAsSet(attribute *resourceapi.DeviceAttribute) *deviceAttributeList
 		result.versionValue = sets.New(*attribute.VersionValue)
 		return result
 	default:
+		logritelog.Default().Printf("<<< Exiting attributeAsSet(attribute=%v)", attribute)
 		return nil
 	}
 }
@@ -969,6 +1012,7 @@ type matchAttributeConstraint struct {
 }
 
 func (m *matchAttributeConstraint) add(request *requestData, device *draapi.Device, deviceID DeviceID) (bool, error) {
+	logritelog.Default().Printf(">>> Entering add(request=%v,device=%v,deviceID=%v)", request, device, deviceID)
 	if m.requestNames.Len() > 0 && !m.matches(request) {
 		// Device not affected by constraint.
 		m.logger.V(7).Info("Constraint does not apply to request", "request", request.requestName())
@@ -977,6 +1021,8 @@ func (m *matchAttributeConstraint) add(request *requestData, device *draapi.Devi
 
 	attribute, err := m.attributeProvider.lookupAttribute(request, device, deviceID, m.attributeName)
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering lookupAttribute(request=%v,device=%v,deviceID=%v,attributeName=%v)", request, device, deviceID, attributeName)
+		logritelog.Default().Printf("<<< Exiting lookupAttribute(request=%v,device=%v,deviceID=%v,attributeName=%v)", request, device, deviceID, attributeName)
 		return false, err
 	}
 	if attribute == nil {
@@ -999,8 +1045,10 @@ func (m *matchAttributeConstraint) add(request *requestData, device *draapi.Devi
 		} else {
 			// Scalar attribute: use existing behavior
 			m.attribute = attribute
+			logritelog.Default().Printf("add(request=%v,device=%v,deviceID=%v): m.attribute → %v", request, device, deviceID, m.attribute)
 		}
 		m.numDevices = 1
+		logritelog.Default().Printf("add(request=%v,device=%v,deviceID=%v): m.numDevices → %v", request, device, deviceID, m.numDevices)
 		m.logger.V(7).Info("First in set")
 		return true, nil
 	}
@@ -1056,10 +1104,12 @@ func (m *matchAttributeConstraint) add(request *requestData, device *draapi.Devi
 
 	m.numDevices++
 	m.logger.V(7).Info("Constraint satisfied by device", "device", deviceID, "numDevices", m.numDevices)
+	logritelog.Default().Printf("<<< Exiting add(request=%v,device=%v,deviceID=%v)", request, device, deviceID)
 	return true, nil
 }
 
 func (m *matchAttributeConstraint) remove(request *requestData, device *draapi.Device, deviceID DeviceID) {
+	logritelog.Default().Printf(">>> Entering remove(request=%v,device=%v,deviceID=%v)", request, device, deviceID)
 	if m.requestNames.Len() > 0 && !m.matches(request) {
 		// Device not affected by constraint.
 		return
@@ -1069,17 +1119,21 @@ func (m *matchAttributeConstraint) remove(request *requestData, device *draapi.D
 	if m.features.ListTypeAttributes {
 		// Pop the current intersection; the previous entry on the stack becomes current or the stack is empty.
 		m.intersectionStack = m.intersectionStack[:m.numDevices]
+		logritelog.Default().Printf("remove(request=%v,device=%v,deviceID=%v): m.intersectionStack → %v", request, device, deviceID, m.intersectionStack)
 	}
 	m.logger.V(7).Info("Device removed from constraint set", "device", deviceID, "numDevices", m.numDevices)
+	logritelog.Default().Printf("<<< Exiting remove(request=%v,device=%v,deviceID=%v)", request, device, deviceID)
 }
 
 func (m *matchAttributeConstraint) matches(request *requestData) bool {
+	logritelog.Default().Printf(">>> Entering matches(request=%v)", request)
 	if request.parentRequest != nil {
 		requestName := request.parentRequest.name()
 		subRequestName := request.request.name()
 		fullSubRequestName := fmt.Sprintf("%s/%s", requestName, subRequestName)
 		return m.requestNames.Has(requestName) || m.requestNames.Has(fullSubRequestName)
 	} else {
+		logritelog.Default().Printf("<<< Exiting matches(request=%v)", request)
 		return m.requestNames.Has(request.request.name())
 	}
 }
@@ -1089,6 +1143,7 @@ func (m *matchAttributeConstraint) matches(request *requestData) bool {
 // It handles fully-qualified domain name matching and fallback to
 // unqualified attribute names if the driver domain matches.
 func lookupStaticAttribute(device *draapi.Device, deviceID DeviceID, attributeName resourceapi.FullyQualifiedName) *resourceapi.DeviceAttribute {
+	logritelog.Default().Printf(">>> Entering lookupStaticAttribute(device=%v,deviceID=%v,attributeName=%v)", device, deviceID, attributeName)
 	// Fully-qualified match?
 	if attr, ok := device.Attributes[resourceapi.QualifiedName(attributeName)]; ok {
 		return &attr
@@ -1107,6 +1162,7 @@ func lookupStaticAttribute(device *draapi.Device, deviceID DeviceID, attributeNa
 
 	// Domain matches the driver, so let's check just the ID.
 	if attr, ok := device.Attributes[resourceapi.QualifiedName(attributeName[index+1:])]; ok {
+	logritelog.Default().Printf("<<< Exiting lookupStaticAttribute(device=%v,deviceID=%v,attributeName=%v)", device, deviceID, attributeName)
 		return &attr
 	}
 
@@ -1310,6 +1366,17 @@ func (alloc *allocator) allocateOne(r deviceIndices, allocateSubRequest bool, st
 		deviceWithID := requestData.allDevices[r.deviceIndex]
 		success, deallocate, err := alloc.allocateDevice(r, deviceWithID, true)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering allocateDevice(r=%v,device=%v,must=%v)", r, device, must)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): parentRequestName → %v", r, device, must, parentRequestName)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): state.restoreCompatibilityGroups → %v", r, device, must, state.restoreCompatibilityGroups)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): state.countersReserved → %v", r, device, must, state.countersReserved)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): state.deviceMarked → %v", r, device, must, state.deviceMarked)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): shareID → %v", r, device, must, shareID)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): state.capacityInserted → %v", r, device, must, state.capacityInserted)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): state.consumedCapacity → %v", r, device, must, state.consumedCapacity)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): result.consumedCapacity → %v", r, device, must, result.consumedCapacity)
+			logritelog.Default().Printf("allocateDevice(r=%v,device=%v,must=%v): state.resultAdded → %v", r, device, must, state.resultAdded)
+			logritelog.Default().Printf("<<< Exiting allocateDevice(r=%v,device=%v,must=%v)", r, device, must)
 			return false, err
 		}
 		if !success {
@@ -1327,6 +1394,7 @@ func (alloc *allocator) allocateOne(r deviceIndices, allocateSubRequest bool, st
 			deallocate()
 			return false, err
 		}
+		logritelog.Default().Printf(">>> Entering adminAccess()")
 		return done, nil
 	}
 
@@ -1468,6 +1536,8 @@ func (alloc *allocator) isSelectable(r requestIndices, requestData requestData, 
 	if requestData.class != nil {
 		match, err := alloc.selectorsMatch(r, device, deviceID, requestData.class, requestData.class.Spec.Selectors)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering selectorsMatch(r=%v,device=%v,deviceID=%v,class=%v,selectors=%v)", r, device, deviceID, class, selectors)
+			logritelog.Default().Printf("<<< Exiting selectorsMatch(r=%v,device=%v,deviceID=%v,class=%v,selectors=%v)", r, device, deviceID, class, selectors)
 			return false, err
 		}
 		if !match {
@@ -1479,6 +1549,7 @@ func (alloc *allocator) isSelectable(r requestIndices, requestData requestData, 
 	request := requestData.request
 	match, err := alloc.selectorsMatch(r, device, deviceID, nil, request.selectors())
 	if err != nil {
+		logritelog.Default().Printf(">>> Entering selectors()")
 		return false, err
 	}
 	if !match {
@@ -1506,6 +1577,7 @@ func (alloc *allocator) isSelectable(r requestIndices, requestData requestData, 
 // to satisfy the resource request.
 // Return true if success.
 func (alloc *allocator) CmpRequestOverCapacity(request requestAccessor, slice *draapi.ResourceSlice, device draapi.Device) (bool, error) {
+	logritelog.Default().Printf(">>> Entering CmpRequestOverCapacity(request=%v,slice=%v,device=%v)", request, slice, device)
 	deviceID := DeviceID{Driver: slice.Spec.Driver, Pool: slice.Spec.Pool.Name, Device: device.Name}
 	allocatingCapacity := alloc.allocatingCapacity[deviceID]
 	allowMultipleAllocations := device.AllowMultipleAllocations
@@ -1513,6 +1585,7 @@ func (alloc *allocator) CmpRequestOverCapacity(request requestAccessor, slice *d
 	if allocatedCapacity, found := alloc.allocatedState.AggregatedCapacity[deviceID]; found {
 		return CmpRequestOverCapacity(allocatedCapacity, request.capacities(), allowMultipleAllocations, capacities, allocatingCapacity, alloc.features.FractionalCapacityRange)
 	}
+	logritelog.Default().Printf("<<< Exiting CmpRequestOverCapacity(request=%v,slice=%v,device=%v)", request, slice, device)
 	return CmpRequestOverCapacity(NewConsumedCapacity(), request.capacities(), allowMultipleAllocations, capacities, allocatingCapacity, alloc.features.FractionalCapacityRange)
 }
 
@@ -1642,6 +1715,11 @@ func (alloc *allocator) allocateDevice(r deviceIndices, device deviceWithID, mus
 		ok, restore := alloc.checkAndConsumeCompatibilityGroups(device)
 		if !ok {
 			alloc.logger.V(7).Info("Incompatible compatibility groups", "device", device.id)
+			logritelog.Default().Printf(">>> Entering checkAndConsumeCompatibilityGroups(device=%v)", device)
+			logritelog.Default().Printf("checkAndConsumeCompatibilityGroups(device=%v): running → %v", device, running)
+			logritelog.Default().Printf("checkAndConsumeCompatibilityGroups(device=%v): cur → %v", device, cur)
+			logritelog.Default().Printf("checkAndConsumeCompatibilityGroups(device=%v): saved → %v", device, saved)
+			logritelog.Default().Printf("<<< Exiting checkAndConsumeCompatibilityGroups(device=%v)", device)
 			return false, nil, nil
 		}
 		state.restoreCompatibilityGroups = restore
@@ -1661,9 +1739,16 @@ func (alloc *allocator) allocateDevice(r deviceIndices, device deviceWithID, mus
 			// that the device is rejected; nothing else has been mutated yet.
 			alloc.rollbackDevice(r, device, &requestData, state)
 			if err != nil {
+				logritelog.Default().Printf(">>> Entering rollbackDevice(r=%v,device=%v,requestData=%v,state=%v)", r, device, requestData, state)
+				logritelog.Default().Printf("<<< Exiting rollbackDevice(r=%v,device=%v,requestData=%v,state=%v)", r, device, requestData, state)
 				return false, nil, err
 			}
 			alloc.logger.V(7).Info("Insufficient counters", "device", device.id)
+			logritelog.Default().Printf(">>> Entering checkAvailableCounters(device=%v)", device)
+			logritelog.Default().Printf("checkAvailableCounters(device=%v): availableCountersForPool → %v", device, availableCountersForPool)
+			logritelog.Default().Printf("checkAvailableCounters(device=%v): consumedCountersForPool → %v", device, consumedCountersForPool)
+			logritelog.Default().Printf("checkAvailableCounters(device=%v): consumedCountersForCounterSet → %v", device, consumedCountersForCounterSet)
+			logritelog.Default().Printf("<<< Exiting checkAvailableCounters(device=%v)", device)
 			return false, nil, nil
 		}
 		state.countersReserved = true
@@ -1826,6 +1911,7 @@ func (alloc *allocator) rollbackDevice(r deviceIndices, device deviceWithID, req
 }
 
 func taintPreventsAllocation(device *draapi.Device, request requestAccessor) bool {
+	logritelog.Default().Printf(">>> Entering taintPreventsAllocation(device=%v,request=%v)", device, request)
 	for _, taint := range device.Taints {
 		switch taint.Effect {
 		// Only known effects prevent allocation, others (including None) are ignored.
@@ -1835,15 +1921,18 @@ func taintPreventsAllocation(device *draapi.Device, request requestAccessor) boo
 			}
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting taintPreventsAllocation(device=%v,request=%v)", device, request)
 	return false
 }
 
 func taintTolerated(taint resourceapi.DeviceTaint, request requestAccessor) bool {
+	logritelog.Default().Printf(">>> Entering taintTolerated(taint=%v,request=%v)", taint, request)
 	for _, toleration := range request.tolerations() {
 		if resourceclaim.ToleratesTaint(toleration, taint) {
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting taintTolerated(taint=%v,request=%v)", taint, request)
 	return false
 }
 
@@ -1966,10 +2055,12 @@ func (alloc *allocator) checkAvailableCounters(device deviceWithID) (bool, error
 }
 
 func (alloc *allocator) deviceInUse(deviceID DeviceID) bool {
+	logritelog.Default().Printf(">>> Entering deviceInUse(deviceID=%v)", deviceID)
 	return alloc.allocatedState.AllocatedDevices.Has(deviceID) || alloc.allocatingDeviceForAnyClaim(deviceID)
 }
 
 func (alloc *allocator) deviceCapacityInUse(deviceID DeviceID) bool {
+	logritelog.Default().Printf(">>> Entering deviceCapacityInUse(deviceID=%v)", deviceID)
 	if _, found := alloc.allocatedState.AggregatedCapacity[deviceID]; found {
 		return true
 	}
@@ -1980,25 +2071,31 @@ func (alloc *allocator) deviceCapacityInUse(deviceID DeviceID) bool {
 			return true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting deviceCapacityInUse(deviceID=%v)", deviceID)
 	return alloc.allocatingCapacityForAnyClaim(deviceID)
 }
 
 func (alloc *allocator) allocatingDeviceForAnyClaim(deviceID DeviceID) bool {
+	logritelog.Default().Printf(">>> Entering allocatingDeviceForAnyClaim(deviceID=%v)", deviceID)
 	return alloc.allocatingDevices[deviceID].Len() > 0
 }
 
 func (alloc *allocator) allocatingDeviceForClaim(deviceID DeviceID, claimIndex int) bool {
+	logritelog.Default().Printf(">>> Entering allocatingDeviceForClaim(deviceID=%v,claimIndex=%v)", deviceID, claimIndex)
 	return alloc.allocatingDevices[deviceID].Has(claimIndex)
 }
 
 func (alloc *allocator) allocatingCapacityForAnyClaim(deviceID DeviceID) bool {
+	logritelog.Default().Printf(">>> Entering allocatingCapacityForAnyClaim(deviceID=%v)", deviceID)
 	_, found := alloc.allocatingCapacity[deviceID]
+	logritelog.Default().Printf("<<< Exiting allocatingCapacityForAnyClaim(deviceID=%v)", deviceID)
 	return found
 }
 
 // deallocateCountersForDevice subtracts the consumed counters of the provided
 // device from the consumedCounters data structure.
 func (alloc *allocator) deallocateCountersForDevice(device deviceWithID) {
+	logritelog.Default().Printf(">>> Entering deallocateCountersForDevice(device=%v)", device)
 	poolID := device.pool.PoolID
 
 	consumedCountersForPool := alloc.consumedCounters[poolID]
@@ -2011,6 +2108,7 @@ func (alloc *allocator) deallocateCountersForDevice(device deviceWithID) {
 			consumedCounterSet[name] = consumedCounter
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting deallocateCountersForDevice(device=%v)", device)
 }
 
 // compatibilityGroupsBaselineForPool returns, per counter set in the pool, the
@@ -2023,6 +2121,7 @@ func (alloc *allocator) deallocateCountersForDevice(device deviceWithID) {
 //
 // The result is computed once per pool and cached, mirroring availableCounters.
 func (alloc *allocator) compatibilityGroupsBaselineForPool(pool *Pool) map[string]compatibilityGroupIntersection {
+	logritelog.Default().Printf(">>> Entering compatibilityGroupsBaselineForPool(pool=%v)", pool)
 	poolID := pool.PoolID
 
 	alloc.mutex.RLock()
@@ -2034,6 +2133,7 @@ func (alloc *allocator) compatibilityGroupsBaselineForPool(pool *Pool) map[strin
 
 	baseline = make(map[string]compatibilityGroupIntersection)
 	for _, resourceSlices := range [][]*draapi.ResourceSlice{pool.DeviceSlicesTargetingNode, pool.DeviceSlicesNotTargetingNode} {
+	logritelog.Default().Printf("compatibilityGroupsBaselineForPool(pool=%v): baseline → %v", pool, baseline)
 		for _, slice := range resourceSlices {
 			for _, device := range slice.Spec.Devices {
 				deviceID := DeviceID{
@@ -2056,6 +2156,7 @@ func (alloc *allocator) compatibilityGroupsBaselineForPool(pool *Pool) map[strin
 	alloc.mutex.Lock()
 	alloc.compatibilityGroupsBaseline[poolID] = baseline
 	alloc.mutex.Unlock()
+	logritelog.Default().Printf("<<< Exiting compatibilityGroupsBaselineForPool(pool=%v)", pool)
 	return baseline
 }
 
@@ -2202,6 +2303,7 @@ func (d *exactDeviceRequestAccessor) deviceClassName() string {
 }
 
 func (d *exactDeviceRequestAccessor) allocationMode() resourceapi.DeviceAllocationMode {
+	logritelog.Default().Printf(">>> Entering allocationMode()")
 	return d.request.Exactly.AllocationMode
 }
 
@@ -2214,13 +2316,16 @@ func (d *exactDeviceRequestAccessor) adminAccess() bool {
 }
 
 func (d *exactDeviceRequestAccessor) hasAdminAccess() bool {
+	logritelog.Default().Printf(">>> Entering hasAdminAccess()")
 	return d.request.Exactly.AdminAccess != nil
 }
 
 func (d *exactDeviceRequestAccessor) derivedAttributes() []resourceapi.DeviceDerivedAttribute {
+	logritelog.Default().Printf(">>> Entering derivedAttributes()")
 	if d.request.Exactly != nil {
 		return d.request.Exactly.DerivedAttributes
 	}
+	logritelog.Default().Printf("<<< Exiting derivedAttributes()")
 	return nil
 }
 
@@ -2229,6 +2334,7 @@ func (d *exactDeviceRequestAccessor) selectors() []resourceapi.DeviceSelector {
 }
 
 func (d *exactDeviceRequestAccessor) tolerations() []resourceapi.DeviceToleration {
+	logritelog.Default().Printf(">>> Entering tolerations()")
 	return d.request.Exactly.Tolerations
 }
 
@@ -2283,14 +2389,17 @@ func (d *deviceSubRequestAccessor) capacities() *resourceapi.CapacityRequirement
 }
 
 func addNewNodeSelectorRequirements(from []v1.NodeSelectorRequirement, to *[]v1.NodeSelectorRequirement) {
+	logritelog.Default().Printf(">>> Entering addNewNodeSelectorRequirements(from=%v,to=%v)", from, to)
 	for _, requirement := range from {
 		if !containsNodeSelectorRequirement(*to, requirement) {
 			*to = append(*to, requirement)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting addNewNodeSelectorRequirements(from=%v,to=%v)", from, to)
 }
 
 func containsNodeSelectorRequirement(requirements []v1.NodeSelectorRequirement, requirement v1.NodeSelectorRequirement) bool {
+	logritelog.Default().Printf(">>> Entering containsNodeSelectorRequirement(requirements=%v,requirement=%v)", requirements, requirement)
 	values := sets.New(requirement.Values...)
 	for _, existingRequirement := range requirements {
 		if existingRequirement.Key != requirement.Key {
@@ -2302,6 +2411,7 @@ func containsNodeSelectorRequirement(requirements []v1.NodeSelectorRequirement, 
 		if !sets.New(existingRequirement.Values...).Equal(values) {
 			continue
 		}
+	logritelog.Default().Printf("<<< Exiting containsNodeSelectorRequirement(requirements=%v,requirement=%v)", requirements, requirement)
 		return true
 	}
 	return false

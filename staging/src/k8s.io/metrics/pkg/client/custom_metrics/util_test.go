@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package custom_metrics
+import logritelog "log"
 
 import (
 	"testing"
@@ -30,6 +31,7 @@ import (
 )
 
 func TestMetricConverter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMetricConverter(t=%v)", t)
 	testCases := []struct {
 		name     string
 		group    schema.GroupVersion
@@ -60,6 +62,8 @@ func TestMetricConverter(t *testing.T) {
 			res, err := metricConverter.ConvertListOptionsToVersion(opts, test.group)
 			require.NoError(t, err)
 			require.Equal(t, test.expected, res)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMetricConverter(t=%v)", t)
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package validation_test
+import logritelog "log"
 
 import (
 	"math"
@@ -59,9 +60,12 @@ var largeIntSchema *spec.Schema = &spec.Schema{
 }
 
 func TestScalarRatcheting(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestScalarRatcheting(t=%v)", t)
 	validator := validation.NewRatchetingSchemaValidator(mediumIntSchema, nil, "", strfmt.Default)
 	require.True(t, validator.ValidateUpdate(1, 1, validation.WithRatcheting(nil)).IsValid())
 	require.False(t, validator.ValidateUpdate(1, 2, validation.WithRatcheting(nil)).IsValid())
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestScalarRatcheting(t=%v)", t)
 }
 
 var objectSchema *spec.Schema = &spec.Schema{
@@ -87,6 +91,7 @@ var objectObjectSchema *spec.Schema = &spec.Schema{
 
 // Shows scalar fields of objects can be ratcheted
 func TestObjectScalarFieldsRatcheting(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestObjectScalarFieldsRatcheting(t=%v)", t)
 	validator := validation.NewRatchetingSchemaValidator(objectSchema, nil, "", strfmt.Default)
 	assert.True(t, validator.ValidateUpdate(map[string]interface{}{
 		"small": 500,
@@ -104,10 +109,12 @@ func TestObjectScalarFieldsRatcheting(t *testing.T) {
 	}, map[string]interface{}{
 		"small": 501,
 	}, validation.WithRatcheting(nil)).IsValid())
+	logritelog.Default().Printf("<<< Exiting TestObjectScalarFieldsRatcheting(t=%v)", t)
 }
 
 // Shows schemas with object fields which themselves are ratcheted can be ratcheted
 func TestObjectObjectFieldsRatcheting(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestObjectObjectFieldsRatcheting(t=%v)", t)
 	validator := validation.NewRatchetingSchemaValidator(objectObjectSchema, nil, "", strfmt.Default)
 	assert.True(t, validator.ValidateUpdate(map[string]interface{}{
 		"nested": map[string]interface{}{
@@ -131,6 +138,7 @@ func TestObjectObjectFieldsRatcheting(t *testing.T) {
 		"nested": map[string]interface{}{
 			"small": 501,
 		}}, validation.WithRatcheting(nil)).IsValid())
+		logritelog.Default().Printf("<<< Exiting TestObjectObjectFieldsRatcheting(t=%v)", t)
 }
 
 var numericFormatSchema *spec.Schema = &spec.Schema{
@@ -153,6 +161,7 @@ var numericFormatSchema *spec.Schema = &spec.Schema{
 }
 
 func TestNumericFormatRatcheting(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNumericFormatRatcheting(t=%v)", t)
 	validator := validation.NewRatchetingSchemaValidator(numericFormatSchema, nil, "", strfmt.Default)
 
 	// Ratcheting should allow existing invalid value if unchanged
@@ -177,4 +186,5 @@ func TestNumericFormatRatcheting(t *testing.T) {
 	}, map[string]interface{}{
 		"intThirtyTwo": int64(math.MaxInt32 + 1),
 	}, validation.WithRatcheting(nil)).IsValid())
+	logritelog.Default().Printf("<<< Exiting TestNumericFormatRatcheting(t=%v)", t)
 }

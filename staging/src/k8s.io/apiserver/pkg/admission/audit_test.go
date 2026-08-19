@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package admission
+import logritelog "log"
 
 import (
 	"context"
@@ -49,28 +50,35 @@ var _ MutationInterface = &fakeHandler{}
 var _ ValidationInterface = &fakeHandler{}
 
 func (h fakeHandler) Admit(ctx context.Context, a Attributes, o ObjectInterfaces) error {
+	logritelog.Default().Printf(">>> Entering Admit(ctx=%v,a=%v,o=%v)", ctx, a, o)
 	for k, v := range h.admitAnnotations {
 		a.AddAnnotation(k, v)
 	}
+	logritelog.Default().Printf("<<< Exiting Admit(ctx=%v,a=%v,o=%v)", ctx, a, o)
 	return h.admit
 }
 
 func (h fakeHandler) Validate(ctx context.Context, a Attributes, o ObjectInterfaces) error {
+	logritelog.Default().Printf(">>> Entering Validate(ctx=%v,a=%v,o=%v)", ctx, a, o)
 	for k, v := range h.validateAnnotations {
 		a.AddAnnotation(k, v)
 	}
+	logritelog.Default().Printf("<<< Exiting Validate(ctx=%v,a=%v,o=%v)", ctx, a, o)
 	return h.validate
 }
 
 func (h fakeHandler) Handles(o Operation) bool {
+	logritelog.Default().Printf(">>> Entering Handles(o=%v)", o)
 	return h.handles
 }
 
 func attributes() Attributes {
+	logritelog.Default().Printf(">>> Entering attributes()")
 	return NewAttributesRecord(nil, nil, schema.GroupVersionKind{}, "", "", schema.GroupVersionResource{}, "", "", nil, false, nil)
 }
 
 func TestWithAudit(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWithAudit(t=%v)", t)
 	var testCases = map[string]struct {
 		admit               error
 		admitAnnotations    map[string]string
@@ -163,6 +171,7 @@ func TestWithAudit(t *testing.T) {
 		require.True(t, ok)
 		auditValidator, ok := auditHandler.(ValidationInterface)
 		require.True(t, ok)
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		assert.Equal(t, validator.Validate(ctx, a, nil), auditValidator.Validate(ctx, a, nil), tcName+": WithAudit decorator should not effect the return value")
 
 		annotations := make(map[string]string, len(tc.admitAnnotations)+len(tc.validateAnnotations))
@@ -178,9 +187,11 @@ func TestWithAudit(t *testing.T) {
 			assert.Equal(t, annotations, ac.GetEventAnnotations(), tcName+": unexptected annotations set in audit event")
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestWithAudit(t=%v)", t)
 }
 
 func TestWithAuditConcurrency(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestWithAuditConcurrency(t=%v)", t)
 	admitAnnotations := map[string]string{
 		"plugin.example.com/foo": "foo",
 		"plugin.example.com/bar": "bar",
@@ -213,4 +224,5 @@ func TestWithAuditConcurrency(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	logritelog.Default().Printf("<<< Exiting TestWithAuditConcurrency(t=%v)", t)
 }

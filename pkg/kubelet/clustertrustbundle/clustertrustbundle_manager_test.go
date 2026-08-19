@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package clustertrustbundle
+import logritelog "log"
 
 import (
 	"bytes"
@@ -52,6 +53,7 @@ import (
 )
 
 func TestBeforeSynced(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestBeforeSynced(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	kc := fake.NewSimpleClientset()
 
@@ -63,6 +65,7 @@ func TestBeforeSynced(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Got nil error, wanted non-nil")
 	}
+	logritelog.Default().Printf("<<< Exiting TestBeforeSynced(t=%v)", t)
 }
 
 type testClient[T clusterTrustBundle] interface {
@@ -124,10 +127,12 @@ var gaFunctionsBundle = testingFunctionBundle[certificatesv1.ClusterTrustBundle]
 }
 
 func TestGetTrustAnchorsByName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetTrustAnchorsByName(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	tCtx.SyncTest("v1alpha1", func(tCtx ktesting.TContext) { testGetTrustAnchorsByName(tCtx, alphaFunctionsBundle) })
 	tCtx.SyncTest("v1beta1", func(tCtx ktesting.TContext) { testGetTrustAnchorsByName(tCtx, betaFunctionsBundle) })
 	tCtx.SyncTest("v1", func(tCtx ktesting.TContext) { testGetTrustAnchorsByName(tCtx, gaFunctionsBundle) })
+	logritelog.Default().Printf("<<< Exiting TestGetTrustAnchorsByName(t=%v)", t)
 }
 
 func testGetTrustAnchorsByName[T clusterTrustBundle](tCtx ktesting.TContext, b testingFunctionBundle[T]) {
@@ -181,10 +186,12 @@ func testGetTrustAnchorsByName[T clusterTrustBundle](tCtx ktesting.TContext, b t
 }
 
 func TestGetTrustAnchorsByNameCaching(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetTrustAnchorsByNameCaching(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	tCtx.SyncTest("v1alpha1", func(tCtx ktesting.TContext) { testGetTrustAnchorsByNameCaching(tCtx, alphaFunctionsBundle) })
 	tCtx.SyncTest("v1beta1", func(tCtx ktesting.TContext) { testGetTrustAnchorsByNameCaching(tCtx, betaFunctionsBundle) })
 	tCtx.SyncTest("v1", func(tCtx ktesting.TContext) { testGetTrustAnchorsByNameCaching(tCtx, gaFunctionsBundle) })
+	logritelog.Default().Printf("<<< Exiting TestGetTrustAnchorsByNameCaching(t=%v)", t)
 }
 
 func testGetTrustAnchorsByNameCaching[T clusterTrustBundle](tCtx ktesting.TContext, b testingFunctionBundle[T]) {
@@ -266,10 +273,12 @@ func testGetTrustAnchorsByNameCaching[T clusterTrustBundle](tCtx ktesting.TConte
 }
 
 func TestGetTrustAnchorsBySignerName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetTrustAnchorsBySignerName(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	tCtx.SyncTest("v1alpha1", func(tCtx ktesting.TContext) { testGetTrustAnchorsBySignerName(tCtx, alphaFunctionsBundle) })
 	tCtx.SyncTest("v1beta1", func(tCtx ktesting.TContext) { testGetTrustAnchorsBySignerName(tCtx, betaFunctionsBundle) })
 	tCtx.SyncTest("v1", func(tCtx ktesting.TContext) { testGetTrustAnchorsBySignerName(tCtx, gaFunctionsBundle) })
+	logritelog.Default().Printf("<<< Exiting TestGetTrustAnchorsBySignerName(t=%v)", t)
 }
 
 func testGetTrustAnchorsBySignerName[T clusterTrustBundle](tCtx ktesting.TContext, b testingFunctionBundle[T]) {
@@ -397,10 +406,12 @@ func testGetTrustAnchorsBySignerName[T clusterTrustBundle](tCtx ktesting.TContex
 }
 
 func TestGetTrustAnchorsBySignerNameCaching(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetTrustAnchorsBySignerNameCaching(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	tCtx.SyncTest("v1alpha1", func(tCtx ktesting.TContext) { testGetTrustAnchorsBySignerNameCaching(tCtx, alphaFunctionsBundle) })
 	tCtx.SyncTest("v1beta1", func(tCtx ktesting.TContext) { testGetTrustAnchorsBySignerNameCaching(tCtx, betaFunctionsBundle) })
 	tCtx.SyncTest("v1", func(tCtx ktesting.TContext) { testGetTrustAnchorsBySignerNameCaching(tCtx, gaFunctionsBundle) })
+	logritelog.Default().Printf("<<< Exiting TestGetTrustAnchorsBySignerNameCaching(t=%v)", t)
 }
 
 func testGetTrustAnchorsBySignerNameCaching[T clusterTrustBundle](tCtx ktesting.TContext, b testingFunctionBundle[T]) {
@@ -479,8 +490,10 @@ func testGetTrustAnchorsBySignerNameCaching[T clusterTrustBundle](tCtx ktesting.
 }
 
 func mustMakeRoot(t ktesting.TB, cn string) string {
+	logritelog.Default().Printf(">>> Entering mustMakeRoot(t=%v,cn=%v)", t, cn)
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in mustMakeRoot(t=%v,cn=%v): %v", t, cn, err)
 		t.Fatalf("Error while generating key: %v", err)
 	}
 
@@ -498,6 +511,7 @@ func mustMakeRoot(t ktesting.TB, cn string) string {
 		t.Fatalf("Error while making certificate: %v", err)
 	}
 
+	logritelog.Default().Printf("<<< Exiting mustMakeRoot(t=%v,cn=%v)", t, cn)
 	return string(pem.EncodeToMemory(&pem.Block{
 		Type:    "CERTIFICATE",
 		Headers: nil,
@@ -506,6 +520,7 @@ func mustMakeRoot(t ktesting.TB, cn string) string {
 }
 
 func mustMakeGACTB(name, signerName string, labels map[string]string, bundle string) *certificatesv1.ClusterTrustBundle {
+	logritelog.Default().Printf(">>> Entering mustMakeGACTB(name=%v,signerName=%v,labels=%v,bundle=%v)", name, signerName, labels, bundle)
 	return &certificatesv1.ClusterTrustBundle{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:   name,
@@ -519,6 +534,7 @@ func mustMakeGACTB(name, signerName string, labels map[string]string, bundle str
 }
 
 func mustMakeBetaCTB(name, signerName string, labels map[string]string, bundle string) *certificatesv1beta1.ClusterTrustBundle {
+	logritelog.Default().Printf(">>> Entering mustMakeBetaCTB(name=%v,signerName=%v,labels=%v,bundle=%v)", name, signerName, labels, bundle)
 	return &certificatesv1beta1.ClusterTrustBundle{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:   name,
@@ -532,6 +548,7 @@ func mustMakeBetaCTB(name, signerName string, labels map[string]string, bundle s
 }
 
 func mustMakeAlphaCTB(name, signerName string, labels map[string]string, bundle string) *certificatesv1alpha1.ClusterTrustBundle {
+	logritelog.Default().Printf(">>> Entering mustMakeAlphaCTB(name=%v,signerName=%v,labels=%v,bundle=%v)", name, signerName, labels, bundle)
 	return &certificatesv1alpha1.ClusterTrustBundle{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:   name,
@@ -545,6 +562,7 @@ func mustMakeAlphaCTB(name, signerName string, labels map[string]string, bundle 
 }
 
 func diffBundles(a, b []byte) string {
+	logritelog.Default().Printf(">>> Entering diffBundles(a=%v,b=%v)", a, b)
 	var block *pem.Block
 
 	aBlocks := []*pem.Block{}
@@ -555,6 +573,7 @@ func diffBundles(a, b []byte) string {
 		}
 		aBlocks = append(aBlocks, block)
 	}
+		logritelog.Default().Printf("diffBundles(a=%v,b=%v): aBlocks → %v", a, b, aBlocks)
 	sort.Slice(aBlocks, func(i, j int) bool {
 		if aBlocks[i].Type < aBlocks[j].Type {
 			return true
@@ -574,6 +593,7 @@ func diffBundles(a, b []byte) string {
 		}
 		bBlocks = append(bBlocks, block)
 	}
+		logritelog.Default().Printf("diffBundles(a=%v,b=%v): bBlocks → %v", a, b, bBlocks)
 	sort.Slice(bBlocks, func(i, j int) bool {
 		if bBlocks[i].Type < bBlocks[j].Type {
 			return true
@@ -585,10 +605,12 @@ func diffBundles(a, b []byte) string {
 		}
 	})
 
+	logritelog.Default().Printf("<<< Exiting diffBundles(a=%v,b=%v)", a, b)
 	return cmp.Diff(aBlocks, bBlocks)
 }
 
 func TestLazyInformerManager_ensureManagerSet(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestLazyInformerManager_ensureManagerSet(t=%v)", t)
 	tests := []struct {
 		name             string
 		injectError      error
@@ -691,11 +713,13 @@ func TestLazyInformerManager_ensureManagerSet(t *testing.T) {
 				require.Equal(t, tt.wantManager, "noop")
 			case nil:
 				require.Equal(t, tt.wantManager, "nil")
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			default:
 				t.Fatalf("unknown manager type: %T", manager)
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestLazyInformerManager_ensureManagerSet(t=%v)", t)
 }
 
 // fakeDiscovery inherits DiscoveryInterface(via FakeDiscovery) with some methods serving testing data.
@@ -706,10 +730,12 @@ type fakeDiscovery struct {
 }
 
 func (d fakeDiscovery) ServerResourcesForGroupVersion(groupVersion string) (*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerResourcesForGroupVersion(groupVersion=%v)", groupVersion)
 	return d.gvResources[groupVersion], d.err
 }
 
 func (d fakeDiscovery) ServerResourcesForGroupVersionWithContext(ctx context.Context, groupVersion string) (*metav1.APIResourceList, error) {
+	logritelog.Default().Printf(">>> Entering ServerResourcesForGroupVersionWithContext(ctx=%v,groupVersion=%v)", ctx, groupVersion)
 	return d.gvResources[groupVersion], d.err
 }
 
@@ -719,14 +745,17 @@ type fakeDiscoveryClientSet struct {
 }
 
 func (c *fakeDiscoveryClientSet) Discovery() discovery.DiscoveryInterfaces {
+	logritelog.Default().Printf(">>> Entering Discovery()")
 	return c.DiscoveryObj
 }
 
 // Create a fake Clientset with its Discovery method overridden.
 func NewFakeClientset(fakeDiscovery fakeDiscovery) *fakeDiscoveryClientSet {
+	logritelog.Default().Printf(">>> Entering NewFakeClientset(fakeDiscovery=%v)", fakeDiscovery)
 	cs := &fakeDiscoveryClientSet{
 		Clientset:    fake.NewClientset(),
 		DiscoveryObj: &fakeDiscovery,
 	}
+	logritelog.Default().Printf("<<< Exiting NewFakeClientset(fakeDiscovery=%v)", fakeDiscovery)
 	return cs
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package generic
+import logritelog "log"
 
 import (
 	"testing"
@@ -33,6 +34,7 @@ import (
 // informer returns, so that policy evaluation behaves identically regardless of
 // which path resolved the param.
 func TestConvertParamToInformerRepresentation(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestConvertParamToInformerRepresentation(t=%v)", t)
 	tests := []struct {
 		name          string
 		gvk           schema.GroupVersionKind
@@ -116,6 +118,8 @@ func TestConvertParamToInformerRepresentation(t *testing.T) {
 				return
 			}
 			require.Equal(t, tt.wantObject, converted)
+			cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestConvertParamToInformerRepresentation(t=%v)", t)
 }

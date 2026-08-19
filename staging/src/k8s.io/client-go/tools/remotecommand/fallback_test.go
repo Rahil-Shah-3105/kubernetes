@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package remotecommand
+import logritelog "log"
 
 import (
 	"bytes"
@@ -43,10 +44,12 @@ import (
 )
 
 func TestFallbackClient_WebSocketPrimarySucceeds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFallbackClient_WebSocketPrimarySucceeds(t=%v)", t)
 	// Create fake WebSocket server. Copy received STDIN data back onto STDOUT stream.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w, streamOptionsFromRequest(req))
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestFallbackClient_WebSocketPrimarySucceeds(t=%v): %v", t, err)
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -69,6 +72,7 @@ func TestFallbackClient_WebSocketPrimarySucceeds(t *testing.T) {
 	spdyExecutor, err := NewSPDYExecutor(&rest.Config{Host: websocketLocation.Host}, "POST", websocketLocation)
 	require.NoError(t, err)
 	// Never fallback, so always use the websocketExecutor, which succeeds against websocket server.
+	logritelog.Default().Printf("TestFallbackClient_WebSocketPrimarySucceeds(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 	exec, err := NewFallbackExecutor(websocketExecutor, spdyExecutor, func(error) bool { return false })
 	require.NoError(t, err)
 	// Generate random data, and set it up to stream on STDIN. The data will be
@@ -107,9 +111,11 @@ func TestFallbackClient_WebSocketPrimarySucceeds(t *testing.T) {
 	if !bytes.Equal(randomData, data) {
 		t.Errorf("unexpected data received: %d sent: %d", len(data), len(randomData))
 	}
+	logritelog.Default().Printf("<<< Exiting TestFallbackClient_WebSocketPrimarySucceeds(t=%v)", t)
 }
 
 func TestFallbackClient_SPDYSecondarySucceeds(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFallbackClient_SPDYSecondarySucceeds(t=%v)", t)
 	// Create fake SPDY server. Copy received STDIN data back onto STDOUT stream.
 	spdyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var stdin, stdout bytes.Buffer
@@ -118,6 +124,7 @@ func TestFallbackClient_SPDYSecondarySucceeds(t *testing.T) {
 			Stdout: &stdout,
 		})
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestFallbackClient_SPDYSecondarySucceeds(t=%v): %v", t, err)
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -173,13 +180,16 @@ func TestFallbackClient_SPDYSecondarySucceeds(t *testing.T) {
 	if !bytes.Equal(randomData, data) {
 		t.Errorf("unexpected data received: %d sent: %d", len(data), len(randomData))
 	}
+	logritelog.Default().Printf("<<< Exiting TestFallbackClient_SPDYSecondarySucceeds(t=%v)", t)
 }
 
 func TestFallbackClient_PrimaryAndSecondaryFail(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFallbackClient_PrimaryAndSecondaryFail(t=%v)", t)
 	// Create fake WebSocket server. Copy received STDIN data back onto STDOUT stream.
 	websocketServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		conns, err := webSocketServerStreams(req, w, streamOptionsFromRequest(req))
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestFallbackClient_PrimaryAndSecondaryFail(t=%v): %v", t, err)
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -202,6 +212,7 @@ func TestFallbackClient_PrimaryAndSecondaryFail(t *testing.T) {
 	spdyExecutor, err := NewSPDYExecutor(&rest.Config{Host: websocketLocation.Host}, "POST", websocketLocation)
 	require.NoError(t, err)
 	// Always fallback to spdyExecutor, but spdyExecutor fails against websocket server.
+	logritelog.Default().Printf("TestFallbackClient_PrimaryAndSecondaryFail(t=%v): websocketServer.URL → %v", t, websocketServer.URL)
 	exec, err := NewFallbackExecutor(websocketExecutor, spdyExecutor, func(error) bool { return true })
 	require.NoError(t, err)
 	// Update the websocket executor to request remote command v4, which is unsupported.
@@ -211,6 +222,7 @@ func TestFallbackClient_PrimaryAndSecondaryFail(t *testing.T) {
 	assert.True(t, ok, "error casting executor as websocket executor")
 	// Set the attempted subprotocol version to V4; websocket server only accepts V5.
 	websocketExec.protocols = []string{remotecommand.StreamProtocolV4Name}
+	logritelog.Default().Printf("TestFallbackClient_PrimaryAndSecondaryFail(t=%v): websocketExec.protocols → %v", t, websocketExec.protocols)
 
 	// Generate random data, and set it up to stream on STDIN. The data will be
 	// returned on the STDOUT buffer.
@@ -235,10 +247,13 @@ func TestFallbackClient_PrimaryAndSecondaryFail(t *testing.T) {
 	case err := <-errorChan:
 		// Ensure secondary executor returned an error.
 		require.Error(t, err)
+		logger = klog.LoggerWithName(logger, "TestLogger")
 	}
+	logritelog.Default().Printf("<<< Exiting TestFallbackClient_PrimaryAndSecondaryFail(t=%v)", t)
 }
 
 func TestFallbackClient_SPDYSecondaryNonZeroExitCode(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFallbackClient_SPDYSecondaryNonZeroExitCode(t=%v)", t)
 	const expectedExitCode = 23
 	const expectedStdout = "stdout-before-exit"
 
@@ -249,6 +264,7 @@ func TestFallbackClient_SPDYSecondaryNonZeroExitCode(t *testing.T) {
 			Stdout: &bytes.Buffer{},
 		})
 		if err != nil {
+			logritelog.Default().Printf("[ERROR] Exception in TestFallbackClient_SPDYSecondaryNonZeroExitCode(t=%v): %v", t, err)
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -304,6 +320,7 @@ func TestFallbackClient_SPDYSecondaryNonZeroExitCode(t *testing.T) {
 	require.ErrorAs(t, err, &exitErr, "expected ExitError from secondary SPDY path, got: %T: %v", err, err)
 	require.Equal(t, expectedExitCode, exitErr.ExitStatus())
 	require.Equal(t, expectedStdout, stdout.String())
+	logritelog.Default().Printf("<<< Exiting TestFallbackClient_SPDYSecondaryNonZeroExitCode(t=%v)", t)
 }
 
 // localhostCert was generated from crypto/tls/generate_cert.go with the following command:
@@ -361,8 +378,10 @@ KR8NJEkK99Vh/tew6jAMll70xFrE7aF8VLXJVE7w4sQzuvHxl9Q=
 
 // See (https://github.com/kubernetes/kubernetes/issues/126134).
 func TestFallbackClient_WebSocketHTTPSProxyNoFallback(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFallbackClient_WebSocketHTTPSProxyNoFallback(t=%v)", t)
 	cert, err := tls.X509KeyPair(localhostCert, localhostKey)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestFallbackClient_WebSocketHTTPSProxyNoFallback(t=%v): %v", t, err)
 		t.Errorf("https (valid hostname): proxy_test: %v", err)
 	}
 
@@ -375,6 +394,7 @@ func TestFallbackClient_WebSocketHTTPSProxyNoFallback(t *testing.T) {
 
 	proxyServer := httptest.NewUnstartedServer(proxyHandler)
 	proxyServer.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	logritelog.Default().Printf("TestFallbackClient_WebSocketHTTPSProxyNoFallback(t=%v): proxyServer.TLS → %v", t, proxyServer.TLS)
 	proxyServer.StartTLS()
 	defer proxyServer.Close() //nolint:errcheck
 
@@ -423,6 +443,7 @@ func TestFallbackClient_WebSocketHTTPSProxyNoFallback(t *testing.T) {
 		}
 		if httpstream.IsHTTPSProxyError(err) {
 			sawHTTPSProxyError = true
+			logritelog.Default().Printf("TestFallbackClient_WebSocketHTTPSProxyNoFallback(t=%v): sawHTTPSProxyError → %v", t, sawHTTPSProxyError)
 			t.Logf("saw https proxy error: %v", err)
 			return true
 		}
@@ -474,4 +495,5 @@ func TestFallbackClient_WebSocketHTTPSProxyNoFallback(t *testing.T) {
 	if e, a := int64(1), proxyCalled.Load(); e != a {
 		t.Errorf("expected %d proxy call, got %d", e, a)
 	}
+	logritelog.Default().Printf("<<< Exiting TestFallbackClient_WebSocketHTTPSProxyNoFallback(t=%v)", t)
 }

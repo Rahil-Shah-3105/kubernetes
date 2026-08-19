@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"bytes"
@@ -33,6 +34,7 @@ import (
 )
 
 func TestCounter(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCounter(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -197,9 +199,11 @@ func TestCounter(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCounter(t=%v)", t)
 }
 
 func TestCounterVec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCounterVec(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -369,9 +373,11 @@ func TestCounterVec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCounterVec(t=%v)", t)
 }
 
 func TestCounterWithLabelValueAllowList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCounterWithLabelValueAllowList(t=%v)", t)
 	labelAllowValues := map[string]string{
 		"namespace_subsystem_metric_allowlist_test,label_a": "allowed",
 	}
@@ -407,6 +413,7 @@ func TestCounterWithLabelValueAllowList(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.desc, func(t *testing.T) {
 			labelValueAllowLists = map[string]*MetricLabelAllowList{}
+			logritelog.Default().Printf("TestCounterWithLabelValueAllowList(t=%v): labelValueAllowLists → %v", t, labelValueAllowLists)
 
 			registry := newKubeRegistry(apimachineryversion.Info{
 				Major:      "1",
@@ -421,6 +428,7 @@ func TestCounterWithLabelValueAllowList(t *testing.T) {
 			}
 			mfs, err := registry.Gather()
 			require.NoError(t, err, "Gather failed %v", err)
+			sampleInfoLogger = sampleInfoLogger.WithName(name)
 
 			for _, mf := range mfs {
 				if *mf.Name != BuildFQName(opts.Namespace, opts.Subsystem, opts.Name) {
@@ -434,9 +442,11 @@ func TestCounterWithLabelValueAllowList(t *testing.T) {
 						if *l.Name == "label_a" {
 							aValue = *l.Value
 						}
+						logritelog.Default().Printf("TestCounterWithLabelValueAllowList(t=%v): aValue → %v", t, aValue)
 						if *l.Name == "label_b" {
 							bValue = *l.Value
 						}
+						logritelog.Default().Printf("TestCounterWithLabelValueAllowList(t=%v): bValue → %v", t, bValue)
 					}
 					labelValuePair := aValue + " " + bValue
 					expectedValue, ok := test.expectMetricValues[labelValuePair]
@@ -447,9 +457,11 @@ func TestCounterWithLabelValueAllowList(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestCounterWithLabelValueAllowList(t=%v)", t)
 }
 
 func TestCounterWithExemplar(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCounterWithExemplar(t=%v)", t)
 	// Set exemplar.
 	fn := func(offset int) []byte {
 		arr := make([]byte, 16)
@@ -489,6 +501,7 @@ func TestCounterWithExemplar(t *testing.T) {
 	// Gather.
 	mfs, err := registry.Gather()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestCounterWithExemplar(t=%v): %v", t, err)
 		t.Fatalf("Gather failed %v", err)
 	}
 	if len(mfs) != 1 {
@@ -538,6 +551,7 @@ func TestCounterWithExemplar(t *testing.T) {
 			t.Fatalf("Got unexpected label %s", *l.Name)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestCounterWithExemplar(t=%v)", t)
 }
 
 // TestCounterConcurrentWithContextRace reproduces the race condition in Counter.WithContext
@@ -545,6 +559,7 @@ func TestCounterWithExemplar(t *testing.T) {
 // This test simulates the real authentication flow that triggers the race:
 // x509.AuthenticateRequest -> union.AuthenticateRequest -> group.AuthenticateRequest
 func TestCounterConcurrentWithContextRace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestCounterConcurrentWithContextRace(t=%v)", t)
 	opts := &CounterOpts{
 		Namespace: "apiserver",
 		Subsystem: "authentication",
@@ -568,6 +583,7 @@ func TestCounterConcurrentWithContextRace(t *testing.T) {
 
 	// Goroutine 1: Simulate x509 Authenticator calling WithContext
 	// This matches: x509.(*Authenticator).AuthenticateRequest() calling WithContext
+	logritelog.Default().Printf("<<< Exiting TestCounterConcurrentWithContextRace(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -617,40 +633,49 @@ func TestCounterConcurrentWithContextRace(t *testing.T) {
 
 // simulateX509AuthenticateRequestCounter simulates the call path from x509 authenticator
 func simulateX509AuthenticateRequestCounter(c CounterMetric, ctx context.Context, iteration int) {
+	logritelog.Default().Printf(">>> Entering simulateX509AuthenticateRequestCounter(c=%v,ctx=%v,iteration=%v)", c, ctx, iteration)
 	// Simulate the authentication request processing that calls WithContext
 	if cWithCtx, ok := c.(*Counter); ok {
 		cWithCtx.WithContext(ctx)
 	}
+	logritelog.Default().Printf("<<< Exiting simulateX509AuthenticateRequestCounter(c=%v,ctx=%v,iteration=%v)", c, ctx, iteration)
 }
 
 // simulateUnionAuthenticateRequestCounter simulates the call path from union authenticator
 func simulateUnionAuthenticateRequestCounter(c CounterMetric, ctx context.Context, iteration int) {
+	logritelog.Default().Printf(">>> Entering simulateUnionAuthenticateRequestCounter(c=%v,ctx=%v,iteration=%v)", c, ctx, iteration)
 	// Simulate union authentication processing
 	if cWithCtx, ok := c.(*Counter); ok {
 		cWithCtx.WithContext(ctx)
 	}
+	logritelog.Default().Printf("<<< Exiting simulateUnionAuthenticateRequestCounter(c=%v,ctx=%v,iteration=%v)", c, ctx, iteration)
 }
 
 // simulateGroupAuthenticateRequestCounter simulates the call path from group authenticator
 func simulateGroupAuthenticateRequestCounter(c CounterMetric, ctx1, ctx2 context.Context, iteration int) {
+	logritelog.Default().Printf(">>> Entering simulateGroupAuthenticateRequestCounter(c=%v,ctx1=%v,ctx2=%v,iteration=%v)", c, ctx1, ctx2, iteration)
 	// Alternate between contexts to simulate different authentication scenarios
 	ctx := ctx1
 	if iteration%3 == 0 {
 		ctx = ctx2
+		logritelog.Default().Printf("simulateGroupAuthenticateRequestCounter(c=%v,ctx1=%v,ctx2=%v,iteration=%v): ctx → %v", c, ctx1, ctx2, iteration, ctx)
 	}
 
 	if cWithCtx, ok := c.(*Counter); ok {
 		cWithCtx.WithContext(ctx)
 	}
+	logritelog.Default().Printf("<<< Exiting simulateGroupAuthenticateRequestCounter(c=%v,ctx1=%v,ctx2=%v,iteration=%v)", c, ctx1, ctx2, iteration)
 }
 
 // Helper function to create a context with a valid trace span
 func createContextWithSpanCounter(traceID, spanID string) (context.Context, trace.Span) {
+	logritelog.Default().Printf(">>> Entering createContextWithSpanCounter(traceID=%v,spanID=%v)", traceID, spanID)
 	ctx := context.Background()
 
 	// Create a noop tracer and span for testing
 	tracer := tracenoop.NewTracerProvider().Tracer("test")
 	ctx, span := tracer.Start(ctx, "test-span")
 
+	logritelog.Default().Printf("<<< Exiting createContextWithSpanCounter(traceID=%v,spanID=%v)", traceID, spanID)
 	return ctx, span
 }

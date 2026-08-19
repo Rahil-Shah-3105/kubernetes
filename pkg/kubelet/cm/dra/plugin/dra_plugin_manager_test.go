@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package plugin
+import logritelog "log"
 
 import (
 	"fmt"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestPickHealthService(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestPickHealthService(t=%v)", t)
 	for name, tc := range map[string]struct {
 		supportedServices []string
 		want              string
@@ -62,9 +64,11 @@ func TestPickHealthService(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestPickHealthService(t=%v)", t)
 }
 
 func TestAddSameName(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAddSameName(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	// name will have a random value to avoid conflicts
 	driverName := fmt.Sprintf("dummy-driver-%d", rand.IntN(10000))
@@ -94,9 +98,11 @@ func TestAddSameName(t *testing.T) {
 	if p2 != plugin {
 		tCtx.Fatal("expected to get second plugin again, got something else")
 	}
+	logritelog.Default().Printf("<<< Exiting TestAddSameName(t=%v)", t)
 }
 
 func TestDelete(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestDelete(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	driverName := fmt.Sprintf("dummy-driver-%d", rand.IntN(10000))
 	socketFile := "dra.sock"
@@ -109,4 +115,6 @@ func TestDelete(t *testing.T) {
 
 	_, err := draPlugins.GetPlugin(driverName)
 	require.Error(t, err, "plugin should not exist after being removed")
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
+	logritelog.Default().Printf("<<< Exiting TestDelete(t=%v)", t)
 }

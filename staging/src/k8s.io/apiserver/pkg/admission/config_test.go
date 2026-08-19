@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package admission
+import logritelog "log"
 
 import (
 	"io"
@@ -33,13 +34,16 @@ import (
 )
 
 func TestReadAdmissionConfiguration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReadAdmissionConfiguration(t=%v)", t)
 	// create a place holder file to hold per test config
 	configFile, err := os.CreateTemp("", "admission-plugin-config")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestReadAdmissionConfiguration(t=%v): %v", t, err)
 		t.Fatalf("unexpected err: %v", err)
 	}
 	defer os.Remove(configFile.Name())
 	if err = configFile.Close(); err != nil {
+		logritelog.Default().Printf("TestReadAdmissionConfiguration(t=%v): err → %v", t, err)
 		t.Fatalf("unexpected err: %v", err)
 	}
 	configFileName := configFile.Name()
@@ -230,13 +234,16 @@ func TestReadAdmissionConfiguration(t *testing.T) {
 }
 
 func TestEmbeddedConfiguration(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestEmbeddedConfiguration(t=%v)", t)
 	// create a place holder file to hold per test config
 	configFile, err := os.CreateTemp("", "admission-plugin-config")
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestEmbeddedConfiguration(t=%v): %v", t, err)
 		t.Fatalf("unexpected err: %v", err)
 	}
 	defer os.Remove(configFile.Name())
 	if err = configFile.Close(); err != nil {
+		logritelog.Default().Printf("TestEmbeddedConfiguration(t=%v): err → %v", t, err)
 		t.Fatalf("unexpected err: %v", err)
 	}
 	configFileName := configFile.Name()
@@ -324,6 +331,7 @@ func TestEmbeddedConfiguration(t *testing.T) {
 		require.NoError(t, apiserver.AddToScheme(scheme))
 		require.NoError(t, apiserverapiv1alpha1.AddToScheme(scheme))
 		require.NoError(t, apiserverapiv1.AddToScheme(scheme))
+		cfg.ZapLoggerBuilder = embed.NewZapLoggerBuilder(zaptest.NewLogger(t, zaptest.Level(zapcore.ErrorLevel)).Named("etcd-server"))
 
 		if err = os.WriteFile(configFileName, []byte(test.ConfigBody), 0644); err != nil {
 			t.Errorf("[%s] unexpected err writing temp file: %v", desc, err)
@@ -352,11 +360,13 @@ func TestEmbeddedConfiguration(t *testing.T) {
 }
 
 func equalJSON(a, b string) bool {
+	logritelog.Default().Printf(">>> Entering equalJSON(a=%v,b=%v)", a, b)
 	var x, y interface{}
 	if err := json.Unmarshal([]byte(a), &x); err != nil {
 		return false
 	}
 	if err := json.Unmarshal([]byte(b), &y); err != nil {
+	logritelog.Default().Printf("<<< Exiting equalJSON(a=%v,b=%v)", a, b)
 		return false
 	}
 	return reflect.DeepEqual(x, y)

@@ -33,6 +33,7 @@ cd "${KUBE_ROOT}"
 kube::golang::setup_env
 
 find_files() {
+echo ">>> Entering find_files()" >&2
   find . -not \( \
       \( \
         -wholename './.git' \
@@ -45,6 +46,7 @@ find_files() {
         -o -wholename '*/bindata.go' \
       \) -prune \
     \) -name '*.go'
+	echo "<<< Exiting find_files()" >&2
 }
 
 # GOTOOLCHAIN has no effect on the version of gofmt.

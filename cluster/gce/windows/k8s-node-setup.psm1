@@ -88,21 +88,25 @@ function Verify_GceMetadataServerRouteIsPresent {
         -AddressFamily IPv4 `
         -DestinationPrefix ${GCE_METADATA_SERVER}/32 | Out-Null
   } Catch [Microsoft.PowerShell.Cmdletization.Cim.CimJobException] {
+	Write-Host "[ERROR] Exception in Verify_GceMetadataServerRouteIsPresent(): $_.Exception.Message"
     Log-Output -Fatal `
         ("GCE metadata server route is not present as expected.`n" +
          "$(Get-NetRoute -AddressFamily IPv4 | Out-String)")
   }
+Write-Host "[DEBUG] <<< Exiting Verify_GceMetadataServerRouteIsPresent()"
 }
 
 # Checks if the route to the GCE metadata server is present. Returns when the
 # route is NOT present or after a timeout has expired.
 function WaitFor_GceMetadataServerRouteToBeRemoved {
+Write-Host "[DEBUG] >>> Entering WaitFor_GceMetadataServerRouteToBeRemoved()"
   $elapsed = 0
   $timeout = 60
   Log-Output ("Waiting up to ${timeout} seconds for GCE metadata server " +
               "route to be removed")
   while (${elapsed} -lt ${timeout}) {
     Try {
+	Write-Host "[DEBUG] <<< Exiting WaitFor_GceMetadataServerRouteToBeRemoved()"
       Get-NetRoute `
           -ErrorAction "Stop" `
           -AddressFamily IPv4 `
@@ -133,10 +137,12 @@ function Add_GceMetadataServerRoute {
         -DestinationPrefix "${GCE_METADATA_SERVER}/32" `
         -InterfaceIndex ${adapter_index} | Out-Null
   }
+Write-Host "[DEBUG] <<< Exiting Add_GceMetadataServerRoute()"
 }
 
 # Returns a PowerShell object representing the Windows version.
 function Get_WindowsVersion {
+Write-Host "[DEBUG] >>> Entering Get_WindowsVersion()"
   # Unlike checking `[System.Environment]::OSVersion.Version`, this long-winded
   # approach gets the OS revision/patch number correctly
   # (https://superuser.com/a/1160428/652018).
@@ -145,18 +151,22 @@ function Get_WindowsVersion {
   $win_ver | Add-Member -MemberType NoteProperty -Name Minor -Value $(Get-ItemProperty -Path 'Registry::HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion' CurrentMinorVersionNumber).CurrentMinorVersionNumber
   $win_ver | Add-Member -MemberType NoteProperty -Name Build -Value $(Get-ItemProperty -Path 'Registry::HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion' CurrentBuild).CurrentBuild
   $win_ver | Add-Member -MemberType NoteProperty -Name Revision -Value $(Get-ItemProperty -Path 'Registry::HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion' UBR).UBR
+Write-Host "[DEBUG] <<< Exiting Get_WindowsVersion()"
   return $win_ver
 }
 
 # Writes debugging information, such as Windows version and patch info, to the
 # console.
 function Dump-DebugInfoToConsole {
+Write-Host "[DEBUG] >>> Entering Dump-DebugInfoToConsole()"
   Try {
     $version = Get_WindowsVersion | Out-String
     $hotfixes = "$(Get-Hotfix | Out-String)"
     $image = "$(Get-InstanceMetadata 'image' | Out-String)"
     Log-Output "Windows version:`n$version"
     Log-Output "Installed hotfixes:`n$hotfixes"
+	Write-Host "[ERROR] Exception in Dump-DebugInfoToConsole(): $_.Exception.Message"
+	Write-Host "[DEBUG] <<< Exiting Dump-DebugInfoToConsole()"
     Log-Output "GCE Windows image:`n$image"
   } Catch { }
 }
@@ -336,6 +346,7 @@ function Set-PrerequisiteOptions {
       [Net.SecurityProtocolType]::Tls12
 
   Configure-WindowsDefender
+Write-Host "[DEBUG] <<< Exiting Set-PrerequisiteOptions()"
 }
 
 # Creates directories where other functions in this module will read and write
@@ -344,22 +355,26 @@ function Set-PrerequisiteOptions {
 #       C:\var\log is used by kubelet to stored container logs and also
 #       hard-coded in the fluentd/stackdriver config for log collection.
 function Create-Directories {
+Write-Host "[DEBUG] >>> Entering Create-Directories()"
   Log-Output "Creating ${env:K8S_DIR} and its subdirectories."
   ForEach ($dir in ("${env:K8S_DIR}", "${env:NODE_DIR}", "${env:LOGS_DIR}",
     "${env:CNI_DIR}", "${env:CNI_CONFIG_DIR}", "${env:MANIFESTS_DIR}",
     "${env:PKI_DIR}", "${env:LICENSE_DIR}"), "C:\tmp", "C:\var\log") {
     mkdir -Force $dir
   }
+Write-Host "[DEBUG] <<< Exiting Create-Directories()"
 }
 
 # Downloads some external helper scripts needed by other functions in this
 # module.
 function Download-HelperScripts {
+Write-Host "[DEBUG] >>> Entering Download-HelperScripts()"
   if (ShouldWrite-File ${env:K8S_DIR}\hns.psm1) {
     MustDownload-File `
         -OutFile ${env:K8S_DIR}\hns.psm1 `
         -URLs 'https://storage.googleapis.com/gke-release/winnode/config/sdn/master/hns.psm1'
   }
+Write-Host "[DEBUG] <<< Exiting Download-HelperScripts()"
 }
 
 # Downloads the Kubernetes binaries from kube-env's NODE_BINARY_TAR_URL and
@@ -368,6 +383,7 @@ function Download-HelperScripts {
 # Required ${kube_env} keys:
 #   NODE_BINARY_TAR_URL
 function DownloadAndInstall-KubernetesBinaries {
+Write-Host "[DEBUG] >>> Entering DownloadAndInstall-KubernetesBinaries()"
   # Assume that presence of kubelet.exe indicates that the kubernetes binaries
   # were already previously downloaded to this node.
   if (-not (ShouldWrite-File ${env:NODE_DIR}\kubelet.exe)) {
@@ -386,6 +402,7 @@ function DownloadAndInstall-KubernetesBinaries {
   MustDownload-File -Hash $hash -OutFile $tmp_dir\$filename -URLs $urls
 
   tar xzvf $tmp_dir\$filename -C $tmp_dir
+Write-Host "[DEBUG] <<< Exiting DownloadAndInstall-KubernetesBinaries()"
   Move-Item -Force $tmp_dir\kubernetes\node\bin\* ${env:NODE_DIR}\
   Move-Item -Force `
       $tmp_dir\kubernetes\LICENSES ${env:LICENSE_DIR}\LICENSES_kubernetes
@@ -619,6 +636,7 @@ function Write_KubeconfigFromMetadata {
   }
   Set-Content ${env:KUBECONFIG} $kubeconfig
   Log-Output ("kubelet kubeconfig from metadata (non-bootstrap):`n" +
+			Write-Host "[DEBUG] <<< Exiting Write_KubeconfigFromMetadata()"
               "$(Get-Content -Raw ${env:KUBECONFIG})")
 }
 
@@ -630,7 +648,9 @@ function Write_KubeconfigFromMetadata {
 # Required ${kube_env} keys:
 #   KUBERNETES_MASTER_NAME: the apiserver IP address.
 function Create-KubeletKubeconfig {
+Write-Host "[DEBUG] >>> Entering Create-KubeletKubeconfig()"
   Write_BootstrapKubeconfig
+Write-Host "[DEBUG] <<< Exiting Create-KubeletKubeconfig()"
 }
 
 # Creates the kubeconfig user file for applications that communicate with Kubernetes.
@@ -641,6 +661,7 @@ function Create-KubeletKubeconfig {
 #   CA_CERT
 #   KUBERNETES_MASTER_NAME
 function Create-Kubeconfig {
+Write-Host "[DEBUG] >>> Entering Create-Kubeconfig()"
   param (
     [parameter(Mandatory=$true)] [string]$Name,
     [parameter(Mandatory=$true)] [string]$Path,
@@ -655,6 +676,7 @@ function Create-Kubeconfig {
   # In configure-helper.sh kubelet kubeconfig uses certificate-authority while
   # kubeproxy kubeconfig uses certificate-authority-data, ugh. Does it matter?
   # Use just one or the other for consistency?
+Write-Host "[DEBUG] <<< Exiting Create-Kubeconfig()"
   Set-Content $Path `
 'apiVersion: v1
 kind: Config
@@ -690,25 +712,33 @@ current-context: service-account-context'.`
 #   CA_CERT
 #   KUBE_PROXY_TOKEN
 function Create-KubeproxyKubeconfig {
+Write-Host "[DEBUG] >>> Entering Create-KubeproxyKubeconfig()"
   Create-Kubeconfig -Name 'kube-proxy' `
     -Path ${env:KUBEPROXY_KUBECONFIG} `
+	Write-Host "[DEBUG] <<< Exiting Create-KubeproxyKubeconfig()"
     -Token ${kube_env}['KUBE_PROXY_TOKEN']
 }
 
 # Returns the IP alias range configured for this GCE instance.
 function Get_IpAliasRange {
+Write-Host "[DEBUG] >>> Entering Get_IpAliasRange()"
+$__logStart = [DateTime]::Now
   $url = ("http://${GCE_METADATA_SERVER}/computeMetadata/v1/instance/" +
           "network-interfaces/0/ip-aliases/0")
   $client = New-Object Net.WebClient
   $client.Headers.Add('Metadata-Flavor', 'Google')
   return ($client.DownloadString($url)).Trim()
+Write-Host "[INFO] Get_IpAliasRange(): external service call took ([DateTime]::Now - $__logStart).TotalMilliseconds ms"
+Write-Host "[DEBUG] <<< Exiting Get_IpAliasRange()"
 }
 
 # Retrieves the pod CIDR and sets it in $env:POD_CIDR.
 function Set-PodCidr {
+Write-Host "[DEBUG] >>> Entering Set-PodCidr()"
   while($true) {
     $pod_cidr = Get_IpAliasRange
     if (-not $?) {
+	Write-Host "[ERROR] Exception in Set-PodCidr(): $_.Exception.Message"
       Log-Output ${pod_cIDR}
       Log-Output "Retrying Get_IpAliasRange..."
       Start-Sleep -sec 1
@@ -720,6 +750,7 @@ function Set-PodCidr {
   Log-Output "fetched pod CIDR (same as IP alias range): ${pod_cidr}"
   Set_MachineEnvironmentVar "POD_CIDR" ${pod_cidr}
   Set_CurrentShellEnvironmentVar "POD_CIDR" ${pod_cidr}
+Write-Host "[DEBUG] <<< Exiting Set-PodCidr()"
 }
 
 # Adds an initial HNS network on the Windows node which forces the creation of
@@ -733,6 +764,7 @@ function Set-PodCidr {
 #
 # Download-HelperScripts() must have been called first.
 function Add_InitialHnsNetwork {
+Write-Host "[DEBUG] >>> Entering Add_InitialHnsNetwork()"
   $INITIAL_HNS_NETWORK = 'External'
 
   # This comes from
@@ -890,6 +922,7 @@ function Configure-HostNetworkingService {
   Try {
     Get-HNSPolicyList | Remove-HnsPolicyList
   } Catch { }
+Write-Host "[ERROR] Exception in Configure-HostNetworkingService(): $_.Exception.Message"
 
   # Add a route from the management NIC to the pod CIDR.
   #
@@ -903,6 +936,7 @@ function Configure-HostNetworkingService {
   # route, the packet will be routed to the pod subnetwork, and not leave the
   # VM.
   $mgmt_net_adapter = Get_MgmtNetAdapter
+Write-Host "[DEBUG] <<< Exiting Configure-HostNetworkingService()"
   New-NetRoute `
       -ErrorAction Ignore `
       -InterfaceAlias ${mgmt_net_adapter}.ifAlias `
@@ -939,6 +973,7 @@ function Configure-GcePdTools {
     New-Item -path $PsHome\profile.ps1 -type file
   }
 
+Write-Host "[DEBUG] <<< Exiting Configure-GcePdTools()"
   Add-Content $PsHome\profile.ps1 `
   '$modulePath = "K8S_DIR\GetGcePdName.dll"
   Unblock-File $modulePath
@@ -961,6 +996,7 @@ function Configure-HostDnsConf {
   $server_ips = (Get-DnsClientServerAddress `
           -InterfaceAlias ${net_adapter}.Name).ServerAddresses
   $search_list = (Get-DnsClient).ConnectionSpecificSuffixSearchList
+Write-Host "[DEBUG] <<< Exiting Configure-HostDnsConf()"
   $conf = ""
   ForEach ($ip in $server_ips)  {
     $conf = $conf + "nameserver $ip`r`n"
@@ -987,6 +1023,7 @@ function Configure-Kubelet {
   $kubelet_config = Get-InstanceMetadataAttribute 'kubelet-config'
   Set-Content ${env:KUBELET_CONFIG} $kubelet_config
   Log-Output "Kubelet config:`n$(Get-Content -Raw ${env:KUBELET_CONFIG})"
+Write-Host "[DEBUG] <<< Exiting Configure-Kubelet()"
 }
 
 # Sets up the kubelet and kube-proxy arguments and starts them as native
@@ -997,6 +1034,7 @@ function Configure-Kubelet {
 #   KUBEPROXY_ARGS
 #   CLUSTER_IP_RANGE
 function Start-WorkerServices {
+Write-Host "[DEBUG] >>> Entering Start-WorkerServices()"
   # Compute kubelet args
   $kubelet_args_str = ${kube_env}['KUBELET_ARGS']
   $kubelet_args = $kubelet_args_str.Split(" ")
@@ -1044,6 +1082,7 @@ function Start-WorkerServices {
   Log-Output "Final kubeproxy_args: ${kubeproxy_args}"
 
   # TODO(pjh): kubelet is emitting these messages:
+Write-Host "[DEBUG] <<< Exiting Start-WorkerServices()"
   # I1023 23:44:11.761915    2468 kubelet.go:274] Adding pod path:
   # C:\etc\kubernetes
   # I1023 23:44:11.775601    2468 file.go:68] Watching path
@@ -1100,12 +1139,15 @@ function Start-WorkerServices {
 
 # Stop and unregister both kubelet & kube-proxy services.
 function Unregister-WorkerServices {
+Write-Host "[DEBUG] >>> Entering Unregister-WorkerServices()"
   & sc.exe delete kube-proxy
   & sc.exe delete kubelet
+Write-Host "[DEBUG] <<< Exiting Unregister-WorkerServices()"
 }
 
 # Wait for kubelet and kube-proxy to be ready within 10s.
 function WaitFor_KubeletAndKubeProxyReady {
+Write-Host "[DEBUG] >>> Entering WaitFor_KubeletAndKubeProxyReady()"
   $waited = 0
   $timeout = 10
   while (((Get-Service kube-proxy).Status -ne 'Running' -or (Get-Service kubelet).Status -ne 'Running') -and $waited -lt $timeout) {
@@ -1118,12 +1160,14 @@ function WaitFor_KubeletAndKubeProxyReady {
     Log-Output "$(Get-Service kube* | Out-String)"
     Throw ("Timeout while waiting ${timeout} seconds for kubelet and kube-proxy services to start")
   }
+Write-Host "[DEBUG] <<< Exiting WaitFor_KubeletAndKubeProxyReady()"
 }
 
 # Runs 'kubectl get nodes'.
 # Runs additional verification commands to ensure node successfully joined cluster
 # and that it connects to the API Server.
 function Verify-WorkerServices {
+Write-Host "[DEBUG] >>> Entering Verify-WorkerServices()"
   $timeout = 12
   $retries = 0
   $retryDelayInSeconds = 5
@@ -1136,6 +1180,7 @@ function Verify-WorkerServices {
       Start-Sleep $retryDelayInSeconds
   } while (((-Not $nodes_list) -or (-Not $nodes_list.contains((hostname))) -or (-Not $host_status.contains("Ready")))-and ($retries -le $timeout))
 
+Write-Host "[DEBUG] <<< Exiting Verify-WorkerServices()"
   If (-Not $nodes_list){
       Throw ("Node: '$(hostname)' failed to connect to API server")
 
@@ -1173,6 +1218,7 @@ function Configure-Crictl {
     & "${env:NODE_DIR}\crictl.exe" config runtime-endpoint `
         ${env:CONTAINER_RUNTIME_ENDPOINT}
   }
+Write-Host "[DEBUG] <<< Exiting Configure-Crictl()"
 }
 
 # Pulls the infra/pause container image onto the node so that it will be
@@ -1182,10 +1228,12 @@ function Configure-Crictl {
 # node startup steps!
 # Pull-InfraContainer must be called AFTER Verify-WorkerServices.
 function Pull-InfraContainer {
+Write-Host "[DEBUG] >>> Entering Pull-InfraContainer()"
   $name, $label = ${env:INFRA_CONTAINER} -split ':',2
   if (-not ("$(& crictl images)" -match "$name.*$label")) {
     & crictl pull ${env:INFRA_CONTAINER}
     if (!$?) {
+	Write-Host "[WARN] Throwing exception from Pull-InfraContainer()"
       throw "Error running 'crictl pull ${env:INFRA_CONTAINER}'"
     }
   }
@@ -1285,6 +1333,7 @@ function Configure_Containerd_CniNetworking {
   # OutBoundNAT ExceptionList: No SNAT for CIDRs in the list, the same as default GKE non-masquerade destination ranges listed at https://cloud.google.com/kubernetes-engine/docs/how-to/ip-masquerade-agent#default-non-masq-dests
 
   New-Item -Force -ItemType file ${l2bridge_conf} | Out-Null
+Write-Host "[DEBUG] <<< Exiting Configure_Containerd_CniNetworking()"
   Set-Content ${l2bridge_conf} `
 '{
   "cniVersion":  "0.2.0",
@@ -1367,6 +1416,7 @@ function Configure_Containerd_CniNetworking {
 
 # Download and install containerd and CNI binaries into $env:NODE_DIR.
 function Install_Containerd {
+Write-Host "[DEBUG] >>> Entering Install_Containerd()"
   # Assume that presence of containerd.exe indicates that all containerd
   # binaries were already previously downloaded to this node.
   if (-not (ShouldWrite-File ${env:NODE_DIR}\containerd.exe)) {
@@ -1397,25 +1447,39 @@ function Install_Containerd {
 
   # Exclusion for Defender.
   Add-MpPreference -ExclusionProcess "${env:NODE_DIR}\containerd.exe"
+Write-Host "[DEBUG] <<< Exiting Install_Containerd()"
 }
 
 # Lookup the path of containerd config if exists, else returns a default.
 function Get_Containerd_ConfigPath {
+Write-Host "[DEBUG] >>> Entering Get_Containerd_ConfigPath()"
   $service = Get-WMIObject -Class Win32_Service -Filter  "Name='containerd'"
   if (!($service -eq $null) -and
       $service.PathName -match ".*\s--config\s*(\S+).*" -and
       $matches.Count -eq 2) {
     return $matches[1]
   } else {
+Write-Host "[DEBUG] <<< Exiting Get_Containerd_ConfigPath()"
     return 'C:\Program Files\containerd\config.toml'
   }
 }
 
 # Generates the containerd config.toml file.
 function Configure_Containerd {
+Write-Host "[DEBUG] >>> Entering Configure_Containerd()"
   $config_path = Get_Containerd_ConfigPath
   $config_dir = [System.IO.Path]::GetDirectoryName($config_path)
   New-Item $config_dir -ItemType 'directory' -Force | Out-Null
+Write-Host "[DEBUG] Configure_Containerd(): schedule_delay → $schedule_delay"
+Write-Host "[DEBUG] Configure_Containerd(): startup_delay → $startup_delay"
+Write-Host "[DEBUG] Configure_Containerd(): sandbox_image → $sandbox_image"
+Write-Host "[DEBUG] Configure_Containerd(): snapshotter → $snapshotter"
+Write-Host "[DEBUG] Configure_Containerd(): default_runtime_name → $default_runtime_name"
+Write-Host "[DEBUG] Configure_Containerd(): disable_snapshot_annotations → $disable_snapshot_annotations"
+Write-Host "[DEBUG] Configure_Containerd(): discard_unpacked_layers → $discard_unpacked_layers"
+Write-Host "[DEBUG] Configure_Containerd(): bin_dir → $bin_dir"
+Write-Host "[DEBUG] Configure_Containerd(): conf_dir → $conf_dir"
+Write-Host "[DEBUG] <<< Exiting Configure_Containerd()"
   Set-Content ${config_path} @"
 [plugins.scheduler]
   schedule_delay = '0s'
@@ -1437,6 +1501,7 @@ function Configure_Containerd {
 
 # Register if needed and start containerd service.
 function Start_Containerd {
+Write-Host "[DEBUG] >>> Entering Start_Containerd()"
   # Do the registration only if the containerd service does not exist.
   if ((Get-WMIObject -Class Win32_Service -Filter  "Name='containerd'") -eq $null) {
     Log-Output "Creating containerd service"
@@ -1445,6 +1510,7 @@ function Start_Containerd {
 
   Log-Output "Starting containerd service"
   Restart-Service containerd
+Write-Host "[DEBUG] <<< Exiting Start_Containerd()"
 }
 
 # Pigz Resources
@@ -1456,6 +1522,7 @@ $PIGZ_TAR_HASH = '5a6f8f5530acc85ea51797f58c1409e5af6b69e55da243ffc608784cf14fec
 # Install Pigz (https://github.com/madler/pigz) into Windows for improved image
 # extraction performance.
 function Install-Pigz {
+Write-Host "[DEBUG] >>> Entering Install-Pigz()"
   if ("${env:WINDOWS_ENABLE_PIGZ}" -eq "true") {
     if (-not (Test-Path $PIGZ_ROOT)) {
       Log-Output "Installing Pigz $PIGZ_VERSION"
@@ -1464,6 +1531,7 @@ function Install-Pigz {
         -Url $PIGZ_TAR_URL `
         -OutFile "$PIGZ_ROOT\pigz-$PIGZ_VERSION.zip" `
         -Hash $PIGZ_TAR_HASH `
+		Write-Host "[DEBUG] <<< Exiting Install-Pigz()"
         -Algorithm SHA512
       Expand-Archive -Path "$PIGZ_ROOT\pigz-$PIGZ_VERSION.zip" `
         -DestinationPath $PIGZ_ROOT
@@ -1583,9 +1651,11 @@ function Install-LoggingAgent {
 
   DownloadAndInstall-LoggingAgents
   Create-LoggingAgentServices
+Write-Host "[DEBUG] <<< Exiting Install-LoggingAgent()"
 }
 
 function DownloadAndInstall-LoggingAgents {
+Write-Host "[DEBUG] >>> Entering DownloadAndInstall-LoggingAgents()"
   # Install Logging agent if not present
   if (ShouldWrite-File $LOGGINGAGENT_ROOT\td-agent-bit-${LOGGINGAGENT_VERSION}-win64) {
       $install_dir = 'C:\flb-installers'
@@ -1614,9 +1684,11 @@ function DownloadAndInstall-LoggingAgents {
           -Hash $LOGGINGEXPORTER_HASH `
           -Algorithm SHA256
   }
+Write-Host "[DEBUG] <<< Exiting DownloadAndInstall-LoggingAgents()"
 }
 
 function Create-LoggingAgentServices {
+Write-Host "[DEBUG] >>> Entering Create-LoggingAgentServices()"
   cd $LOGGINGAGENT_ROOT
 
   Log-Output "Creating service: ${LOGGINGAGENT_SERVICE}"
@@ -1628,11 +1700,13 @@ function Create-LoggingAgentServices {
   sc.exe create  $LOGGINGEXPORTER_SERVICE  binpath= "${LOGGINGEXPORTER_ROOT}\flb-exporter.exe --kubernetes-separator=_ --stackdriver-resource-model=k8s --enable-pod-label-discovery --logtostderr --winsvc  --pod-label-dot-replacement=_"
   sc.exe failure $LOGGINGEXPORTER_SERVICE reset= 30 actions= restart/5000
   Write-VerboseServiceInfoToConsole -Service $LOGGINGEXPORTER_SERVICE
+Write-Host "[DEBUG] <<< Exiting Create-LoggingAgentServices()"
 }
 
 # Writes the logging configuration file for Logging agent. Restart-LoggingAgent
 # should then be called to pick up the new configuration.
 function Configure-LoggingAgent {
+Write-Host "[DEBUG] >>> Entering Configure-LoggingAgent()"
   if (IsStackdriverAgentInstalled) {
       Configure-StackdriverAgent
       return
@@ -1649,6 +1723,7 @@ function Configure-LoggingAgent {
   New-Item -Type Directory -Path "/var/run/google-fluentbit/pos-files/" -Force | Out-Null
 
   Log-Output "Wrote logging config to $fluentbit_parser_file"
+Write-Host "[DEBUG] <<< Exiting Configure-LoggingAgent()"
 }
 
 # Fluentbit main config file
@@ -1900,6 +1975,7 @@ $STACKDRIVER_ROOT = 'C:\Program Files (x86)\Stackdriver'
 # StackdriverLogging sometimes is unstoppable, so this function works around it
 # by killing the processes.
 function Restart-StackdriverAgent {
+Write-Host "[DEBUG] >>> Entering Restart-StackdriverAgent()"
   Stop-Service -NoWait -ErrorAction Ignore StackdriverLogging
 
   # Wait (if necessary) for service to stop.
@@ -1935,17 +2011,21 @@ function Restart-StackdriverAgent {
   }
 
   Start-Service StackdriverLogging
+Write-Host "[DEBUG] <<< Exiting Restart-StackdriverAgent()"
 }
 
 # Check whether the logging agent is installed by whether it's registered as service
 function IsStackdriverAgentInstalled {
+Write-Host "[DEBUG] >>> Entering IsStackdriverAgentInstalled()"
   $stackdriver_status = (Get-Service StackdriverLogging -ErrorAction Ignore).Status
+Write-Host "[DEBUG] <<< Exiting IsStackdriverAgentInstalled()"
   return -not [string]::IsNullOrEmpty($stackdriver_status)
 }
 
 # Writes the logging configuration file for Stackdriver. Restart-LoggingAgent
 # should then be called to pick up the new configuration.
 function Configure-StackdriverAgent {
+Write-Host "[DEBUG] >>> Entering Configure-StackdriverAgent()"
   $fluentd_config_dir = "$STACKDRIVER_ROOT\LoggingAgent\config.d"
   $fluentd_config_file = "$fluentd_config_dir\k8s_containers.conf"
 
@@ -1963,6 +2043,7 @@ function Configure-StackdriverAgent {
   # resumed.
   sc.exe failure StackdriverLogging reset= 0 actions= restart/1000/restart/10000
   Write-VerboseServiceInfoToConsole -Service 'StackdriverLogging'
+Write-Host "[DEBUG] <<< Exiting Configure-StackdriverAgent()"
 }
 
 # The NODE_NAME placeholder must be replaced with the node's name (hostname).
@@ -2151,6 +2232,7 @@ $FLUENTD_CONFIG = @'
 
 # Downloads the out-of-tree kubelet image credential provider binaries.
 function DownloadAndInstall-AuthProviderGcpBinary {
+Write-Host "[DEBUG] >>> Entering DownloadAndInstall-AuthProviderGcpBinary()"
   if ("${env:ENABLE_AUTH_PROVIDER_GCP}" -eq "true") {
     $filename = 'auth-provider-gcp.exe'
     if (ShouldWrite-File ${env:AUTH_PROVIDER_GCP_WINDOWS_BIN_DIR}\$filename) {
@@ -2165,13 +2247,16 @@ function DownloadAndInstall-AuthProviderGcpBinary {
       Log-Output "Skipping auth provider gcp binaries installation, auth-provider-gcp.exe file already exists."
     }
   }
+Write-Host "[DEBUG] <<< Exiting DownloadAndInstall-AuthProviderGcpBinary()"
 }
 
 # Creates config file for the out-of-tree kubelet image credential provider.
 function Create-AuthProviderGcpConfig {
+Write-Host "[DEBUG] >>> Entering Create-AuthProviderGcpConfig()"
   if ("${env:ENABLE_AUTH_PROVIDER_GCP}" -eq "true") {
     if (ShouldWrite-File ${env:AUTH_PROVIDER_GCP_WINDOWS_CONF_FILE}) {
       Log-Output "Creating auth provider gcp config file"
+	Write-Host "[DEBUG] <<< Exiting Create-AuthProviderGcpConfig()"
       Set-Content ${env:AUTH_PROVIDER_GCP_WINDOWS_CONF_FILE} @'
 kind: CredentialProviderConfig
 apiVersion: kubelet.config.k8s.io/v1

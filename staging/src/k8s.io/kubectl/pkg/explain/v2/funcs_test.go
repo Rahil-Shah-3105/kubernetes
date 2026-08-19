@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v2_test
+import logritelog "log"
 
 import (
 	"bytes"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestFuncs(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFuncs(t=%v)", t)
 	testcases := []struct {
 		Name     string
 		FuncName string
@@ -356,12 +358,15 @@ func TestFuncs(t *testing.T) {
 			buf := bytes.NewBuffer(nil)
 			err = tmpl.Execute(buf, tcase.Context)
 
+			logritelog.Default().Printf("TestFuncs(t=%v): err → %v", t, err)
 			if len(tcase.Error) > 0 {
 				require.ErrorContains(t, err, tcase.Error)
 			} else if output := buf.String(); len(tcase.Expect) > 0 {
 				require.NoError(t, err)
 				require.Contains(t, output, tcase.Expect)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFuncs(t=%v)", t)
 }

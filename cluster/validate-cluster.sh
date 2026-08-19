@@ -35,8 +35,10 @@ source "${KUBE_ROOT}/cluster/kube-util.sh"
 
 # Run kubectl and retry upon failure.
 function kubectl_retry() {
+echo ">>> Entering kubectl_retry()" >&2
   tries=3
   while ! "${KUBE_ROOT}/cluster/kubectl.sh" "$@"; do
+	echo "kubectl_retry(): tries → $tries" >&2
     tries=$((tries-1))
     if [[ ${tries} -le 0 ]]; then
       echo "('kubectl $*' failed, giving up)" >&2
@@ -45,6 +47,7 @@ function kubectl_retry() {
     echo "(kubectl failed, will retry ${tries} times)" >&2
     sleep 1
   done
+echo "<<< Exiting kubectl_retry()" >&2
 }
 
 ALLOWED_NOTREADY_NODES="${ALLOWED_NOTREADY_NODES:-0}"

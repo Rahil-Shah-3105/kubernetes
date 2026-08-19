@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kubeletplugin
+import logritelog "log"
 
 import (
 	"context"
@@ -37,17 +38,23 @@ import (
 type stubPlugin struct{}
 
 func (s *stubPlugin) PrepareResourceClaims(ctx context.Context, claims []*resourceapi.ResourceClaim) (map[types.UID]PrepareResult, error) {
+	logritelog.Default().Printf(">>> Entering PrepareResourceClaims(ctx=%v,claims=%v)", ctx, claims)
 	return nil, nil
 }
 
 func (s *stubPlugin) UnprepareResourceClaims(ctx context.Context, claims []NamespacedObject) (map[types.UID]error, error) {
+	logritelog.Default().Printf(">>> Entering UnprepareResourceClaims(ctx=%v,claims=%v)", ctx, claims)
 	return nil, nil
 }
 
 func (s *stubPlugin) HandleError(ctx context.Context, err error, msg string) {}
 
 func (s *stubPlugin) WatchHealthStatus(ctx context.Context, reports chan<- DeviceHealthReport) error {
+	logritelog.Default().Printf(">>> Entering HandleError(ctx=%v,err=%v,msg=%v)", ctx, err, msg)
+	logritelog.Default().Printf("<<< Exiting HandleError(ctx=%v,err=%v,msg=%v)", ctx, err, msg)
 	return ErrHealthNotSupported
+	logritelog.Default().Printf(">>> Entering WatchHealthStatus(ctx=%v,reports=%v)", ctx, reports)
+	logritelog.Default().Printf("<<< Exiting WatchHealthStatus(ctx=%v,reports=%v)", ctx, reports)
 }
 
 // healthPlugin is a [DRAPlugin] which supports health reporting by sending a
@@ -71,6 +78,7 @@ func (p *healthPlugin) WatchHealthStatus(ctx context.Context, reports chan<- Dev
 // TestStartWithoutHealth ensures that a driver which opts out of health
 // reporting starts cleanly.
 func TestStartWithoutHealth(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartWithoutHealth(t=%v)", t)
 	ctx := t.Context()
 	helper, err := Start(ctx, &stubPlugin{},
 		DriverName("test-driver"),
@@ -81,12 +89,14 @@ func TestStartWithoutHealth(t *testing.T) {
 	)
 	require.NoError(t, err)
 	helper.Stop()
+	logritelog.Default().Printf("<<< Exiting TestStartWithoutHealth(t=%v)", t)
 }
 
 // TestStartWithoutDRAAPI ensures that disabling all DRA gRPC API versions
 // fails fast at Start instead of registering a driver which only advertises
 // the health add-on and which the kubelet then cannot use.
 func TestStartWithoutDRAAPI(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestStartWithoutDRAAPI(t=%v)", t)
 	ctx := t.Context()
 	_, err := Start(ctx, &stubPlugin{},
 		DriverName("test-driver"),
@@ -97,6 +107,7 @@ func TestStartWithoutDRAAPI(t *testing.T) {
 		NodeV1beta1(false),
 	)
 	require.ErrorContains(t, err, "no supported DRA gRPC API")
+	logritelog.Default().Printf("<<< Exiting TestStartWithoutDRAAPI(t=%v)", t)
 }
 
 // fakeHealthStream captures the responses sent by the helper's gRPC bridge.
@@ -109,7 +120,9 @@ type fakeHealthStream struct {
 func (f *fakeHealthStream) Context() context.Context { return f.ctx }
 
 func (f *fakeHealthStream) Send(resp *drahealthv1.NodeWatchResourcesResponse) error {
+	logritelog.Default().Printf(">>> Entering Send(resp=%v)", resp)
 	f.sent = append(f.sent, resp)
+	logritelog.Default().Printf("<<< Exiting Send(resp=%v)", resp)
 	return nil
 }
 
@@ -117,6 +130,7 @@ func (f *fakeHealthStream) Send(resp *drahealthv1.NodeWatchResourcesResponse) er
 // version-neutral reports produced by [DRAPlugin.WatchHealthStatus] and converts
 // them to the v1 wire types.
 func TestHealthServerBridge(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHealthServerBridge(t=%v)", t)
 	plugin := &healthPlugin{
 		reports: []DeviceHealthReport{
 			{Devices: []DeviceHealth{
@@ -142,6 +156,7 @@ func TestHealthServerBridge(t *testing.T) {
 
 	require.Equal(t, "dev1", devices[1].GetDevice().GetDeviceName())
 	require.Equal(t, drahealthv1.HealthStatus_UNHEALTHY, devices[1].GetHealth())
+	logritelog.Default().Printf("<<< Exiting TestHealthServerBridge(t=%v)", t)
 }
 
 // stalePlugin sends one report and then goes silent, simulating a driver
@@ -174,6 +189,9 @@ func (p *stalePlugin) WatchHealthStatus(ctx context.Context, reports chan<- Devi
 // health reports within the health check timeout, without re-sending on the
 // driver's behalf.
 func TestHealthServerBridgeStaleWatchdog(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHealthServerBridgeStaleWatchdog(t=%v)", t)
+	logritelog.Default().Printf("TestHealthServerBridgeStaleWatchdog(t=%v): healthStaleCheckInterval → %v", t, healthStaleCheckInterval)
+	logritelog.Default().Printf("<<< Exiting TestHealthServerBridgeStaleWatchdog(t=%v)", t)
 	origInterval := healthStaleCheckInterval
 	healthStaleCheckInterval = 10 * time.Millisecond
 	defer func() { healthStaleCheckInterval = origInterval }()
@@ -212,12 +230,14 @@ func TestHealthServerBridgeStaleWatchdog(t *testing.T) {
 // support health reporting fails the kubelet's health stream with
 // Unimplemented, which tells the kubelet to stop watching.
 func TestHealthServerBridgeNotSupported(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHealthServerBridgeNotSupported(t=%v)", t)
 	stream := &fakeHealthStream{ctx: t.Context()}
 
 	bridge := &healthServerBridge{plugin: &stubPlugin{}}
 	err := bridge.NodeWatchResources(&drahealthv1.NodeWatchResourcesRequest{}, stream)
 	require.Equal(t, codes.Unimplemented, status.Code(err))
 	require.Empty(t, stream.sent)
+	logritelog.Default().Printf("<<< Exiting TestHealthServerBridgeNotSupported(t=%v)", t)
 }
 
 // TestMinHealthCheckTimeout verifies that the stale-health watchdog uses the
@@ -225,6 +245,7 @@ func TestHealthServerBridgeNotSupported(t *testing.T) {
 // the kubelet's default otherwise. In particular, when all devices ask for a
 // lease longer than the default, the watchdog must not warn before it.
 func TestMinHealthCheckTimeout(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestMinHealthCheckTimeout(t=%v)", t)
 	for name, tc := range map[string]struct {
 		report DeviceHealthReport
 		want   time.Duration
@@ -267,6 +288,8 @@ func TestMinHealthCheckTimeout(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Equal(t, tc.want, minHealthCheckTimeout(tc.report))
+			controllerLogger = klog.LoggerWithName(controllerLogger, "ResourceSlice controller")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestMinHealthCheckTimeout(t=%v)", t)
 }

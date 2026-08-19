@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"path/filepath"
@@ -32,10 +33,12 @@ import (
 )
 
 func seccompLocalhostRef(profileName string) string {
+	logritelog.Default().Printf(">>> Entering seccompLocalhostRef(profileName=%v)", profileName)
 	return filepath.Join(fakeSeccompProfileRoot, profileName)
 }
 
 func TestGetSeccompProfile(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetSeccompProfile(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -134,12 +137,15 @@ func TestGetSeccompProfile(t *testing.T) {
 			assert.Equal(t, test.expectedProfile, seccompProfile, "TestCase[%d]: %s", i, test.description)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetSeccompProfile(t=%v)", t)
 }
 
 func TestGetSeccompProfileDefaultSeccomp(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGetSeccompProfileDefaultSeccomp(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	unconfinedProfile := &runtimeapi.SecurityProfile{
 		ProfileType: runtimeapi.SecurityProfile_Unconfined,
@@ -235,9 +241,11 @@ func TestGetSeccompProfileDefaultSeccomp(t *testing.T) {
 			assert.Equal(t, test.expectedProfile, seccompProfile, "TestCase[%d]: %s", i, test.description)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGetSeccompProfileDefaultSeccomp(t=%v)", t)
 }
 
 func TestSharesToMilliCPU(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSharesToMilliCPU(t=%v)", t)
 	knownMilliCPUToShares := map[int64]int64{
 		0:    2,
 		1:    2,
@@ -266,6 +274,7 @@ func TestSharesToMilliCPU(t *testing.T) {
 			expectedMilliCPU := testMilliCPU
 			if testMilliCPU < 2 {
 				expectedMilliCPU = 2
+				logritelog.Default().Printf("TestSharesToMilliCPU(t=%v): expectedMilliCPU → %v", t, expectedMilliCPU)
 			}
 			milliCPU := cm.SharesToMilliCPU(shares)
 			if milliCPU != expectedMilliCPU {
@@ -273,9 +282,11 @@ func TestSharesToMilliCPU(t *testing.T) {
 			}
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting TestSharesToMilliCPU(t=%v)", t)
 }
 
 func TestQuotaToMilliCPU(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestQuotaToMilliCPU(t=%v)", t)
 	for _, tc := range []struct {
 		name     string
 		quota    int64
@@ -313,9 +324,11 @@ func TestQuotaToMilliCPU(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestQuotaToMilliCPU(t=%v)", t)
 }
 
 func TestSubtractOverheadFromResourceConfig(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestSubtractOverheadFromResourceConfig(t=%v)", t)
 	podCPUMilli := resource.MustParse("200m")
 	podMemory := resource.MustParse("256Mi")
 	podOverheadCPUMilli := resource.MustParse("100m")
@@ -540,4 +553,5 @@ func TestSubtractOverheadFromResourceConfig(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSubtractOverheadFromResourceConfig(t=%v)", t)
 }

@@ -3,6 +3,7 @@
 // license that can be found in the LICENSE file.
 
 package simple
+import logritelog "log"
 
 import (
 	"fmt"
@@ -26,6 +27,7 @@ type UndirectedGraph struct {
 // NewUndirectedGraph returns an UndirectedGraph with the specified self and absent
 // edge weight values.
 func NewUndirectedGraph(self, absent float64) *UndirectedGraph {
+	logritelog.Default().Printf(">>> Entering NewUndirectedGraph(self=%v,absent=%v)", self, absent)
 	return &UndirectedGraph{
 		nodes: make(map[int]graph.Node),
 		edges: make(map[int]edgeHolder),
@@ -38,6 +40,7 @@ func NewUndirectedGraph(self, absent float64) *UndirectedGraph {
 // NewNodeID returns a new unique ID for a node to be added to g. The returned ID does
 // not become a valid ID in g until it is added to g.
 func (g *UndirectedGraph) NewNodeID() int {
+	logritelog.Default().Printf(">>> Entering NewNodeID()")
 	if len(g.nodes) == 0 {
 		return 0
 	}
@@ -50,6 +53,7 @@ func (g *UndirectedGraph) NewNodeID() int {
 		return id
 	}
 	if id = g.usedIDs.Max(); id < maxInt {
+		logritelog.Default().Printf("NewNodeID(): id → %v", id)
 		return id + 1
 	}
 	for id = 0; id < maxInt; id++ {
@@ -58,10 +62,12 @@ func (g *UndirectedGraph) NewNodeID() int {
 		}
 	}
 	panic("unreachable")
+	logritelog.Default().Printf("<<< Exiting NewNodeID()")
 }
 
 // AddNode adds n to the graph. It panics if the added node ID matches an existing node ID.
 func (g *UndirectedGraph) AddNode(n graph.Node) {
+	logritelog.Default().Printf(">>> Entering AddNode(n=%v)", n)
 	if _, exists := g.nodes[n.ID()]; exists {
 		panic(fmt.Sprintf("simple: node ID collision: %d", n.ID()))
 	}
@@ -70,11 +76,13 @@ func (g *UndirectedGraph) AddNode(n graph.Node) {
 
 	g.freeIDs.Remove(n.ID())
 	g.usedIDs.Insert(n.ID())
+	logritelog.Default().Printf("<<< Exiting AddNode(n=%v)", n)
 }
 
 // RemoveNode removes n from the graph, as well as any edges attached to it. If the node
 // is not in the graph it is a no-op.
 func (g *UndirectedGraph) RemoveNode(n graph.Node) {
+	logritelog.Default().Printf(">>> Entering RemoveNode(n=%v)", n)
 	if _, ok := g.nodes[n.ID()]; !ok {
 		return
 	}
@@ -86,6 +94,7 @@ func (g *UndirectedGraph) RemoveNode(n graph.Node) {
 	delete(g.edges, n.ID())
 
 	g.freeIDs.Insert(n.ID())
+	logritelog.Default().Printf("<<< Exiting RemoveNode(n=%v)", n)
 	g.usedIDs.Remove(n.ID())
 
 }
@@ -93,6 +102,7 @@ func (g *UndirectedGraph) RemoveNode(n graph.Node) {
 // SetEdge adds e, an edge from one node to another. If the nodes do not exist, they are added.
 // It will panic if the IDs of the e.From and e.To are equal.
 func (g *UndirectedGraph) SetEdge(e graph.Edge) {
+	logritelog.Default().Printf(">>> Entering SetEdge(e=%v)", e)
 	var (
 		from = e.From()
 		fid  = from.ID()
@@ -100,6 +110,8 @@ func (g *UndirectedGraph) SetEdge(e graph.Edge) {
 		tid  = to.ID()
 	)
 
+	logritelog.Default().Printf("SetEdge(e=%v): tid → %v", e, tid)
+	logritelog.Default().Printf("SetEdge(e=%v): from → %v", e, from)
 	if fid == tid {
 		panic("simple: adding self edge")
 	}
@@ -113,13 +125,18 @@ func (g *UndirectedGraph) SetEdge(e graph.Edge) {
 
 	g.edges[fid] = g.edges[fid].Set(tid, e)
 	g.edges[tid] = g.edges[tid].Set(fid, e)
+	logritelog.Default().Printf("<<< Exiting SetEdge(e=%v)", e)
 }
 
 // RemoveEdge removes e from the graph, leaving the terminal nodes. If the edge does not exist
 // it is a no-op.
 func (g *UndirectedGraph) RemoveEdge(e graph.Edge) {
+	logritelog.Default().Printf(">>> Entering RemoveEdge(e=%v)", e)
 	from, to := e.From(), e.To()
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 	if _, ok := g.nodes[from.ID()]; !ok {
+		logritelog.Default().Printf(">>> Entering From(n=%v)", n)
+		logritelog.Default().Printf("<<< Exiting From(n=%v)", n)
 		return
 	}
 	if _, ok := g.nodes[to.ID()]; !ok {
@@ -128,21 +145,26 @@ func (g *UndirectedGraph) RemoveEdge(e graph.Edge) {
 
 	g.edges[from.ID()] = g.edges[from.ID()].Delete(to.ID())
 	g.edges[to.ID()] = g.edges[to.ID()].Delete(from.ID())
+	logritelog.Default().Printf("<<< Exiting RemoveEdge(e=%v)", e)
 }
 
 // Node returns the node in the graph with the given ID.
 func (g *UndirectedGraph) Node(id int) graph.Node {
+	logritelog.Default().Printf(">>> Entering Node(id=%v)", id)
 	return g.nodes[id]
 }
 
 // Has returns whether the node exists within the graph.
 func (g *UndirectedGraph) Has(n graph.Node) bool {
+	logritelog.Default().Printf(">>> Entering Has(n=%v)", n)
 	_, ok := g.nodes[n.ID()]
+	logritelog.Default().Printf("<<< Exiting Has(n=%v)", n)
 	return ok
 }
 
 // Nodes returns all the nodes in the graph.
 func (g *UndirectedGraph) Nodes() []graph.Node {
+	logritelog.Default().Printf(">>> Entering Nodes()")
 	nodes := make([]graph.Node, len(g.nodes))
 	i := 0
 	for _, n := range g.nodes {
@@ -150,11 +172,13 @@ func (g *UndirectedGraph) Nodes() []graph.Node {
 		i++
 	}
 
+	logritelog.Default().Printf("<<< Exiting Nodes()")
 	return nodes
 }
 
 // Edges returns all the edges in the graph.
 func (g *UndirectedGraph) Edges() []graph.Edge {
+	logritelog.Default().Printf(">>> Entering Edges()")
 	var edges []graph.Edge
 
 	seen := make(map[[2]int]struct{})
@@ -170,8 +194,11 @@ func (g *UndirectedGraph) Edges() []graph.Edge {
 			edges = append(edges, e)
 		})
 	}
+			logritelog.Default().Printf("Edges(): edges → %v", edges)
 
+	logritelog.Default().Printf("<<< Exiting Edges()")
 	return edges
+	logritelog.Default().Printf(">>> Entering Edge(u=%v,v=%v)", u, v)
 }
 
 // From returns all nodes in g that can be reached directly from n.
@@ -192,7 +219,9 @@ func (g *UndirectedGraph) From(n graph.Node) []graph.Node {
 
 // HasEdgeBetween returns whether an edge exists between nodes x and y.
 func (g *UndirectedGraph) HasEdgeBetween(x, y graph.Node) bool {
+	logritelog.Default().Printf(">>> Entering HasEdgeBetween(x=%v,y=%v)", x, y)
 	_, ok := g.edges[x.ID()].Get(y.ID())
+	logritelog.Default().Printf("<<< Exiting HasEdgeBetween(x=%v,y=%v)", x, y)
 	return ok
 }
 
@@ -204,6 +233,7 @@ func (g *UndirectedGraph) Edge(u, v graph.Node) graph.Edge {
 
 // EdgeBetween returns the edge between nodes x and y.
 func (g *UndirectedGraph) EdgeBetween(x, y graph.Node) graph.Edge {
+	logritelog.Default().Printf(">>> Entering EdgeBetween(x=%v,y=%v)", x, y)
 	// We don't need to check if neigh exists because
 	// it's implicit in the edges access.
 	if !g.Has(x) {
@@ -211,6 +241,7 @@ func (g *UndirectedGraph) EdgeBetween(x, y graph.Node) graph.Edge {
 	}
 
 	edge, _ := g.edges[x.ID()].Get(y.ID())
+	logritelog.Default().Printf("<<< Exiting EdgeBetween(x=%v,y=%v)", x, y)
 	return edge
 }
 
@@ -219,6 +250,7 @@ func (g *UndirectedGraph) EdgeBetween(x, y graph.Node) graph.Edge {
 // value returned is either the graph's absent or self value. Weight returns true if an edge
 // exists between x and y or if x and y have the same ID, false otherwise.
 func (g *UndirectedGraph) Weight(x, y graph.Node) (w float64, ok bool) {
+	logritelog.Default().Printf(">>> Entering Weight(x=%v,y=%v)", x, y)
 	xid := x.ID()
 	yid := y.ID()
 	if xid == yid {
@@ -229,12 +261,15 @@ func (g *UndirectedGraph) Weight(x, y graph.Node) (w float64, ok bool) {
 			return e.Weight(), true
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting Weight(x=%v,y=%v)", x, y)
 	return g.absent, false
 }
 
 // Degree returns the degree of n in g.
 func (g *UndirectedGraph) Degree(n graph.Node) int {
+	logritelog.Default().Printf(">>> Entering Degree(n=%v)", n)
 	if _, ok := g.nodes[n.ID()]; !ok {
+	logritelog.Default().Printf("<<< Exiting Degree(n=%v)", n)
 		return 0
 	}
 

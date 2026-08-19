@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package register
+import logritelog "log"
 
 import (
 	"bytes"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestJSONFlag(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestJSONFlag(t=%v)", t)
 	c := logsapi.NewLoggingConfiguration()
 	fs := pflag.NewFlagSet("addflagstest", pflag.ContinueOnError)
 	output := bytes.Buffer{}
@@ -41,9 +43,11 @@ func TestJSONFlag(t *testing.T) {
 	if !assert.Contains(t, output.String(), wantSubstring) {
 		t.Errorf("JSON logging format flag is not available. expect to contain %q, got %q", wantSubstring, output.String())
 	}
+	logritelog.Default().Printf("<<< Exiting TestJSONFlag(t=%v)", t)
 }
 
 func TestJSONFormatRegister(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestJSONFormatRegister(t=%v)", t)
 	config := logsapi.NewLoggingConfiguration()
 	klogr := klog.Background()
 	defaultGate := featuregate.NewFeatureGate()
@@ -73,6 +77,7 @@ func TestJSONFormatRegister(t *testing.T) {
 			want: func() *logsapi.LoggingConfiguration {
 				c := config.DeepCopy()
 				c.Format = logsapi.JSONLogFormat
+				logritelog.Default().Printf("TestJSONFormatRegister(t=%v): c.Format → %v", t, c.Format)
 				return c
 			}(),
 		},
@@ -156,6 +161,7 @@ func TestJSONFormatRegister(t *testing.T) {
 			mutable := featureGate.DeepCopy()
 			err := mutable.SetFromMap(map[string]bool{string(logsapi.ContextualLogging): tc.contextualLogging})
 			require.NoError(t, err)
+			sampleInfoLogger = sampleInfoLogger.WithName(name)
 			featureGate = mutable
 			defer func() {
 				if err := logsapi.ResetForTest(featureGate); err != nil {
@@ -177,4 +183,5 @@ func TestJSONFormatRegister(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestJSONFormatRegister(t=%v)", t)
 }

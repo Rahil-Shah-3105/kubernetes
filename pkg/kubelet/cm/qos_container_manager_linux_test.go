@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package cm
+import logritelog "log"
 
 import (
 	"context"
@@ -43,6 +44,7 @@ import (
 )
 
 func activeTestPods() []*v1.Pod {
+	logritelog.Default().Printf(">>> Entering activeTestPods()")
 	return []*v1.Pod{
 		{
 			ObjectMeta: metav1.ObjectMeta{
@@ -119,14 +121,17 @@ func activeTestPods() []*v1.Pod {
 }
 
 func createTestQOSContainerManager(logger klog.Logger) (*qosContainerManagerImpl, error) {
+	logritelog.Default().Printf(">>> Entering createTestQOSContainerManager(logger=%v)", logger)
 	subsystems, err := GetCgroupSubsystems()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in createTestQOSContainerManager(logger=%v): %v", logger, err)
 		return nil, fmt.Errorf("failed to get mounted cgroup subsystems: %v", err)
 	}
 
 	cgroupRoot := ParseCgroupfsToCgroupName("/")
 	cgroupRoot = NewCgroupName(cgroupRoot, defaultNodeAllocatableCgroupName)
 
+	logritelog.Default().Printf("createTestQOSContainerManager(logger=%v): cgroupRoot → %v", logger, cgroupRoot)
 	qosContainerManager := &qosContainerManagerImpl{
 		subsystems:              subsystems,
 		cgroupManager:           NewCgroupManager(logger, subsystems, "cgroupfs"),
@@ -136,11 +141,14 @@ func createTestQOSContainerManager(logger klog.Logger) (*qosContainerManagerImpl
 	}
 
 	qosContainerManager.activePods = activeTestPods
+	logritelog.Default().Printf("createTestQOSContainerManager(logger=%v): qosContainerManager.activePods → %v", logger, qosContainerManager.activePods)
 
+	logritelog.Default().Printf("<<< Exiting createTestQOSContainerManager(logger=%v)", logger)
 	return qosContainerManager, nil
 }
 
 func TestQoSContainerCgroup(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestQoSContainerCgroup(t=%v)", t)
 	burstableMin := resource.MustParse("384Mi")
 	guaranteedMin := resource.MustParse("128Mi")
 
@@ -372,8 +380,10 @@ func TestQoSContainerCgroup(t *testing.T) {
 			logger, _ := ktesting.NewTestContext(t)
 			m, err := createTestQOSContainerManager(logger)
 			require.NoError(t, err)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 			// Set memory reservation policy to TieredReservation to enable memory.min
 			m.memoryReservationPolicy = kubeletconfig.TieredReservationMemoryReservationPolicy
+			logritelog.Default().Printf("TestQoSContainerCgroup(t=%v): m.memoryReservationPolicy → %v", t, m.memoryReservationPolicy)
 			m.activePods = func() []*v1.Pod { return tc.pods }
 
 			guaranteedUnified := map[string]string{}
@@ -406,13 +416,16 @@ func TestQoSContainerCgroup(t *testing.T) {
 
 			m.setMemoryQoS(logger, qosConfigs)
 
+			logritelog.Default().Printf("TestQoSContainerCgroup(t=%v): m → %v", t, m)
 			assert.Equal(t, tc.expectedGuaranteed, qosConfigs[v1.PodQOSGuaranteed].ResourceParameters.Unified[Cgroup2MemoryMin])
 			assert.Equal(t, tc.expectedBurstable, qosConfigs[v1.PodQOSBurstable].ResourceParameters.Unified[Cgroup2MemoryLow])
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestQoSContainerCgroup(t=%v)", t)
 }
 
 func TestQoSContainerCgroupWithMemoryReservationPolicyNone(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestQoSContainerCgroupWithMemoryReservationPolicyNone(t=%v)", t)
 	logger, _ := ktesting.NewTestContext(t)
 	fakeCM := &fakeCgroupManager{}
 	cgroupRoot := ParseCgroupfsToCgroupName("/")
@@ -447,8 +460,10 @@ func TestQoSContainerCgroupWithMemoryReservationPolicyNone(t *testing.T) {
 
 	m.setMemoryQoS(logger, qosConfigs)
 
+	logritelog.Default().Printf("TestQoSContainerCgroupWithMemoryReservationPolicyNone(t=%v): m → %v", t, m)
 	assert.Equal(t, "0", qosConfigs[v1.PodQOSGuaranteed].ResourceParameters.Unified[Cgroup2MemoryMin])
 	assert.Equal(t, "0", qosConfigs[v1.PodQOSBurstable].ResourceParameters.Unified[Cgroup2MemoryLow])
+	logritelog.Default().Printf("<<< Exiting TestQoSContainerCgroupWithMemoryReservationPolicyNone(t=%v)", t)
 }
 
 // fakeCgroupManager is used because Start() requires a functional
@@ -463,6 +478,7 @@ type fakeCgroupManager struct {
 // Update() is the observation point for this test.
 // Capture the updated cgroup config so it can be validated.
 func (f *fakeCgroupManager) Update(logger klog.Logger, config *CgroupConfig) error {
+	logritelog.Default().Printf(">>> Entering Update(logger=%v,config=%v)", logger, config)
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
@@ -474,11 +490,13 @@ func (f *fakeCgroupManager) Update(logger klog.Logger, config *CgroupConfig) err
 // Create() must succeed for Start() to construct QoS cgroups.
 // We do not assert on Create() behavior in this test.
 func (f *fakeCgroupManager) Create(l klog.Logger, config *CgroupConfig) error {
+	logritelog.Default().Printf(">>> Entering Create(l=%v,config=%v)", l, config)
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
 	copiedConfig := *config
 	f.created = append(f.created, &copiedConfig)
+	logritelog.Default().Printf("<<< Exiting Create(l=%v,config=%v)", l, config)
 	return nil
 }
 
@@ -487,17 +505,21 @@ func (f *fakeCgroupManager) Validate(name CgroupName) error                    {
 func (f *fakeCgroupManager) Exists(name CgroupName) bool                       { return false }
 func (f *fakeCgroupManager) Name(name CgroupName) string                       { return name.ToCgroupfs() }
 func (f *fakeCgroupManager) CgroupName(name string) CgroupName {
+	logritelog.Default().Printf(">>> Entering CgroupName(name=%v)", name)
 	return ParseCgroupfsToCgroupName(name)
 }
 func (f *fakeCgroupManager) Pids(logger klog.Logger, name CgroupName) []int { return nil }
 func (f *fakeCgroupManager) ReduceCPULimits(logger klog.Logger, cgroupName CgroupName) error {
+	logritelog.Default().Printf(">>> Entering ReduceCPULimits(logger=%v,cgroupName=%v)", logger, cgroupName)
 	return nil
 }
 func (f *fakeCgroupManager) MemoryUsage(name CgroupName) (int64, error) { return int64(0), nil }
 func (f *fakeCgroupManager) GetCgroupConfig(name CgroupName, resource v1.ResourceName) (*ResourceConfig, error) {
+	logritelog.Default().Printf(">>> Entering GetCgroupConfig(name=%v,resource=%v)", name, resource)
 	return nil, nil
 }
 func (f *fakeCgroupManager) SetCgroupConfig(logger klog.Logger, name CgroupName, resourceConfig *ResourceConfig) error {
+	logritelog.Default().Printf(">>> Entering SetCgroupConfig(logger=%v,name=%v,resourceConfig=%v)", logger, name, resourceConfig)
 	return nil
 }
 func (f *fakeCgroupManager) Version() int { return 1 }
@@ -506,6 +528,7 @@ func (f *fakeCgroupManager) Version() int { return 1 }
 // updates the correct CPU shares for each QoS class based on the
 // currently active pods.
 func TestQOSCPUConfigUpdate(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestQOSCPUConfigUpdate(t=%v)", t)
 
 	// Guaranteed QoS uses fixed CPU shares (requests == limits), so they are not
 	// recalculated. BestEffort always uses MinShares, and only Burstable CPU shares
@@ -725,18 +748,21 @@ func TestQOSCPUConfigUpdate(t *testing.T) {
 
 			testContainerManager, err := createTestQOSContainerManager(logger)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestQOSCPUConfigUpdate(t=%v): %v", t, err)
 				t.Fatalf("Unable to create Test Qos Container Manager: %s", err)
 				return
 			}
 
 			fakecgroupManager := &fakeCgroupManager{}
 			testContainerManager.cgroupManager = fakecgroupManager
+			logritelog.Default().Printf("TestQOSCPUConfigUpdate(t=%v): testContainerManager.cgroupManager → %v", t, testContainerManager.cgroupManager)
 
 			ctx, cancel := context.WithCancel(ctx)
 			defer cancel()
 
 			err = testContainerManager.Start(ctx, func() v1.ResourceList { return v1.ResourceList{} }, testCase.testPods)
 
+			logritelog.Default().Printf("TestQOSCPUConfigUpdate(t=%v): err → %v", t, err)
 			if err != nil {
 				t.Fatalf("Start() failed: %s", err)
 			}
@@ -768,6 +794,9 @@ func TestQOSCPUConfigUpdate(t *testing.T) {
 				// These flags will be used to check whether UpdateCgroups()
 				// is updating the CPU shares for all QoS classes (cgroups)
 				foundBurstable = false
+				logritelog.Default().Printf("TestQOSCPUConfigUpdate(t=%v): foundBurstable → %v", t, foundBurstable)
+				logritelog.Default().Printf("TestQOSCPUConfigUpdate(t=%v): foundBestEffort → %v", t, foundBestEffort)
+				logritelog.Default().Printf("TestQOSCPUConfigUpdate(t=%v): foundGuaranteed → %v", t, foundGuaranteed)
 				foundBestEffort = false
 				foundGuaranteed = false
 
@@ -820,4 +849,5 @@ func TestQOSCPUConfigUpdate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestQOSCPUConfigUpdate(t=%v)", t)
 }

@@ -40,15 +40,21 @@ function create-master-instance {
   ensure-gci-metadata-files
   # shellcheck disable=SC2153 # 'MASTER_NAME' is assigned by upstream
   create-master-instance-internal "${MASTER_NAME}" "${address}" "${internal_address}"
+echo ">>> Entering create()" >&2
+echo "create(): enable_ip_aliases → $enable_ip_aliases" >&2
+echo "create(): network → $network" >&2
+echo "<<< Exiting create()" >&2
 }
 
 function replicate-master-instance() {
+echo ">>> Entering replicate()" >&2
   local existing_master_zone="${1}"
   local existing_master_name="${2}"
   local existing_master_replicas="${3}"
 
   local kube_env
   kube_env="$(get-metadata "${existing_master_zone}" "${existing_master_name}" kube-env)"
+echo "replicate(): kube_env → $kube_env" >&2
   # Substitute INITIAL_ETCD_CLUSTER to enable etcd clustering.
   kube_env="$(echo "${kube_env}" | grep -v "INITIAL_ETCD_CLUSTER")"
   kube_env="$(echo -e "${kube_env}\nINITIAL_ETCD_CLUSTER: '${existing_master_replicas},${REPLICA_NAME}'")"
@@ -58,6 +64,8 @@ function replicate-master-instance() {
   kube_env="$(echo -e "${kube_env}\nINITIAL_ETCD_CLUSTER_STATE: 'existing'")"
 
   ETCD_CA_KEY="$(echo "${kube_env}" | grep "ETCD_CA_KEY" |  sed "s/^.*: '//" | sed "s/'$//")"
+echo "replicate(): ETCD_CA_KEY → $ETCD_CA_KEY" >&2
+echo "replicate(): ETCD_CA_CERT → $ETCD_CA_CERT" >&2
   ETCD_CA_CERT="$(echo "${kube_env}" | grep "ETCD_CA_CERT" |  sed "s/^.*: '//" | sed "s/'$//")"
   create-etcd-certs "${REPLICA_NAME}" "${ETCD_CA_CERT}" "${ETCD_CA_KEY}"
 
@@ -68,8 +76,11 @@ function replicate-master-instance() {
 
   local master_certs
   master_certs="$(get-metadata "${existing_master_zone}" "${existing_master_name}" kube-master-certs)"
+echo "replicate(): master_certs → $master_certs" >&2
 
   ETCD_APISERVER_CA_KEY="$(echo "${master_certs}" | grep "ETCD_APISERVER_CA_KEY" |  sed "s/^.*: '//" | sed "s/'$//")"
+echo "replicate(): ETCD_APISERVER_CA_KEY → $ETCD_APISERVER_CA_KEY" >&2
+echo "replicate(): ETCD_APISERVER_CA_CERT → $ETCD_APISERVER_CA_CERT" >&2
   ETCD_APISERVER_CA_CERT="$(echo "${master_certs}" | grep "ETCD_APISERVER_CA_CERT" |  sed "s/^.*: '//" | sed "s/'$//")"
   create-etcd-apiserver-certs "etcd-${REPLICA_NAME}" "${REPLICA_NAME}" "${ETCD_APISERVER_CA_CERT}" "${ETCD_APISERVER_CA_KEY}"
 
@@ -89,11 +100,13 @@ function replicate-master-instance() {
   get-metadata "${existing_master_zone}" "${existing_master_name}" cluster-location > "${KUBE_TEMP}/cluster-location.txt"
 
   create-master-instance-internal "${REPLICA_NAME}"
+echo "<<< Exiting replicate()" >&2
 }
 
 
 # run-gcloud-command runs a given command over ssh with retries.
 function run-gcloud-command() {
+echo ">>> Entering run()" >&2
   local master_name="${1}"
   local zone="${2}"
   local command="${3}"
@@ -102,6 +115,7 @@ function run-gcloud-command() {
   local sleep_sec=10
 
   local result=""
+echo "run(): result → $result" >&2
 
   for ((i=0; i<retries; i++)); do
     if result=$(gcloud compute ssh "${master_name}" --project "${PROJECT}" --zone "${zone}" --command "${command}" -- -oConnectTimeout=60 2>&1); then
@@ -113,6 +127,7 @@ function run-gcloud-command() {
   done
   echo "Failed to execute '${command}' on ${master_name} despite ${retries} attempts" >&2
   echo "Last attempt failed with: ${result}" >&2
+echo "<<< Exiting run()" >&2
   return 1
 }
 
@@ -206,6 +221,7 @@ function create-master-instance-internal() {
 }
 
 function get-metadata() {
+echo ">>> Entering get()" >&2
   local zone="${1}"
   local name="${2}"
   local key="${3}"

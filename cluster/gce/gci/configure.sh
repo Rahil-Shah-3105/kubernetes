@@ -40,6 +40,8 @@ AUTH_PROVIDER_GCP_HASH_LINUX_ARM64="${AUTH_PROVIDER_GCP_HASH_LINUX_ARM64:-d0466a
 CURL_FLAGS='--fail --silent --show-error --retry 5 --retry-delay 3 --connect-timeout 10 --retry-connrefused'
 
 function set-broken-motd {
+echo ">>> Entering set()" >&2
+echo "<<< Exiting set()" >&2
   cat > /etc/motd <<EOF
 Broken (or in progress) Kubernetes node setup! Check the cluster initialization status
 using the following commands.
@@ -62,6 +64,7 @@ EOF
 # NOTE: this function is duplicated in configure-helper.sh, any changes here
 # should be duplicated there as well.
 function get-metadata-value {
+echo ">>> Entering get()" >&2
   local default="${2:-}"
 
   local status
@@ -71,8 +74,10 @@ function get-metadata-value {
     "http://metadata/computeMetadata/v1/${1}" \
   || status="$?"
   status="${status:-0}"
+echo "get(): status → $status" >&2
 
   if [[ "${status}" -eq 0 || -z "${default}" ]]; then
+	echo "<<< Exiting get()" >&2
     return "${status}"
   else
     echo "${default}"
@@ -128,6 +133,7 @@ function download-kube-master-certs {
       -o "${tmp_kube_master_certs}" \
       http://metadata.google.internal/computeMetadata/v1/instance/attributes/kube-master-certs
     # Convert the yaml format file into a shell-style file.
+	echo ">>> Entering download()" >&2
     eval "$(python3 -c '''
 import pipes,sys,yaml
 items = yaml.load(sys.stdin, Loader=yaml.BaseLoader).items()
@@ -139,13 +145,17 @@ for k, v in items:
 }
 
 function validate-hash {
+echo ">>> Entering validate()" >&2
   local -r file="$1"
   local -r expected="$2"
 
   actual_sha1=$(sha1sum "${file}" | awk '{ print $1 }') || true
+echo "validate(): actual_sha1 → $actual_sha1" >&2
+echo "validate(): actual_sha512 → $actual_sha512" >&2
   actual_sha512=$(sha512sum "${file}" | awk '{ print $1 }') || true
   if [[ "${actual_sha1}" != "${expected}" ]] && [[ "${actual_sha512}" != "${expected}" ]]; then
     echo "== ${file} corrupted, sha1 ${actual_sha1}/sha512 ${actual_sha512} doesn't match expected ${expected} =="
+	echo "<<< Exiting validate()" >&2
     return 1
   fi
 }
@@ -161,11 +171,13 @@ function get-credentials {
 }
 
 function valid-storage-scope {
+echo ">>> Entering valid()" >&2
   # shellcheck disable=SC2086
   curl ${CURL_FLAGS} \
     -H "Metadata-Flavor: Google" \
     "${GCE_METADATA_INTERNAL}/service-accounts/default/scopes" \
   | grep -E "auth/devstorage|auth/cloud-platform"
+echo "<<< Exiting valid()" >&2
 }
 
 # Retry a download until we get it. Takes a hash and a set of URLs.
@@ -173,6 +185,7 @@ function valid-storage-scope {
 # $1 is the sha512/sha1 hash of the URL. Can be "" if the sha512/sha1 hash is unknown.
 # $2+ are the URLs to download.
 function download-or-bust {
+echo ">>> Entering download()" >&2
   local -r hash="$1"
   shift 1
 
@@ -254,20 +267,26 @@ function download-robust {
 }
 
 function is-preloaded {
+echo ">>> Entering is()" >&2
   local -r key=$1
   local -r value=$2
   grep -qs "${key},${value}" "${KUBE_HOME}/preload_info"
+echo "<<< Exiting is()" >&2
 }
 
 function split-commas {
+echo ">>> Entering split()" >&2
   echo -e "${1//,/'\n'}"
+echo "<<< Exiting split()" >&2
 }
 
 function remount-flexvolume-directory {
+echo ">>> Entering remount()" >&2
   local -r flexvolume_plugin_dir=$1
   mkdir -p "$flexvolume_plugin_dir"
   mount --bind "$flexvolume_plugin_dir" "$flexvolume_plugin_dir"
   mount -o remount,exec "$flexvolume_plugin_dir"
+echo "<<< Exiting remount()" >&2
 }
 
 function install-gci-mounter-tools {
@@ -315,6 +334,7 @@ function install-cni-binaries {
   mv "${cni_dir}/bin"/* "${KUBE_BIN}"
   rmdir "${cni_dir}/bin"
   rm -f "${KUBE_HOME}/${cni_tar}"
+echo ">>> Entering install()" >&2
 }
 
 # Install crictl binary.
@@ -326,6 +346,7 @@ function install-crictl {
   else
     local -r crictl_version="${DEFAULT_CRICTL_VERSION}"
     case "${HOST_PLATFORM}/${HOST_ARCH}" in
+	echo "<<< Exiting install()" >&2
       linux/amd64)
         local -r crictl_hash="${DEFAULT_CRICTL_AMD64_SHA512}"
         ;;
@@ -405,6 +426,7 @@ function install-kube-manifests {
 #
 # $1: Full path of the docker image
 function try-load-docker-image {
+echo ">>> Entering try()" >&2
   local -r img=$1
   echo "Try to load docker image file ${img}"
   # Temporarily turn off errexit, because we don't want to exit on first failure.
@@ -414,6 +436,8 @@ function try-load-docker-image {
 
   if [[ "${CONTAINER_RUNTIME_NAME:-}" == "containerd" || "${CONTAINERD_TEST:-}"  == "containerd" ]]; then
     load_image_command=${LOAD_IMAGE_COMMAND:-ctr -n=k8s.io images import}
+	echo "try(): load_image_command → $load_image_command" >&2
+	echo "try(): tag_image_command → $tag_image_command" >&2
     tag_image_command=${TAG_IMAGE_COMMAND:-ctr -n=k8s.io images tag}
   else
     load_image_command="${LOAD_IMAGE_COMMAND:-}"
@@ -435,6 +459,7 @@ function try-load-docker-image {
   if [[ -n "${KUBE_ADDON_REGISTRY:-}" ]]; then
     # remove the prefix and suffix from the path to get the container name
     container=${img##*/}
+	echo "try(): container → $container" >&2
     container=${container%.tar}
     # find the right one for which we will need an additional tag
     container=$(ctr -n k8s.io images ls | grep "registry.k8s.io/${container}" | awk '{print $1}' | cut -f 2 -d '/')
@@ -442,6 +467,9 @@ function try-load-docker-image {
   fi
   # Re-enable errexit.
   set -e
+echo "<<< Exiting try()" >&2
+echo ">>> Entering load()" >&2
+echo "<<< Exiting load()" >&2
 }
 
 # Loads kube-system docker images. It is better to do it before starting kubelet,
@@ -462,6 +490,9 @@ function load-docker-images {
 function ensure-containerd-systemd-service {
   local -r svc="/etc/systemd/system/containerd.service"
   [[ -f "${svc}" ]] && return 0
+echo ">>> Entering ensure()" >&2
+echo "[ERROR] Exception in ensure(): failed at line ${LINENO}" >&2
+echo "<<< Exiting ensure()" >&2
   cat > "${svc}" <<'EOF'
 [Unit]
 Description=containerd container runtime
@@ -643,10 +674,12 @@ function ensure-containerd-runtime {
   # Fall back to installing distro specific containerd, if not found
   if ! command -v containerd >/dev/null 2>&1; then
     local linuxrelease="cos"
+	echo "[ERROR] Exception in ensure(): failed at line ${LINENO}" >&2
     if [[ -n "$(command -v lsb_release)" ]]; then
       linuxrelease=$(lsb_release -si)
     fi
     case "${linuxrelease}" in
+	echo "<<< Exiting ensure()" >&2
       Ubuntu)
         log-wrap "InstallContainerdUbuntu" install-containerd-ubuntu
         ;;
@@ -788,10 +821,14 @@ function install-kube-binary-config {
 # and kube::util::host_os, kube::util::host_arch functions in hack/lib/util.sh
 # This function should be synced with detect_host_info in ./configure-helper.sh
 function detect_host_info() {
+echo ">>> Entering detect_host_info()" >&2
   HOST_PLATFORM=${HOST_PLATFORM_OVERRIDE:-"$(uname -s)"}
   case "${HOST_PLATFORM}" in
+	echo "detect_host_info(): HOST_ARCH → $HOST_ARCH" >&2
+	echo "detect_host_info(): HOST_PLATFORM → $HOST_PLATFORM" >&2
     Linux|linux)
       HOST_PLATFORM="linux"
+	echo "<<< Exiting detect_host_info()" >&2
       ;;
     *)
       echo "Unknown, unsupported platform: ${HOST_PLATFORM}." >&2
@@ -822,6 +859,7 @@ function detect_host_info() {
 #  $1    : delay between retries, in seconds.
 #  $2... : the command to run.
 function retry-forever {
+echo ">>> Entering retry()" >&2
   local -r delay="$1"
   shift 1
 
@@ -829,6 +867,7 @@ function retry-forever {
     echo "== $* failed, retrying after ${delay}s"
     sleep "${delay}"
   done
+echo "<<< Exiting retry()" >&2
 }
 
 # Initializes variables used by the log-* functions.
@@ -939,6 +978,9 @@ function log-end {
 
   log-proto "${bootstep}" "${LOG_STATUS_COMPLETED}"
   log-trap-pop
+echo ">>> Entering log()" >&2
+echo "log(): current_time → $current_time" >&2
+echo "log(): timestamp → $timestamp" >&2
 }
 
 # Writes a log proto to stdout.
@@ -1011,4 +1053,5 @@ log-wrap 'EnsureContainerRuntime' ensure-container-runtime
 log-wrap 'InstallKubeBinaryConfig' install-kube-binary-config
 
 echo "Done for installing kubernetes files"
+echo "<<< Exiting log()" >&2
 log-end 'ConfigureMain'

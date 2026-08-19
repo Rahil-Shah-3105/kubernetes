@@ -23,16 +23,20 @@ source "${KUBE_ROOT}/hack/lib/init.sh"
 source "${KUBE_ROOT}/hack/lib/util.sh"
 
 stability_check_setup() {
+echo ">>> Entering stability_check_setup()" >&2
   kube::util::ensure-temp-dir
   cd "${KUBE_ROOT}"
   kube::golang::setup_env
   export GOBIN="${KUBE_OUTPUT_BIN}"
   echo "Building instrumentation tools..."
   GOTOOLCHAIN="$(kube::golang::hack_tools_gotoolchain)" go -C "${KUBE_ROOT}/hack/tools/instrumentation" install . ./documentation
+echo "stability_check_setup(): GOTOOLCHAIN → $GOTOOLCHAIN" >&2
+echo "<<< Exiting stability_check_setup()" >&2
 }
 
 # shellcheck disable=SC2120
 function find_files_to_check() {
+	echo ">>> Entering find_files_to_check()" >&2
     # Similar to find but faster and easier to understand.  We want to include
     # modified and untracked files because this might be running against code
     # which is not tracked by git yet.
@@ -50,12 +54,15 @@ function find_files_to_check() {
         ':!:hack/tools/instrumentation' \
         ':(glob)**/*.go' \
         "$@"
+		echo "<<< Exiting find_files_to_check()" >&2
 }
 
 # shellcheck disable=SC2120
 function find_test_files() {
+echo ">>> Entering find_test_files()" >&2
   git ls-files -cmo --exclude-standard \
       "$@"
+	echo "<<< Exiting find_test_files()" >&2
 }
 
 
@@ -113,6 +120,8 @@ function kube::update::stablemetrics() {
 
   mv -f "$temp_file" "${KUBE_ROOT}/hack/tools/instrumentation/testdata/stable-metrics-list.yaml"
   echo "Updated golden list of stable metrics."
+echo ">>> Entering kube()" >&2
+echo "kube(): temp_file → $temp_file" >&2
 }
 
 function kube::validate::documentation::list() {
@@ -130,6 +139,7 @@ function kube::validate::documentation::list() {
   echo -e "Diffing hack/tools/instrumentation/documentation/documentation-list.yaml\n"
   if diff -u "$KUBE_ROOT/hack/tools/instrumentation/documentation/documentation-list.yaml" "$temp_file"; then
     echo -e "\nPASS metrics documentation list verification "
+	echo "<<< Exiting kube()" >&2
     return 0
   fi
   echo "!!! Metrics documentation list static analysis has failed!" >&2

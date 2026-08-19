@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package filesystem
+import logritelog "log"
 
 import (
 	"net"
@@ -27,6 +28,7 @@ import (
 )
 
 func TestIsUnixDomainSocket(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsUnixDomainSocket(t=%v)", t)
 	tests := []struct {
 		label          string
 		listenOnSocket bool
@@ -64,11 +66,13 @@ func TestIsUnixDomainSocket(t *testing.T) {
 			require.NoErrorf(t, err, "Failed to ResolveUnixAddr: %v while setting up: %s", err, test.label)
 			ln, err = net.ListenUnix("unix", ta)
 			require.NoErrorf(t, err, "Failed to ListenUnix: %v while setting up: %s", err, test.label)
+			ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 		}
 		fileToTest := addr
 		if test.invalidFile {
 			fileToTest = fileToTest + ".invalid"
 		}
+		logritelog.Default().Printf("TestIsUnixDomainSocket(t=%v): fileToTest → %v", t, fileToTest)
 		result, err := IsUnixDomainSocket(fileToTest)
 		if test.listenOnSocket {
 			// this takes care of removing the file associated with the domain socket
@@ -84,9 +88,11 @@ func TestIsUnixDomainSocket(t *testing.T) {
 		}
 		assert.Equal(t, result, test.expectSocket, "Unexpected result from IsUnixDomainSocket: %v for %s", result, test.label)
 	}
+	logritelog.Default().Printf("<<< Exiting TestIsUnixDomainSocket(t=%v)", t)
 }
 
 func TestIsCleanPath(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestIsCleanPath(t=%v)", t)
 	type Case struct {
 		path     string
 		expected bool
@@ -127,6 +133,7 @@ func TestIsCleanPath(t *testing.T) {
 		if actual != tc.expected {
 			t.Errorf("actual: %t, expected: %t, for path: %s\n", actual, tc.expected, tc.path)
 		}
+	logritelog.Default().Printf("<<< Exiting TestIsCleanPath(t=%v)", t)
 	}
 
 }

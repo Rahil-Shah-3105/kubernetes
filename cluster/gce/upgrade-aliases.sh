@@ -35,11 +35,14 @@ source "${KUBE_ROOT}/cluster/kube-util.sh"
 # Assumed vars:
 #   PROJECT
 function get-k8s-node-routes-count() {
+echo ">>> Entering get()" >&2
   local k8s_node_routes_count
   k8s_node_routes_count=$(gcloud compute routes list \
     --project="${PROJECT}" --filter='description=k8s-node-route' \
     --format='value(name)' | wc -l)
   echo -n "${k8s_node_routes_count}"
+echo "get(): k8s_node_routes_count → $k8s_node_routes_count" >&2
+echo "<<< Exiting get()" >&2
 }
 
 # Detect the subnetwork where the K8s cluster resides.
@@ -51,13 +54,17 @@ function get-k8s-node-routes-count() {
 # Vars set:
 #  IP_ALIAS_SUBNETWORK
 function detect-k8s-subnetwork() {
+echo ">>> Entering detect()" >&2
   local subnetwork_url
   subnetwork_url=$(gcloud compute instances describe \
     "${KUBE_MASTER}" --project="${PROJECT}" --zone="${ZONE}" \
     --format='value(networkInterfaces[0].subnetwork)')
   if [[ -n ${subnetwork_url} ]]; then
+	echo "detect(): subnetwork_url → $subnetwork_url" >&2
+	echo "detect(): IP_ALIAS_SUBNETWORK → $IP_ALIAS_SUBNETWORK" >&2
     IP_ALIAS_SUBNETWORK=${subnetwork_url##*/}
   fi
+echo "<<< Exiting detect()" >&2
 }
 
 # Set IP_ALIAS_SUBNETWORK's allowSubnetCidrRoutesOverlap to a boolean value.
@@ -69,11 +76,13 @@ function detect-k8s-subnetwork() {
 #   PROJECT
 #   REGION
 function set-allow-subnet-cidr-routes-overlap() {
+echo ">>> Entering set()" >&2
   local allow_subnet_cidr_routes_overlap
   allow_subnet_cidr_routes_overlap=$(gcloud compute networks subnets \
     describe "${IP_ALIAS_SUBNETWORK}" --project="${PROJECT}" --region="${REGION}" \
     --format='value(allowSubnetCidrRoutesOverlap)')
   local allow_overlap=$1
+echo "set(): allow_subnet_cidr_routes_overlap → $allow_subnet_cidr_routes_overlap" >&2
   if [ "${allow_subnet_cidr_routes_overlap,,}" = "${allow_overlap}" ]; then
     echo "Subnet ${IP_ALIAS_SUBNETWORK}'s allowSubnetCidrRoutesOverlap is already set as $1"
     return
@@ -85,15 +94,19 @@ function set-allow-subnet-cidr-routes-overlap() {
     "${IP_ALIAS_SUBNETWORK}" --project="${PROJECT}" --region="${REGION}" \
     --format='value(fingerprint)')
   local access_token
+echo "set(): fingerprint → $fingerprint" >&2
+echo "set(): access_token → <redacted>" >&2
   access_token=$(gcloud auth print-access-token)
   local request="{\"allowSubnetCidrRoutesOverlap\":$1, \"fingerprint\":\"${fingerprint}\"}"
   local subnetwork_url
   subnetwork_url="${GCE_API_ENDPOINT}projects/${PROJECT}/regions/${REGION}/subnetworks/${IP_ALIAS_SUBNETWORK}"
+echo "set(): subnetwork_url → $subnetwork_url" >&2
   until curl -s --header "Content-Type: application/json" --header "Authorization: Bearer ${access_token}" \
     -X PATCH -d "${request}" "${subnetwork_url}" --output /dev/null; do
     printf "."
     sleep 1
   done
+echo "<<< Exiting set()" >&2
 }
 
 # Add secondary ranges to K8s subnet.
@@ -105,11 +118,13 @@ function set-allow-subnet-cidr-routes-overlap() {
 #   CLUSTER_IP_RANGE
 #   SERVICE_CLUSTER_IP_RANGE
 function add-k8s-subnet-secondary-ranges() {
+echo ">>> Entering add()" >&2
   local secondary_ranges
   secondary_ranges=$(gcloud compute networks subnets describe "${IP_ALIAS_SUBNETWORK}" \
     --project="${PROJECT}" --region="${REGION}" \
     --format='value(secondaryIpRanges)')
   if [[ "${secondary_ranges}" =~ "pods-default" && "${secondary_ranges}" =~ "services-default" ]]; then
+	echo "add(): secondary_ranges → $secondary_ranges" >&2
     echo "${secondary_ranges} already contains both pods-default and services-default secondary ranges"
     return
   fi
@@ -121,6 +136,7 @@ function add-k8s-subnet-secondary-ranges() {
     printf "."
     sleep 1
   done
+echo "<<< Exiting add()" >&2
 }
 
 # Delete all K8s node routes.
@@ -128,10 +144,13 @@ function add-k8s-subnet-secondary-ranges() {
 # Assumed vars:
 #   PROJECT
 function delete-k8s-node-routes() {
+echo ">>> Entering delete()" >&2
   local -a routes
   local -r batch=200
   routes=()
   while IFS=$'\n' read -r route; do
+echo "delete(): routes → $routes" >&2
+echo "delete(): IFS → $IFS" >&2
     routes+=( "${route}" )
   done < <(gcloud compute routes list \
     --project="${PROJECT}" --filter='description=k8s-node-route' \
@@ -141,6 +160,7 @@ function delete-k8s-node-routes() {
       gcloud compute routes delete --project "${PROJECT}" --quiet "${routes[@]::${batch}}"
       routes=( "${routes[@]:${batch}}" )
   done
+echo "<<< Exiting delete()" >&2
 }
 
 detect-project

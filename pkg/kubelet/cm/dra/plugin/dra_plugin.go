@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package plugin
+import logritelog "log"
 
 import (
 	"context"
@@ -83,6 +84,7 @@ type DRAPlugin struct {
 }
 
 func (p *DRAPlugin) DriverName() string {
+	logritelog.Default().Printf(">>> Entering DriverName()")
 	return p.driverName
 }
 
@@ -150,6 +152,7 @@ func (p *DRAPlugin) NodeUnprepareResources(
 }
 
 func newMetricsInterceptor(driverName string) grpc.UnaryClientInterceptor {
+	logritelog.Default().Printf(">>> Entering newMetricsInterceptor(driverName=%v)", driverName)
 	return func(ctx context.Context, method string, req, reply any, conn *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 		start := time.Now()
 		err := invoker(ctx, method, req, reply, conn, opts...)
@@ -160,16 +163,22 @@ func newMetricsInterceptor(driverName string) grpc.UnaryClientInterceptor {
 
 // SetHealthStream stores the context and cancel function for the active health stream.
 func (p *DRAPlugin) SetHealthStream(ctx context.Context, cancel context.CancelFunc) {
+	logritelog.Default().Printf(">>> Entering SetHealthStream(ctx=%v,cancel=%v)", ctx, cancel)
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 	p.healthStreamCtx = ctx
+	logritelog.Default().Printf("SetHealthStream(ctx=%v,cancel=%v): p.healthStreamCtx → %v", ctx, cancel, p.healthStreamCtx)
+	logritelog.Default().Printf("SetHealthStream(ctx=%v,cancel=%v): p.healthStreamCancel → %v", ctx, cancel, p.healthStreamCancel)
+logritelog.Default().Printf("<<< Exiting SetHealthStream(ctx=%v,cancel=%v)", ctx, cancel)
 	p.healthStreamCancel = cancel
 }
 
 // HealthStreamCancel returns the cancel function for the current health stream, if any.
 func (p *DRAPlugin) HealthStreamCancel() context.CancelFunc {
+	logritelog.Default().Printf(">>> Entering HealthStreamCancel()")
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
+	logritelog.Default().Printf("<<< Exiting HealthStreamCancel()")
 	return p.healthStreamCancel
 }
 
@@ -179,9 +188,11 @@ func (p *DRAPlugin) HealthStreamCancel() context.CancelFunc {
 // converts the responses to v1 so that the rest of the kubelet only deals
 // with v1 types.
 func (p *DRAPlugin) NodeWatchResources(ctx context.Context) (drahealthv1.DRAResourceHealth_NodeWatchResourcesClient, error) {
+	logritelog.Default().Printf(">>> Entering NodeWatchResources(ctx=%v)", ctx)
 	logger := klog.FromContext(ctx).WithName("dra-plugin")
 	logger = klog.LoggerWithValues(logger, "driverName", p.driverName, "endpoint", p.endpoint)
 
+	logritelog.Default().Printf("NodeWatchResources(ctx=%v): logger → %v", ctx, logger)
 	logger.V(4).Info("Starting WatchResources stream", "healthService", p.chosenHealthService)
 	var stream drahealthv1.DRAResourceHealth_NodeWatchResourcesClient
 	var err error
@@ -203,5 +214,6 @@ func (p *DRAPlugin) NodeWatchResources(ctx context.Context) (drahealthv1.DRAReso
 	}
 
 	logger.V(4).Info("NodeWatchResources stream initiated successfully")
+	logritelog.Default().Printf("<<< Exiting NodeWatchResources(ctx=%v)", ctx)
 	return stream, nil
 }

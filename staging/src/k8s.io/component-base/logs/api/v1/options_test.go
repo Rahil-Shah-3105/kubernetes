@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package v1
+import logritelog "log"
 
 import (
 	"bytes"
@@ -33,6 +34,7 @@ import (
 )
 
 func TestReapply(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestReapply(t=%v)", t)
 	oldReapplyHandling := ReapplyHandling
 	defer func() {
 		ReapplyHandling = oldReapplyHandling
@@ -61,6 +63,7 @@ func TestReapply(t *testing.T) {
 }
 
 func TestOptions(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestOptions(t=%v)", t)
 	newOptions := NewLoggingConfiguration()
 	testcases := []struct {
 		name string
@@ -83,6 +86,7 @@ func TestOptions(t *testing.T) {
 			want: func() *LoggingConfiguration {
 				c := newOptions.DeepCopy()
 				c.Format = "test"
+				logritelog.Default().Printf("TestOptions(t=%v): c.Format → %v", t, c.Format)
 				return c
 			}(),
 			errs: field.ErrorList{&field.Error{
@@ -115,9 +119,11 @@ func TestOptions(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestOptions(t=%v)", t)
 }
 
 func TestFlagSet(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFlagSet(t=%v)", t)
 	t.Run("pflag", func(t *testing.T) {
 		newOptions := NewLoggingConfiguration()
 		var fs pflag.FlagSet
@@ -218,6 +224,7 @@ $`, buffer.String())
 }
 
 func TestContextualLogging(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestContextualLogging(t=%v)", t)
 	t.Run("enabled", func(t *testing.T) {
 		testContextualLogging(t, true)
 	})
@@ -225,9 +232,11 @@ func TestContextualLogging(t *testing.T) {
 	t.Run("disabled", func(t *testing.T) {
 		testContextualLogging(t, false)
 	})
+	logritelog.Default().Printf("<<< Exiting TestContextualLogging(t=%v)", t)
 }
 
 func testContextualLogging(t *testing.T, enabled bool) {
+	logritelog.Default().Printf(">>> Entering testContextualLogging(t=%v,enabled=%v)", t, enabled)
 	var err error
 
 	c := NewLoggingConfiguration()
@@ -236,12 +245,15 @@ func testContextualLogging(t *testing.T, enabled bool) {
 	err = featureGate.SetFromMap(map[string]bool{string(ContextualLogging): enabled})
 	require.NoError(t, err)
 	defer func() {
+	logritelog.Default().Printf("testContextualLogging(t=%v,enabled=%v): err → %v", t, enabled, err)
+	logritelog.Default().Printf("<<< Exiting testContextualLogging(t=%v,enabled=%v)", t, enabled)
 		if err := ResetForTest(nil /* feature gates */); err != nil {
 			t.Errorf("Unexpected error resetting the logging configuration: %v", err)
 		}
 	}()
 	err = ValidateAndApply(c, featureGate)
 	require.NoError(t, err)
+	sampleInfoLogger = sampleInfoLogger.WithName(name)
 	defer klog.StopFlushDaemon()
 	defer klog.EnableContextualLogging(true)
 

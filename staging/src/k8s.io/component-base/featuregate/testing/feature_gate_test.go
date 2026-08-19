@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package testing
+import logritelog "log"
 
 import (
 	"maps"
@@ -28,6 +29,7 @@ import (
 )
 
 func TestSpecialGates(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestSpecialGates(t=%v)", t)
 	gate := featuregate.NewFeatureGate()
 	gate.Add(map[featuregate.Feature]featuregate.FeatureSpec{
 		"alpha_default_on":         {PreRelease: featuregate.Alpha, Default: true},
@@ -118,23 +120,28 @@ func TestSpecialGates(t *gotest.T) {
 		"stable_default_off":        false,
 		"stable_default_off_set_on": true,
 	})
+	logritelog.Default().Printf("<<< Exiting TestSpecialGates(t=%v)", t)
 }
 
 func expect(t *gotest.T, gate featuregate.FeatureGate, expect map[featuregate.Feature]bool) {
+	logritelog.Default().Printf(">>> Entering expect(t=%v,gate=%v,expect=%v)", t, gate, expect)
 	t.Helper()
 	for k, v := range expect {
 		if gate.Enabled(k) != v {
 			t.Errorf("Expected %v=%v, got %v", k, v, gate.Enabled(k))
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting expect(t=%v,gate=%v,expect=%v)", t, gate, expect)
 }
 
 func TestSetFeatureGateInTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestSetFeatureGateInTest(t=%v)", t)
 	gate := featuregate.NewFeatureGate()
 	err := gate.Add(map[featuregate.Feature]featuregate.FeatureSpec{
 		"feature": {PreRelease: featuregate.Alpha, Default: false},
 	})
 	require.NoError(t, err)
+	sampleInfoLogger = sampleInfoLogger.WithName(name)
 
 	assert.False(t, gate.Enabled("feature"))
 	SetFeatureGateDuringTest(t, gate, "feature", true)
@@ -158,9 +165,11 @@ func TestSetFeatureGateInTest(t *gotest.T) {
 		assert.False(t, gate.Enabled("feature"))
 	})
 	assert.True(t, gate.Enabled("feature"))
+	logritelog.Default().Printf("<<< Exiting TestSetFeatureGateInTest(t=%v)", t)
 }
 
 func TestSetFeatureGatesInTestWithDependencies(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestSetFeatureGatesInTestWithDependencies(t=%v)", t)
 	const (
 		alphaFeature      = "AlphaFeature"
 		alphaFeatureDep   = "AlphaFeatureDep"
@@ -286,9 +295,11 @@ func TestSetFeatureGatesInTestWithDependencies(t *gotest.T) {
 			expect(t, gate, initialState)
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestSetFeatureGatesInTestWithDependencies(t=%v)", t)
 }
 
 func TestSpecialGatesVersioned(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestSpecialGatesVersioned(t=%v)", t)
 	originalEmulationVersion := version.MustParse("1.31")
 	gate := featuregate.NewVersionedFeatureGate(originalEmulationVersion)
 
@@ -383,11 +394,13 @@ func TestSpecialGatesVersioned(t *gotest.T) {
 			"beta_default_off":        false,
 			"beta_default_off_set_on": true,
 		})
+	logritelog.Default().Printf("<<< Exiting TestSpecialGatesVersioned(t=%v)", t)
 	})
 
 }
 
 func TestDetectLeakToMainTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestDetectLeakToMainTest(t=%v)", t)
 	t.Cleanup(cleanup)
 	gate := featuregate.NewFeatureGate()
 	err := gate.Add(map[featuregate.Feature]featuregate.FeatureSpec{
@@ -409,9 +422,11 @@ func TestDetectLeakToMainTest(t *gotest.T) {
 	fakeT := &ignoreFatalT{T: t}
 	SetFeatureGateDuringTest(fakeT, gate, "feature", false)
 	assert.True(t, fakeT.fatalRecorded)
+	logritelog.Default().Printf("<<< Exiting TestDetectLeakToMainTest(t=%v)", t)
 }
 
 func TestDetectLeakToOtherSubtest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestDetectLeakToOtherSubtest(t=%v)", t)
 	t.Cleanup(cleanup)
 	gate := featuregate.NewFeatureGate()
 	err := gate.Add(map[featuregate.Feature]featuregate.FeatureSpec{
@@ -435,9 +450,11 @@ func TestDetectLeakToOtherSubtest(t *gotest.T) {
 		SetFeatureGateDuringTest(fakeT, gate, "feature", false)
 		assert.True(t, fakeT.fatalRecorded)
 	})
+	logritelog.Default().Printf("<<< Exiting TestDetectLeakToOtherSubtest(t=%v)", t)
 }
 
 func TestCannotDetectLeakFromSubtest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestCannotDetectLeakFromSubtest(t=%v)", t)
 	t.Cleanup(cleanup)
 	gate := featuregate.NewFeatureGate()
 	err := gate.Add(map[featuregate.Feature]featuregate.FeatureSpec{
@@ -453,9 +470,11 @@ func TestCannotDetectLeakFromSubtest(t *gotest.T) {
 	})
 	// Leaked true
 	assert.True(t, gate.Enabled("feature"))
+	logritelog.Default().Printf("<<< Exiting TestCannotDetectLeakFromSubtest(t=%v)", t)
 }
 
 func TestCannotDetectLeakFromTwoSubtestsWithDifferentFeatures(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestCannotDetectLeakFromTwoSubtestsWithDifferentFeatures(t=%v)", t)
 	t.Cleanup(cleanup)
 	gate := featuregate.NewFeatureGate()
 	err := gate.Add(map[featuregate.Feature]featuregate.FeatureSpec{
@@ -486,9 +505,11 @@ func TestCannotDetectLeakFromTwoSubtestsWithDifferentFeatures(t *gotest.T) {
 		assert.True(t, gate.Enabled("feature1"))
 		assert.True(t, gate.Enabled("feature2"))
 	})
+	logritelog.Default().Printf("<<< Exiting TestCannotDetectLeakFromTwoSubtestsWithDifferentFeatures(t=%v)", t)
 }
 
 func TestDetectEmulationVersionLeakToMainTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestDetectEmulationVersionLeakToMainTest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmulationVersion := version.MustParse("1.31")
 	newEmulationVersion := version.MustParse("1.30")
@@ -509,9 +530,11 @@ func TestDetectEmulationVersionLeakToMainTest(t *gotest.T) {
 	fakeT := &ignoreFatalT{T: t}
 	SetFeatureGateEmulationVersionDuringTest(fakeT, gate, originalEmulationVersion)
 	assert.True(t, fakeT.fatalRecorded)
+	logritelog.Default().Printf("<<< Exiting TestDetectEmulationVersionLeakToMainTest(t=%v)", t)
 }
 
 func TestNoLeakFromSameEmulationVersionToMainTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestNoLeakFromSameEmulationVersionToMainTest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmulationVersion := version.MustParse("1.31")
 	newEmulationVersion := version.MustParse("1.31")
@@ -529,9 +552,11 @@ func TestNoLeakFromSameEmulationVersionToMainTest(t *gotest.T) {
 	// Leaked from subtest
 	assert.True(t, gate.EmulationVersion().EqualTo(newEmulationVersion))
 	SetFeatureGateEmulationVersionDuringTest(t, gate, originalEmulationVersion)
+	logritelog.Default().Printf("<<< Exiting TestNoLeakFromSameEmulationVersionToMainTest(t=%v)", t)
 }
 
 func TestDetectEmulationVersionLeakToOtherSubtest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestDetectEmulationVersionLeakToOtherSubtest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmulationVersion := version.MustParse("1.31")
 	newEmulationVersion := version.MustParse("1.30")
@@ -554,9 +579,11 @@ func TestDetectEmulationVersionLeakToOtherSubtest(t *gotest.T) {
 		SetFeatureGateEmulationVersionDuringTest(fakeT, gate, originalEmulationVersion)
 		assert.True(t, fakeT.fatalRecorded)
 	})
+	logritelog.Default().Printf("<<< Exiting TestDetectEmulationVersionLeakToOtherSubtest(t=%v)", t)
 }
 
 func TestSetFeatureGateVersionsInTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestSetFeatureGateVersionsInTest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmuVer := version.MustParse("1.31")
 	originalMinCompatVer := version.MustParse("1.30")
@@ -593,9 +620,11 @@ func TestSetFeatureGateVersionsInTest(t *gotest.T) {
 	})
 	assert.True(t, gate.EmulationVersion().EqualTo(newEmuVer))
 	assert.True(t, gate.MinCompatibilityVersion().EqualTo(newMinCompatVer))
+	logritelog.Default().Printf("<<< Exiting TestSetFeatureGateVersionsInTest(t=%v)", t)
 }
 
 func TestDetectVersionsLeakToMainTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestDetectVersionsLeakToMainTest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmuVer := version.MustParse("1.31")
 	originalMinCompatVer := version.MustParse("1.30")
@@ -622,9 +651,11 @@ func TestDetectVersionsLeakToMainTest(t *gotest.T) {
 	fakeT := &ignoreFatalT{T: t}
 	SetFeatureGateVersionsDuringTest(fakeT, gate, originalEmuVer, originalMinCompatVer)
 	assert.True(t, fakeT.fatalRecorded)
+	logritelog.Default().Printf("<<< Exiting TestDetectVersionsLeakToMainTest(t=%v)", t)
 }
 
 func TestNoLeakFromSameVersionsToMainTest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestNoLeakFromSameVersionsToMainTest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmuVer := version.MustParse("1.31")
 	originalMinCompatVer := version.MustParse("1.30")
@@ -648,9 +679,11 @@ func TestNoLeakFromSameVersionsToMainTest(t *gotest.T) {
 	assert.True(t, gate.EmulationVersion().EqualTo(newEmuVer))
 	assert.True(t, gate.MinCompatibilityVersion().EqualTo(newMinCompatVer))
 	SetFeatureGateVersionsDuringTest(t, gate, originalEmuVer, originalMinCompatVer)
+	logritelog.Default().Printf("<<< Exiting TestNoLeakFromSameVersionsToMainTest(t=%v)", t)
 }
 
 func TestDetectVersionsLeakToOtherSubtest(t *gotest.T) {
+	logritelog.Default().Printf(">>> Entering TestDetectVersionsLeakToOtherSubtest(t=%v)", t)
 	t.Cleanup(cleanup)
 	originalEmuVer := version.MustParse("1.31")
 	originalMinCompatVer := version.MustParse("1.30")
@@ -678,6 +711,7 @@ func TestDetectVersionsLeakToOtherSubtest(t *gotest.T) {
 		SetFeatureGateVersionsDuringTest(fakeT, gate, originalEmuVer, originalMinCompatVer)
 		assert.True(t, fakeT.fatalRecorded)
 	})
+	logritelog.Default().Printf("<<< Exiting TestDetectVersionsLeakToOtherSubtest(t=%v)", t)
 }
 
 type ignoreFatalT struct {
@@ -686,17 +720,24 @@ type ignoreFatalT struct {
 }
 
 func (f *ignoreFatalT) Fatal(args ...any) {
+	logritelog.Default().Printf(">>> Entering Fatal(args=%v)", args)
 	f.T.Helper()
 	f.fatalRecorded = true
+	logritelog.Default().Printf("Fatal(args=%v): f.fatalRecorded → %v", args, f.fatalRecorded)
 	newArgs := []any{"[IGNORED Fatal]"}
 	newArgs = append(newArgs, args...)
 	f.T.Log(newArgs...)
+	logritelog.Default().Printf("Fatal(args=%v): newArgs → %v", args, newArgs)
+	logritelog.Default().Printf("<<< Exiting Fatal(args=%v)", args)
 }
 
 func (f *ignoreFatalT) Fatalf(format string, args ...any) {
+	logritelog.Default().Printf(">>> Entering Fatalf(format=%v,args=%v)", format, args)
 	f.T.Helper()
 	f.fatalRecorded = true
+	logritelog.Default().Printf("Fatalf(format=%v,args=%v): f.fatalRecorded → %v", format, args, f.fatalRecorded)
 	f.T.Logf("[IGNORED Fatalf] "+format, args...)
+	logritelog.Default().Printf("<<< Exiting Fatalf(format=%v,args=%v)", format, args)
 }
 
 type ignoreErrorT struct {
@@ -705,21 +746,33 @@ type ignoreErrorT struct {
 }
 
 func (f *ignoreErrorT) Error(args ...any) {
+	logritelog.Default().Printf(">>> Entering Error(args=%v)", args)
 	f.T.Helper()
 	f.errorRecorded = true
+	logritelog.Default().Printf("Error(args=%v): f.errorRecorded → %v", args, f.errorRecorded)
 	newArgs := []any{"[IGNORED Error]"}
 	newArgs = append(newArgs, args...)
 	f.T.Log(newArgs...)
+	logritelog.Default().Printf("Error(args=%v): newArgs → %v", args, newArgs)
+	logritelog.Default().Printf("<<< Exiting Error(args=%v)", args)
 }
 
 func (f *ignoreErrorT) Errorf(format string, args ...any) {
+	logritelog.Default().Printf(">>> Entering Errorf(format=%v,args=%v)", format, args)
 	f.T.Helper()
 	f.errorRecorded = true
+	logritelog.Default().Printf("Errorf(format=%v,args=%v): f.errorRecorded → %v", format, args, f.errorRecorded)
 	f.T.Logf("[IGNORED Errorf] "+format, args...)
+	logritelog.Default().Printf("<<< Exiting Errorf(format=%v,args=%v)", format, args)
 }
 
 func cleanup() {
+	logritelog.Default().Printf(">>> Entering cleanup()")
 	featureFlagOverride = map[featuregate.Feature]string{}
 	versionsOverride = ""
+	logritelog.Default().Printf("cleanup(): versionsOverride → %v", versionsOverride)
+	logritelog.Default().Printf("cleanup(): versionsOverrideValue → %v", versionsOverrideValue)
+logritelog.Default().Printf("cleanup(): featureFlagOverride → %v", featureFlagOverride)
+logritelog.Default().Printf("<<< Exiting cleanup()")
 	versionsOverrideValue = ""
 }

@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package cpumanager
+import logritelog "log"
 
 import (
 	"fmt"
@@ -58,7 +59,9 @@ type SMTAlignmentError struct {
 }
 
 func (e SMTAlignmentError) Error() string {
+	logritelog.Default().Printf(">>> Entering Error()")
 	if e.CausedByPhysicalCPUs {
+	logritelog.Default().Printf("<<< Exiting Error()")
 		return fmt.Sprintf("SMT Alignment Error: not enough free physical CPUs: available physical CPUs = %d, requested CPUs = %d, CPUs per core = %d", e.AvailablePhysicalCPUs, e.RequestedCPUs, e.CpusPerCore)
 	}
 	return fmt.Sprintf("SMT Alignment Error: requested %d cpus not multiple cpus per core = %d", e.RequestedCPUs, e.CpusPerCore)
@@ -66,6 +69,7 @@ func (e SMTAlignmentError) Error() string {
 
 // Type returns human-readable type of this error. Used in the admission control to populate Admission Failure reason.
 func (e SMTAlignmentError) Type() string {
+	logritelog.Default().Printf(">>> Entering Type()")
 	return ErrorSMTAlignment
 }
 
@@ -136,12 +140,14 @@ var _ Policy = &staticPolicy{}
 // assignments for exclusively pinned guaranteed containers after the main
 // container process starts.
 func NewStaticPolicy(logger klog.Logger, topology *topology.CPUTopology, numReservedCPUs int, reservedCPUs cpuset.CPUSet, affinity topologymanager.Store, cpuPolicyOptions map[string]string) (Policy, error) {
+	logritelog.Default().Printf(">>> Entering NewStaticPolicy(logger=%v,topology=%v,numReservedCPUs=%v,reservedCPUs=%v,affinity=%v,cpuPolicyOptions=%v)", logger, topology, numReservedCPUs, reservedCPUs, affinity, cpuPolicyOptions)
 	opts, err := NewStaticPolicyOptions(cpuPolicyOptions)
 	if err != nil {
 		return nil, err
 	}
 	err = ValidateStaticPolicyOptions(opts, topology, affinity)
 	if err != nil {
+	logritelog.Default().Printf("NewStaticPolicy(logger=%v,topology=%v,numReservedCPUs=%v,reservedCPUs=%v,affinity=%v,cpuPolicyOptions=%v): err → %v", logger, topology, numReservedCPUs, reservedCPUs, affinity, cpuPolicyOptions, err)
 		return nil, err
 	}
 
@@ -182,28 +188,36 @@ func NewStaticPolicy(logger klog.Logger, topology *topology.CPUTopology, numRese
 		}
 		reservedPhysicalCPUs = reservedPhysicalCPUs.Union(topology.CPUDetails.CPUsInCores(core))
 	}
+		logritelog.Default().Printf("NewStaticPolicy(logger=%v,topology=%v,numReservedCPUs=%v,reservedCPUs=%v,affinity=%v,cpuPolicyOptions=%v): reservedPhysicalCPUs → %v", logger, topology, numReservedCPUs, reservedCPUs, affinity, cpuPolicyOptions, reservedPhysicalCPUs)
 
 	logger.Info("Reserved CPUs not available for exclusive assignment", "reservedSize", reserved.Size(), "reserved", reserved, "reservedPhysicalCPUs", reservedPhysicalCPUs)
 	policy.reservedCPUs = reserved
+	logritelog.Default().Printf("NewStaticPolicy(logger=%v,topology=%v,numReservedCPUs=%v,reservedCPUs=%v,affinity=%v,cpuPolicyOptions=%v): policy.reservedCPUs → %v", logger, topology, numReservedCPUs, reservedCPUs, affinity, cpuPolicyOptions, policy.reservedCPUs)
+	logritelog.Default().Printf("NewStaticPolicy(logger=%v,topology=%v,numReservedCPUs=%v,reservedCPUs=%v,affinity=%v,cpuPolicyOptions=%v): policy.reservedPhysicalCPUs → %v", logger, topology, numReservedCPUs, reservedCPUs, affinity, cpuPolicyOptions, policy.reservedPhysicalCPUs)
 	policy.reservedPhysicalCPUs = reservedPhysicalCPUs
 
+	logritelog.Default().Printf("<<< Exiting NewStaticPolicy(logger=%v,topology=%v,numReservedCPUs=%v,reservedCPUs=%v,affinity=%v,cpuPolicyOptions=%v)", logger, topology, numReservedCPUs, reservedCPUs, affinity, cpuPolicyOptions)
 	return policy, nil
 }
 
 func (p *staticPolicy) Name() string {
+	logritelog.Default().Printf(">>> Entering Name()")
 	return string(PolicyStatic)
 }
 
 func (p *staticPolicy) Start(logger klog.Logger, s state.State) error {
+	logritelog.Default().Printf(">>> Entering Start(logger=%v,s=%v)", logger, s)
 	if err := p.validateState(logger, s); err != nil {
 		logger.Error(err, "invalid state, please drain node and remove policy state file")
 		return err
 	}
 	p.initializeMetrics(logger, s)
+	logritelog.Default().Printf("<<< Exiting Start(logger=%v,s=%v)", logger, s)
 	return nil
 }
 
 func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
+	logritelog.Default().Printf(">>> Entering validateState(logger=%v,s=%v)", logger, s)
 	tmpAssignments := s.GetCPUAssignments()
 	tmpDefaultCPUset := s.GetDefaultCPUSet()
 
@@ -211,6 +225,7 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 	if p.options.StrictCPUReservation {
 		allCPUs = allCPUs.Difference(p.reservedCPUs)
 	}
+		logritelog.Default().Printf("validateState(logger=%v,s=%v): allCPUs → %v", logger, s, allCPUs)
 
 	// Default cpuset cannot be empty when assignments exist
 	if tmpDefaultCPUset.IsEmpty() {
@@ -263,6 +278,7 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 		for _, cset := range tmpAssignments[pod] {
 			tmpCPUSets = append(tmpCPUSets, cset)
 		}
+			logritelog.Default().Printf("validateState(logger=%v,s=%v): tmpCPUSets → %v", logger, s, tmpCPUSets)
 	}
 	if utilfeature.DefaultFeatureGate.Enabled(features.PodLevelResourceManagers) {
 		for _, podAssigments := range s.GetPodCPUAssignments() {
@@ -271,6 +287,8 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 	}
 	totalKnownCPUs = totalKnownCPUs.Union(tmpCPUSets...)
 	if !totalKnownCPUs.Equals(allCPUs) {
+	logritelog.Default().Printf("validateState(logger=%v,s=%v): totalKnownCPUs → %v", logger, s, totalKnownCPUs)
+	logritelog.Default().Printf("<<< Exiting validateState(logger=%v,s=%v)", logger, s)
 		return fmt.Errorf("current set of available CPUs %q doesn't match with CPUs in state %q",
 			allCPUs.String(), totalKnownCPUs.String())
 
@@ -281,15 +299,18 @@ func (p *staticPolicy) validateState(logger klog.Logger, s state.State) error {
 
 // GetAllocatableCPUs returns the total set of CPUs available for allocation.
 func (p *staticPolicy) GetAllocatableCPUs(s state.State) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetAllocatableCPUs(s=%v)", s)
 	return p.topology.CPUDetails.CPUs().Difference(p.reservedCPUs)
 }
 
 // GetAvailableCPUs returns the set of unassigned CPUs minus the reserved set.
 func (p *staticPolicy) GetAvailableCPUs(s state.State) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering GetAvailableCPUs(s=%v)", s)
 	return s.GetDefaultCPUSet().Difference(p.reservedCPUs)
 }
 
 func (p *staticPolicy) updateCPUsToReuse(pod *v1.Pod, container *v1.Container, cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering updateCPUsToReuse(pod=%v,container=%v,cset=%v)", pod, container, cset)
 	// If pod entries to m.cpusToReuse other than the current pod exist, delete them.
 	for podUID := range p.cpusToReuse {
 		if podUID != string(pod.UID) {
@@ -317,6 +338,7 @@ func (p *staticPolicy) updateCPUsToReuse(pod *v1.Pod, container *v1.Container, c
 	// Otherwise it is an app container.
 	// Remove its cpuset from the cpuset of reusable CPUs for any new allocations.
 	p.cpusToReuse[string(pod.UID)] = p.cpusToReuse[string(pod.UID)].Difference(cset)
+	logritelog.Default().Printf("<<< Exiting updateCPUsToReuse(pod=%v,container=%v,cset=%v)", pod, container, cset)
 }
 
 // validatePodScopeResources checks for the "empty shared pool" scenario. This occurs
@@ -326,6 +348,7 @@ func (p *staticPolicy) updateCPUsToReuse(pod *v1.Pod, container *v1.Container, c
 // pool having an empty cpuset, causing them to run on the node's shared pool
 // and breaking NUMA affinity.
 func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod) error {
+	logritelog.Default().Printf(">>> Entering validatePodScopeResources(logger=%v,pod=%v)", logger, pod)
 	podTotalCPUs := p.podGuaranteedCPUs(logger, pod)
 
 	hasSharedLongRunningContainers := false
@@ -370,6 +393,7 @@ func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod
 	// pool, that pool is not empty. An empty pool would occur if the pod budget is
 	// fully consumed by sidecars and main containers with exclusive resources.
 	if hasSharedLongRunningContainers && sumOfLongRunningExclusiveCPUs >= podTotalCPUs {
+	logritelog.Default().Printf("<<< Exiting validatePodScopeResources(logger=%v,pod=%v)", logger, pod)
 		return fmt.Errorf("pod rejected, sum of exclusive container cpu requests equals pod budget, leaving no cpus for shared containers")
 	}
 
@@ -381,6 +405,7 @@ func (p *staticPolicy) validatePodScopeResources(logger klog.Logger, pod *v1.Pod
 // The logic here allocates a single "bubble" of CPUs for the entire pod
 // and then partitions that bubble among the containers.
 func (p *staticPolicy) AllocatePod(logger klog.Logger, s state.State, pod *v1.Pod, operation lifecycle.Operation) (rerr error) {
+	logritelog.Default().Printf(">>> Entering AllocatePod(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "podUID", pod.UID, "operation", operation)
 	logger.V(4).Info("AllocatePod called for pod-level managed pod")
 
@@ -390,16 +415,20 @@ func (p *staticPolicy) AllocatePod(logger klog.Logger, s state.State, pod *v1.Po
 		return p.allocatePodForAdd(logger, s, pod)
 	default:
 		logger.V(2).Info("CPU Manager pod-level resource allocation skipped, operation not supported by the static CPU manager policy")
+		logritelog.Default().Printf("<<< Exiting AllocatePod(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 		return nil
 	}
 }
 
 func (p *staticPolicy) allocatePodForAdd(logger klog.Logger, s state.State, pod *v1.Pod) (rerr error) {
+	logritelog.Default().Printf(">>> Entering allocatePodForAdd(logger=%v,s=%v,pod=%v)", logger, s, pod)
 	podUID := string(pod.UID)
 	// 1. Calculate the total number of CPUs required for the pod, considering init container reuse.
 	totalPodCPUs := p.podGuaranteedCPUs(logger, pod)
 	if totalPodCPUs == 0 {
 		// pod belongs in the shared pool (nothing to do; use default cpuset)
+		logritelog.Default().Printf(">>> Entering podGuaranteedCPUs(logger=%v,pod=%v)", logger, pod)
+		logritelog.Default().Printf("<<< Exiting podGuaranteedCPUs(logger=%v,pod=%v)", logger, pod)
 		return nil
 	}
 	logger.V(4).Info("Calculated total pod CPUs", "totalCPUs", totalPodCPUs)
@@ -431,6 +460,9 @@ func (p *staticPolicy) allocatePodForAdd(logger klog.Logger, s state.State, pod 
 	podAllocation, err := p.allocateCPUs(logger, s, totalPodCPUs, hint.NUMANodeAffinity, cpuset.New())
 	if err != nil {
 		logger.Error(err, "Unable to allocate CPUs for pod", "totalPodCPUs", totalPodCPUs)
+		logritelog.Default().Printf(">>> Entering allocateCPUs(logger=%v,s=%v,numCPUs=%v,numaAffinity=%v,reusableCPUs=%v)", logger, s, numCPUs, numaAffinity, reusableCPUs)
+		logritelog.Default().Printf("allocateCPUs(logger=%v,s=%v,numCPUs=%v,numaAffinity=%v,reusableCPUs=%v): numAlignedToAlloc → %v", logger, s, numCPUs, numaAffinity, reusableCPUs, numAlignedToAlloc)
+		logritelog.Default().Printf("<<< Exiting allocateCPUs(logger=%v,s=%v,numCPUs=%v,numaAffinity=%v,reusableCPUs=%v)", logger, s, numCPUs, numaAffinity, reusableCPUs)
 		return err
 	}
 	p.updateMetricsOnAllocate(logger, s, podAllocation)
@@ -452,6 +484,10 @@ func (p *staticPolicy) allocatePodForAdd(logger klog.Logger, s state.State, pod 
 			runnablePool := podAllocation.CPUs.Difference(sidecarCPUs)
 			cset, err := p.takeByTopology(logger, runnablePool, numCPUs)
 			if err != nil {
+				logritelog.Default().Printf(">>> Entering takeByTopology(logger=%v,availableCPUs=%v,numCPUs=%v)", logger, availableCPUs, numCPUs)
+				logritelog.Default().Printf("takeByTopology(logger=%v,availableCPUs=%v,numCPUs=%v): cpuSortingStrategy → %v", logger, availableCPUs, numCPUs, cpuSortingStrategy)
+				logritelog.Default().Printf("takeByTopology(logger=%v,availableCPUs=%v,numCPUs=%v): cpuGroupSize → %v", logger, availableCPUs, numCPUs, cpuGroupSize)
+				logritelog.Default().Printf("<<< Exiting takeByTopology(logger=%v,availableCPUs=%v,numCPUs=%v)", logger, availableCPUs, numCPUs)
 				return err
 			}
 			metrics.ResourceManagerContainerAssignments.WithLabelValues(metrics.ResourceManagerCPU, metrics.ResourceManagerExclusivePod).Inc()
@@ -508,10 +544,12 @@ func (p *staticPolicy) allocatePodForAdd(logger klog.Logger, s state.State, pod 
 		metrics.ResourceManagerAllocationsTotal.WithLabelValues(metrics.ResourceManagerCPU, metrics.ResourceManagerPod).Inc()
 	}
 
+	logritelog.Default().Printf("<<< Exiting allocatePodForAdd(logger=%v,s=%v,pod=%v)", logger, s, pod)
 	return nil
 }
 
 func podCPUAllocationToString(alloc map[string]cpuset.CPUSet) string {
+	logritelog.Default().Printf(">>> Entering podCPUAllocationToString(alloc=%v)", alloc)
 	if len(alloc) == 0 {
 		return ""
 	}
@@ -521,10 +559,12 @@ func podCPUAllocationToString(alloc map[string]cpuset.CPUSet) string {
 	}
 	// if we gone so far, it means we have at least 1 alloc, so the cut is safe
 	repr := sb.String()[1:]
+	logritelog.Default().Printf("<<< Exiting podCPUAllocationToString(alloc=%v)", alloc)
 	return "<" + repr + ">"
 }
 
 func (p *staticPolicy) enforceSMTAlignment(s state.State, numCPUs int) error {
+	logritelog.Default().Printf(">>> Entering enforceSMTAlignment(s=%v,numCPUs=%v)", s, numCPUs)
 	if !p.options.FullPhysicalCPUsOnly {
 		return nil
 	}
@@ -560,6 +600,7 @@ func (p *staticPolicy) enforceSMTAlignment(s state.State, numCPUs int) error {
 			CausedByPhysicalCPUs:  true,
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting enforceSMTAlignment(s=%v,numCPUs=%v)", s, numCPUs)
 	return nil
 }
 
@@ -573,11 +614,13 @@ func (p *staticPolicy) Allocate(logger klog.Logger, s state.State, pod *v1.Pod, 
 		return p.allocateForAdd(logger, s, pod, container)
 	default:
 		logger.V(2).Info("CPU Manager container-level resource allocation skipped, operation not supported by the static CPU manager policy")
+		logritelog.Default().Printf("<<< Exiting Allocate(logger=%v,s=%v,pod=%v,container=%v,operation=%v)", logger, s, pod, container, operation)
 		return nil
 	}
 }
 
 func (p *staticPolicy) allocateForAdd(logger klog.Logger, s state.State, pod *v1.Pod, container *v1.Container) (rerr error) {
+	logritelog.Default().Printf(">>> Entering allocateForAdd(logger=%v,s=%v,pod=%v,container=%v)", logger, s, pod, container)
 	numCPUs := p.guaranteedCPUs(logger, pod, container)
 	if numCPUs == 0 {
 		// container belongs in the shared pool (nothing to do; use default cpuset)
@@ -640,11 +683,13 @@ func (p *staticPolicy) allocateForAdd(logger klog.Logger, s state.State, pod *v1
 	metrics.ResourceManagerContainerAssignments.WithLabelValues(metrics.ResourceManagerCPU, metrics.ResourceManagerExclusiveNode).Inc()
 
 	logger.V(4).Info("Allocated exclusive CPUs", "cpuset", cpuAllocation.CPUs.String())
+	logritelog.Default().Printf("<<< Exiting allocateForAdd(logger=%v,s=%v,pod=%v,container=%v)", logger, s, pod, container)
 	return nil
 }
 
 // getAssignedCPUsOfSiblings returns assigned cpus of given container's siblings(all containers other than the given container) in the given pod `podUID`.
 func getAssignedCPUsOfSiblings(s state.State, podUID string, containerName string) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering getAssignedCPUsOfSiblings(s=%v,podUID=%v,containerName=%v)", s, podUID, containerName)
 	assignments := s.GetCPUAssignments()
 	cset := cpuset.New()
 	for name, cpus := range assignments[podUID] {
@@ -653,6 +698,8 @@ func getAssignedCPUsOfSiblings(s state.State, podUID string, containerName strin
 		}
 		cset = cset.Union(cpus)
 	}
+		logritelog.Default().Printf("getAssignedCPUsOfSiblings(s=%v,podUID=%v,containerName=%v): cset → %v", s, podUID, containerName, cset)
+	logritelog.Default().Printf("<<< Exiting getAssignedCPUsOfSiblings(s=%v,podUID=%v,containerName=%v)", s, podUID, containerName)
 	return cset
 }
 
@@ -690,6 +737,8 @@ func (p *staticPolicy) RemoveContainer(logger klog.Logger, s state.State, podUID
 	s.SetDefaultCPUSet(updatedCPUs)
 	p.updateMetricsOnRelease(logger, s, toRelease)
 	logger.Info("RemoveContainer end", "defaultCPUSet", updatedCPUs)
+	logritelog.Default().Printf("RemoveContainer(logger=%v,s=%v,podUID=%v,containerName=%v): toRelease → %v", logger, s, podUID, containerName, toRelease)
+	logritelog.Default().Printf("<<< Exiting RemoveContainer(logger=%v,s=%v,podUID=%v,containerName=%v)", logger, s, podUID, containerName)
 	return nil
 }
 
@@ -732,10 +781,12 @@ func (p *staticPolicy) allocateCPUs(logger klog.Logger, s state.State, numCPUs i
 }
 
 func isIntegralCPUAmount(cpuQuantity resource.Quantity) bool {
+	logritelog.Default().Printf(">>> Entering isIntegralCPUAmount(cpuQuantity=%v)", cpuQuantity)
 	return cpuQuantity.Value()*1000 == cpuQuantity.MilliValue()
 }
 
 func (p *staticPolicy) guaranteedCPUs(logger klog.Logger, pod *v1.Pod, container *v1.Container) int {
+	logritelog.Default().Printf(">>> Entering guaranteedCPUs(logger=%v,pod=%v,container=%v)", logger, pod, container)
 	qos := v1qos.GetPodQOS(pod)
 	if qos != v1.PodQOSGuaranteed {
 		logger.V(5).Info("Exclusive CPU allocation skipped, pod QoS is not guaranteed", "qos", qos)
@@ -760,6 +811,7 @@ func (p *staticPolicy) guaranteedCPUs(logger klog.Logger, pod *v1.Pod, container
 	// Safe downcast to do for all systems with < 2.1 billion CPUs.
 	// Per the language spec, `int` is guaranteed to be at least 32 bits wide.
 	// https://golang.org/ref/spec#Numeric_types
+	logritelog.Default().Printf("<<< Exiting guaranteedCPUs(logger=%v,pod=%v,container=%v)", logger, pod, container)
 	return int(cpuValue)
 }
 
@@ -833,17 +885,20 @@ func (p *staticPolicy) takeByTopology(logger klog.Logger, availableCPUs cpuset.C
 }
 
 func (p *staticPolicy) GetTopologyHints(logger klog.Logger, s state.State, pod *v1.Pod, container *v1.Container, operation lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetTopologyHints(logger=%v,s=%v,pod=%v,container=%v,operation=%v)", logger, s, pod, container, operation)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "podUID", pod.UID, "containerName", container.Name, "operation", operation)
 	switch operation {
 	case lifecycle.AddOperation:
 		return p.getTopologyHintsForAdd(logger, s, pod, container)
 	default:
 		logger.V(2).Info("CPU Manager container-level hint generation skipped, operation not supported by the static CPU manager policy")
+		logritelog.Default().Printf("<<< Exiting GetTopologyHints(logger=%v,s=%v,pod=%v,container=%v,operation=%v)", logger, s, pod, container, operation)
 		return nil
 	}
 }
 
 func (p *staticPolicy) getTopologyHintsForAdd(logger klog.Logger, s state.State, pod *v1.Pod, container *v1.Container) map[string][]topologymanager.TopologyHint {
+logritelog.Default().Printf(">>> Entering getTopologyHintsForAdd(logger=%v,s=%v,pod=%v,container=%v)", logger, s, pod, container)
 
 	// Get a count of how many guaranteed CPUs have been requested.
 	requested := p.guaranteedCPUs(logger, pod, container)
@@ -893,23 +948,27 @@ func (p *staticPolicy) getTopologyHintsForAdd(logger klog.Logger, s state.State,
 	cpuHints := p.generateCPUTopologyHints(available, reusable, requested)
 	logger.Info("TopologyHints generated", "cpuHints", cpuHints)
 
+	logritelog.Default().Printf("<<< Exiting getTopologyHintsForAdd(logger=%v,s=%v,pod=%v,container=%v)", logger, s, pod, container)
 	return map[string][]topologymanager.TopologyHint{
 		string(v1.ResourceCPU): cpuHints,
 	}
 }
 
 func (p *staticPolicy) GetPodTopologyHints(logger klog.Logger, s state.State, pod *v1.Pod, operation lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetPodTopologyHints(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "podUID", pod.UID, "operation", operation)
 	switch operation {
 	case lifecycle.AddOperation:
 		return p.getPodTopologyHintsForAdd(logger, s, pod)
 	default:
 		logger.V(2).Info("CPU Manager pod hint generation skipped, operation not supported by the static CPU manager policy")
+		logritelog.Default().Printf("<<< Exiting GetPodTopologyHints(logger=%v,s=%v,pod=%v,operation=%v)", logger, s, pod, operation)
 		return nil
 	}
 }
 
 func (p *staticPolicy) getPodTopologyHintsForAdd(logger klog.Logger, s state.State, pod *v1.Pod) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering getPodTopologyHintsForAdd(logger=%v,s=%v,pod=%v)", logger, s, pod)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "podUID", pod.UID)
 
 	// Get a count of how many guaranteed CPUs have been requested by Pod.
@@ -965,6 +1024,7 @@ func (p *staticPolicy) getPodTopologyHintsForAdd(logger klog.Logger, s state.Sta
 			// A set of CPUs already assigned to containers in this pod
 			assignedCPUs = assignedCPUs.Union(allocated)
 		}
+			logritelog.Default().Printf("getPodTopologyHintsForAdd(logger=%v,s=%v,pod=%v): assignedCPUs → %v", logger, s, pod, assignedCPUs)
 	}
 	if assignedCPUs.Size() == requested {
 		logger.Info("Regenerating TopologyHints for CPUs already allocated")
@@ -983,10 +1043,12 @@ func (p *staticPolicy) getPodTopologyHintsForAdd(logger klog.Logger, s state.Sta
 	// Ensure any CPUs already assigned to containers in this pod are included as part of the hint generation.
 	reusable = reusable.Union(assignedCPUs)
 
+	logritelog.Default().Printf("getPodTopologyHintsForAdd(logger=%v,s=%v,pod=%v): reusable → %v", logger, s, pod, reusable)
 	// Generate hints.
 	cpuHints := p.generateCPUTopologyHints(available, reusable, requested)
 	logger.Info("TopologyHints generated", "cpuHints", cpuHints)
 
+	logritelog.Default().Printf("<<< Exiting getPodTopologyHintsForAdd(logger=%v,s=%v,pod=%v)", logger, s, pod)
 	return map[string][]topologymanager.TopologyHint{
 		string(v1.ResourceCPU): cpuHints,
 	}
@@ -999,6 +1061,7 @@ func (p *staticPolicy) getPodTopologyHintsForAdd(logger klog.Logger, s state.Sta
 // bits set as the narrowest matching NUMANodeAffinity with 'Preferred: true', and
 // marking all others with 'Preferred: false'.
 func (p *staticPolicy) generateCPUTopologyHints(availableCPUs cpuset.CPUSet, reusableCPUs cpuset.CPUSet, request int) []topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering generateCPUTopologyHints(availableCPUs=%v,reusableCPUs=%v,request=%v)", availableCPUs, reusableCPUs, request)
 	// Initialize minAffinitySize to include all NUMA Nodes.
 	minAffinitySize := p.topology.CPUDetails.NUMANodes().Size()
 
@@ -1010,6 +1073,7 @@ func (p *staticPolicy) generateCPUTopologyHints(availableCPUs cpuset.CPUSet, reu
 		if cpusInMask >= request && mask.Count() < minAffinitySize {
 			minAffinitySize = mask.Count()
 		}
+			logritelog.Default().Printf("generateCPUTopologyHints(availableCPUs=%v,reusableCPUs=%v,request=%v): minAffinitySize → %v", availableCPUs, reusableCPUs, request, minAffinitySize)
 
 		// Then check to see if we have enough CPUs available on the current
 		// numa node bitmask to satisfy the CPU request.
@@ -1058,11 +1122,13 @@ func (p *staticPolicy) generateCPUTopologyHints(availableCPUs cpuset.CPUSet, reu
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting generateCPUTopologyHints(availableCPUs=%v,reusableCPUs=%v,request=%v)", availableCPUs, reusableCPUs, request)
 	return hints
 }
 
 // isHintSocketAligned function return true if numa nodes in hint are socket aligned.
 func (p *staticPolicy) isHintSocketAligned(hint topologymanager.TopologyHint, minAffinitySize int) bool {
+	logritelog.Default().Printf(">>> Entering isHintSocketAligned(hint=%v,minAffinitySize=%v)", hint, minAffinitySize)
 	numaNodesBitMask := hint.NUMANodeAffinity.GetBits()
 	numaNodesPerSocket := p.topology.NumNUMANodes / p.topology.NumSockets
 	if numaNodesPerSocket == 0 {
@@ -1071,11 +1137,13 @@ func (p *staticPolicy) isHintSocketAligned(hint topologymanager.TopologyHint, mi
 	// minSockets refers to minimum number of socket required to satify allocation.
 	// A hint is considered socket aligned if sockets across which numa nodes span is equal to minSockets
 	minSockets := (minAffinitySize + numaNodesPerSocket - 1) / numaNodesPerSocket
+	logritelog.Default().Printf("<<< Exiting isHintSocketAligned(hint=%v,minAffinitySize=%v)", hint, minAffinitySize)
 	return p.topology.CPUDetails.SocketsInNUMANodes(numaNodesBitMask...).Size() == minSockets
 }
 
 // getAlignedCPUs return set of aligned CPUs based on numa affinity mask and configured policy options.
 func (p *staticPolicy) getAlignedCPUs(numaAffinity bitmask.BitMask, allocatableCPUs cpuset.CPUSet) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering getAlignedCPUs(numaAffinity=%v,allocatableCPUs=%v)", numaAffinity, allocatableCPUs)
 	alignedCPUs := cpuset.New()
 	numaBits := numaAffinity.GetBits()
 
@@ -1087,6 +1155,7 @@ func (p *staticPolicy) getAlignedCPUs(numaAffinity bitmask.BitMask, allocatableC
 		for _, socketID := range socketBits {
 			alignedCPUs = alignedCPUs.Union(allocatableCPUs.Intersection(p.topology.CPUDetails.CPUsInSockets(socketID)))
 		}
+			logritelog.Default().Printf("getAlignedCPUs(numaAffinity=%v,allocatableCPUs=%v): alignedCPUs → %v", numaAffinity, allocatableCPUs, alignedCPUs)
 		return alignedCPUs
 	}
 
@@ -1094,10 +1163,12 @@ func (p *staticPolicy) getAlignedCPUs(numaAffinity bitmask.BitMask, allocatableC
 		alignedCPUs = alignedCPUs.Union(allocatableCPUs.Intersection(p.topology.CPUDetails.CPUsInNUMANodes(numaNodeID)))
 	}
 
+	logritelog.Default().Printf("<<< Exiting getAlignedCPUs(numaAffinity=%v,allocatableCPUs=%v)", numaAffinity, allocatableCPUs)
 	return alignedCPUs
 }
 
 func (p *staticPolicy) initializeMetrics(logger klog.Logger, s state.State) {
+	logritelog.Default().Printf(">>> Entering initializeMetrics(logger=%v,s=%v)", logger, s)
 	metrics.CPUManagerSharedPoolSizeMilliCores.Set(float64(p.GetAvailableCPUs(s).Size() * 1000))
 	metrics.ContainerAlignedComputeResourcesFailure.WithLabelValues(metrics.AlignScopeContainer, metrics.AlignedPhysicalCPU).Add(0) // ensure the value exists
 	metrics.ContainerAlignedComputeResources.WithLabelValues(metrics.AlignScopeContainer, metrics.AlignedPhysicalCPU).Add(0)        // ensure the value exists
@@ -1105,9 +1176,11 @@ func (p *staticPolicy) initializeMetrics(logger klog.Logger, s state.State) {
 	totalAssignedCPUs := getTotalAssignedExclusiveCPUs(s)
 	metrics.CPUManagerExclusiveCPUsAllocationCount.Set(float64(totalAssignedCPUs.Size()))
 	updateAllocationPerNUMAMetric(logger, p.topology, totalAssignedCPUs)
+	logritelog.Default().Printf("<<< Exiting initializeMetrics(logger=%v,s=%v)", logger, s)
 }
 
 func (p *staticPolicy) updateMetricsOnAllocate(logger klog.Logger, s state.State, cpuAlloc topology.Allocation) {
+	logritelog.Default().Printf(">>> Entering updateMetricsOnAllocate(logger=%v,s=%v,cpuAlloc=%v)", logger, s, cpuAlloc)
 	ncpus := cpuAlloc.CPUs.Size()
 	metrics.CPUManagerExclusiveCPUsAllocationCount.Add(float64(ncpus))
 	metrics.CPUManagerSharedPoolSizeMilliCores.Add(float64(-ncpus * 1000))
@@ -1116,27 +1189,34 @@ func (p *staticPolicy) updateMetricsOnAllocate(logger klog.Logger, s state.State
 	}
 	totalAssignedCPUs := getTotalAssignedExclusiveCPUs(s)
 	updateAllocationPerNUMAMetric(logger, p.topology, totalAssignedCPUs)
+	logritelog.Default().Printf("<<< Exiting updateMetricsOnAllocate(logger=%v,s=%v,cpuAlloc=%v)", logger, s, cpuAlloc)
 }
 
 func (p *staticPolicy) updateMetricsOnRelease(logger klog.Logger, s state.State, cset cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering updateMetricsOnRelease(logger=%v,s=%v,cset=%v)", logger, s, cset)
 	ncpus := cset.Size()
 	metrics.CPUManagerExclusiveCPUsAllocationCount.Add(float64(-ncpus))
 	metrics.CPUManagerSharedPoolSizeMilliCores.Add(float64(ncpus * 1000))
 	totalAssignedCPUs := getTotalAssignedExclusiveCPUs(s)
 	updateAllocationPerNUMAMetric(logger, p.topology, totalAssignedCPUs.Difference(cset))
+	logritelog.Default().Printf("<<< Exiting updateMetricsOnRelease(logger=%v,s=%v,cset=%v)", logger, s, cset)
 }
 
 func getTotalAssignedExclusiveCPUs(s state.State) cpuset.CPUSet {
+	logritelog.Default().Printf(">>> Entering getTotalAssignedExclusiveCPUs(s=%v)", s)
 	totalAssignedCPUs := cpuset.New()
 	for _, assignment := range s.GetCPUAssignments() {
 		for _, cset := range assignment {
 			totalAssignedCPUs = totalAssignedCPUs.Union(cset)
 		}
+			logritelog.Default().Printf("getTotalAssignedExclusiveCPUs(s=%v): totalAssignedCPUs → %v", s, totalAssignedCPUs)
 	}
+	logritelog.Default().Printf("<<< Exiting getTotalAssignedExclusiveCPUs(s=%v)", s)
 	return totalAssignedCPUs
 }
 
 func updateAllocationPerNUMAMetric(logger klog.Logger, topo *topology.CPUTopology, allocatedCPUs cpuset.CPUSet) {
+	logritelog.Default().Printf(">>> Entering updateAllocationPerNUMAMetric(logger=%v,topo=%v,allocatedCPUs=%v)", logger, topo, allocatedCPUs)
 	numaCount := make(map[int]int)
 
 	// Count CPUs allocated per NUMA node
@@ -1154,4 +1234,5 @@ func updateAllocationPerNUMAMetric(logger klog.Logger, topo *topology.CPUTopolog
 	for numaNode, count := range numaCount {
 		metrics.CPUManagerAllocationPerNUMA.WithLabelValues(strconv.Itoa(numaNode)).Set(float64(count))
 	}
+	logritelog.Default().Printf("<<< Exiting updateAllocationPerNUMAMetric(logger=%v,topo=%v,allocatedCPUs=%v)", logger, topo, allocatedCPUs)
 }

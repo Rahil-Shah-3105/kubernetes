@@ -17,6 +17,7 @@ limitations under the License.
 */
 
 package kuberuntime
+import logritelog "log"
 
 import (
 	"testing"
@@ -35,9 +36,11 @@ import (
 )
 
 func TestApplySandboxResources(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestApplySandboxResources(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	m.cpuCFSQuota = true
+	logritelog.Default().Printf("TestApplySandboxResources(t=%v): m.cpuCFSQuota → %v", t, m.cpuCFSQuota)
 	m.singleProcessOOMKill = ptr.To(false)
 
 	config := &runtimeapi.PodSandboxConfig{
@@ -422,9 +425,12 @@ func TestApplySandboxResources(t *testing.T) {
 		assert.Equal(t, test.expectedResource, config.Linux.Resources, "TestCase[%d]: %s", i, test.description)
 		assert.Equal(t, test.expectedOverhead, config.Linux.Overhead, "TestCase[%d]: %s", i, test.description)
 	}
+		logritelog.Default().Printf("TestApplySandboxResources(t=%v): err → %v", t, err)
+	logritelog.Default().Printf("<<< Exiting TestApplySandboxResources(t=%v)", t)
 }
 
 func TestGeneratePodSandboxConfigWithLinuxSecurityContext(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGeneratePodSandboxConfigWithLinuxSecurityContext(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
@@ -445,9 +451,11 @@ func TestGeneratePodSandboxConfigWithLinuxSecurityContext(t *testing.T) {
 	assert.Equal(t, expectedLinuxPodSandboxConfig.SecurityContext.SelinuxOptions, podSandboxConfig.Linux.SecurityContext.SelinuxOptions)
 	assert.Equal(t, expectedLinuxPodSandboxConfig.SecurityContext.RunAsUser, podSandboxConfig.Linux.SecurityContext.RunAsUser)
 	assert.Equal(t, expectedLinuxPodSandboxConfig.SecurityContext.RunAsGroup, podSandboxConfig.Linux.SecurityContext.RunAsGroup)
+	logritelog.Default().Printf("<<< Exiting TestGeneratePodSandboxConfigWithLinuxSecurityContext(t=%v)", t)
 }
 
 func newTestPodWithLinuxSecurityContext() *v1.Pod {
+	logritelog.Default().Printf(">>> Entering newTestPodWithLinuxSecurityContext()")
 	anyGroup := int64(10)
 	anyUser := int64(1000)
 	pod := newTestPod()
@@ -460,22 +468,27 @@ func newTestPodWithLinuxSecurityContext() *v1.Pod {
 		RunAsGroup: &anyGroup,
 	}
 
+	logritelog.Default().Printf("<<< Exiting newTestPodWithLinuxSecurityContext()")
 	return pod
 }
 
 func newSupplementalGroupsPolicyPod(supplementalGroupsPolicy *v1.SupplementalGroupsPolicy) *v1.Pod {
+	logritelog.Default().Printf(">>> Entering newSupplementalGroupsPolicyPod(supplementalGroupsPolicy=%v)", supplementalGroupsPolicy)
 	pod := newTestPod()
 	if pod.Spec.SecurityContext == nil {
 		pod.Spec.SecurityContext = &v1.PodSecurityContext{}
 	}
 	pod.Spec.SecurityContext.SupplementalGroupsPolicy = supplementalGroupsPolicy
+	logritelog.Default().Printf("<<< Exiting newSupplementalGroupsPolicyPod(supplementalGroupsPolicy=%v)", supplementalGroupsPolicy)
 	return pod
 }
 
 func TestGeneratePodSandboxLinuxConfigSupplementalGroupsPolicy(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestGeneratePodSandboxLinuxConfigSupplementalGroupsPolicy(t=%v)", t)
 	tCtx := ktesting.Init(t)
 	_, _, m, err := createTestRuntimeManager(tCtx)
 	require.NoError(t, err)
+	ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 	tests := []struct {
 		description    string
@@ -514,4 +527,5 @@ func TestGeneratePodSandboxLinuxConfigSupplementalGroupsPolicy(t *testing.T) {
 			assert.EqualValues(t, test.expected, actualPolicy, "TestCase[%d]: %s", i, test.description)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestGeneratePodSandboxLinuxConfigSupplementalGroupsPolicy(t=%v)", t)
 }

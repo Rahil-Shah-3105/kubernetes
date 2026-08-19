@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package metrics
+import logritelog "log"
 
 import (
 	"context"
@@ -33,6 +34,7 @@ import (
 )
 
 func TestHistogram(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHistogram(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -216,9 +218,11 @@ func TestHistogram(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHistogram(t=%v)", t)
 }
 
 func TestHistogramVec(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHistogramVec(t=%v)", t)
 	version1_15Alpha1 := apimachineryversion.Info{
 		Major:      "1",
 		Minor:      "15",
@@ -403,9 +407,11 @@ func TestHistogramVec(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHistogramVec(t=%v)", t)
 }
 
 func TestHistogramWithLabelValueAllowList(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHistogramWithLabelValueAllowList(t=%v)", t)
 	labelAllowValues := map[string]string{
 		"namespace_subsystem_metric_allowlist_test,label_a": "allowed",
 	}
@@ -441,6 +447,7 @@ func TestHistogramWithLabelValueAllowList(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.desc, func(t *testing.T) {
 			labelValueAllowLists = map[string]*MetricLabelAllowList{}
+			logritelog.Default().Printf("TestHistogramWithLabelValueAllowList(t=%v): labelValueAllowLists → %v", t, labelValueAllowLists)
 			registry := newKubeRegistry(apimachineryversion.Info{
 				Major:      "1",
 				Minor:      "15",
@@ -468,9 +475,11 @@ func TestHistogramWithLabelValueAllowList(t *testing.T) {
 						if *l.Name == "label_a" {
 							aValue = *l.Value
 						}
+						logritelog.Default().Printf("TestHistogramWithLabelValueAllowList(t=%v): aValue → %v", t, aValue)
 						if *l.Name == "label_b" {
 							bValue = *l.Value
 						}
+						logritelog.Default().Printf("TestHistogramWithLabelValueAllowList(t=%v): bValue → %v", t, bValue)
 					}
 					labelValuePair := aValue + " " + bValue
 					expectedValue, ok := test.expectMetricValues[labelValuePair]
@@ -481,9 +490,11 @@ func TestHistogramWithLabelValueAllowList(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestHistogramWithLabelValueAllowList(t=%v)", t)
 }
 
 func TestHistogramWithExemplar(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHistogramWithExemplar(t=%v)", t)
 	// Arrange.
 	traceID := trace.TraceID([]byte("trace-0000-xxxxx"))
 	spanID := trace.SpanID([]byte("span-0000-xxxxx"))
@@ -513,6 +524,7 @@ func TestHistogramWithExemplar(t *testing.T) {
 	// Assert.
 	mfs, err := registry.Gather()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestHistogramWithExemplar(t=%v): %v", t, err)
 		t.Fatalf("Gather failed %v", err)
 	}
 
@@ -568,9 +580,11 @@ func TestHistogramWithExemplar(t *testing.T) {
 			t.Fatalf("Got unexpected label %s", *l.Name)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestHistogramWithExemplar(t=%v)", t)
 }
 
 func TestHistogramVecWithExemplar(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHistogramVecWithExemplar(t=%v)", t)
 	// Arrange.
 	traceID := trace.TraceID([]byte("trace-0000-xxxxx"))
 	spanID := trace.SpanID([]byte("span-0000-xxxxx"))
@@ -601,6 +615,7 @@ func TestHistogramVecWithExemplar(t *testing.T) {
 	// Assert.
 	mfs, err := registry.Gather()
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in TestHistogramVecWithExemplar(t=%v): %v", t, err)
 		t.Fatalf("Gather failed %v", err)
 	}
 
@@ -656,6 +671,7 @@ func TestHistogramVecWithExemplar(t *testing.T) {
 			t.Fatalf("Got unexpected label %s", *l.Name)
 		}
 	}
+	logritelog.Default().Printf("<<< Exiting TestHistogramVecWithExemplar(t=%v)", t)
 }
 
 // TestHistogramConcurrentWithContextRace reproduces the race condition in Histogram.WithContext
@@ -663,6 +679,7 @@ func TestHistogramVecWithExemplar(t *testing.T) {
 // This test simulates the real authentication flow that triggers the race:
 // x509.AuthenticateRequest -> union.AuthenticateRequest -> group.AuthenticateRequest
 func TestHistogramConcurrentWithContextRace(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestHistogramConcurrentWithContextRace(t=%v)", t)
 	opts := &HistogramOpts{
 		Namespace: "apiserver",
 		Subsystem: "authentication",
@@ -687,6 +704,7 @@ func TestHistogramConcurrentWithContextRace(t *testing.T) {
 
 	// Goroutine 1: Simulate x509 Authenticator calling WithContext
 	// This matches: x509.(*Authenticator).AuthenticateRequest() calling WithContext
+	logritelog.Default().Printf("<<< Exiting TestHistogramConcurrentWithContextRace(t=%v)", t)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -733,45 +751,55 @@ func TestHistogramConcurrentWithContextRace(t *testing.T) {
 
 // simulateX509AuthenticateRequest simulates the call path from x509 authenticator
 func simulateX509AuthenticateRequest(h ObserverMetric, ctx context.Context, iteration int) {
+	logritelog.Default().Printf(">>> Entering simulateX509AuthenticateRequest(h=%v,ctx=%v,iteration=%v)", h, ctx, iteration)
 	// Simulate the authentication request processing that calls WithContext
 	if hWithCtx, ok := h.(*Histogram); ok {
 		hWithCtx.WithContext(ctx)
 	}
+	logritelog.Default().Printf("<<< Exiting simulateX509AuthenticateRequest(h=%v,ctx=%v,iteration=%v)", h, ctx, iteration)
 }
 
 // simulateUnionAuthenticateRequest simulates the call path from union authenticator
 func simulateUnionAuthenticateRequest(h ObserverMetric, ctx context.Context, iteration int) {
+	logritelog.Default().Printf(">>> Entering simulateUnionAuthenticateRequest(h=%v,ctx=%v,iteration=%v)", h, ctx, iteration)
 	// Simulate union authentication processing
 	if hWithCtx, ok := h.(*Histogram); ok {
 		hWithCtx.WithContext(ctx)
 	}
+	logritelog.Default().Printf("<<< Exiting simulateUnionAuthenticateRequest(h=%v,ctx=%v,iteration=%v)", h, ctx, iteration)
 }
 
 // simulateGroupAuthenticateRequest simulates the call path from group authenticator
 func simulateGroupAuthenticateRequest(h ObserverMetric, ctx1, ctx2 context.Context, iteration int) {
+	logritelog.Default().Printf(">>> Entering simulateGroupAuthenticateRequest(h=%v,ctx1=%v,ctx2=%v,iteration=%v)", h, ctx1, ctx2, iteration)
 	// Alternate between contexts to simulate different authentication scenarios
 	ctx := ctx1
 	if iteration%3 == 0 {
 		ctx = ctx2
+		logritelog.Default().Printf("simulateGroupAuthenticateRequest(h=%v,ctx1=%v,ctx2=%v,iteration=%v): ctx → %v", h, ctx1, ctx2, iteration, ctx)
 	}
 
 	if hWithCtx, ok := h.(*Histogram); ok {
 		hWithCtx.WithContext(ctx)
 	}
+	logritelog.Default().Printf("<<< Exiting simulateGroupAuthenticateRequest(h=%v,ctx1=%v,ctx2=%v,iteration=%v)", h, ctx1, ctx2, iteration)
 }
 
 // Helper function to create a context with a valid trace span
 func createContextWithSpan(traceID, spanID string) (context.Context, trace.Span) {
+	logritelog.Default().Printf(">>> Entering createContextWithSpan(traceID=%v,spanID=%v)", traceID, spanID)
 	ctx := context.Background()
 
 	// Create a noop tracer and span for testing
 	tracer := tracenoop.NewTracerProvider().Tracer("test")
 	ctx, span := tracer.Start(ctx, "test-span")
 
+	logritelog.Default().Printf("<<< Exiting createContextWithSpan(traceID=%v,spanID=%v)", traceID, spanID)
 	return ctx, span
 }
 
 func TestNativeHistogramMetricCollection(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestNativeHistogramMetricCollection(t=%v)", t)
 	originalEnabled := internalmetrics.NativeHistogramsEnabled()
 	defer func() {
 		internalmetrics.SetNativeHistogramsEnabled(originalEnabled)
@@ -831,6 +859,7 @@ func TestNativeHistogramMetricCollection(t *testing.T) {
 
 			histogram := mf.GetMetric()[0].GetHistogram()
 			require.NotNil(t, histogram, "Expected histogram metric")
+			sampleInfoLogger = sampleInfoLogger.WithName(name)
 
 			// Verify classic buckets are always present
 			assert.NotEmpty(t, histogram.GetBucket(), "Classic buckets should always be present")

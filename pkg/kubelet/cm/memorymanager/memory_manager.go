@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package memorymanager
+import logritelog "log"
 
 import (
 	"context"
@@ -147,6 +148,7 @@ var _ Manager = &manager{}
 
 // NewManager returns new instance of the memory manager
 func NewManager(logger klog.Logger, policyName string, machineInfo *cadvisorapi.MachineInfo, nodeAllocatableReservation v1.ResourceList, reservedMemory []kubeletconfig.MemoryReservation, stateFileDirectory string, affinity topologymanager.Store) (Manager, error) {
+	logritelog.Default().Printf(">>> Entering NewManager(logger=%v,policyName=%v,machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v,stateFileDirectory=%v,affinity=%v)", logger, policyName, machineInfo, nodeAllocatableReservation, reservedMemory, stateFileDirectory, affinity)
 	var policy Policy
 
 	switch policyType(policyName) {
@@ -161,6 +163,8 @@ func NewManager(logger klog.Logger, policyName string, machineInfo *cadvisorapi.
 
 		systemReserved, err := getSystemReservedMemory(machineInfo, nodeAllocatableReservation, reservedMemory)
 		if err != nil {
+			logritelog.Default().Printf(">>> Entering getSystemReservedMemory(machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v)", machineInfo, nodeAllocatableReservation, reservedMemory)
+			logritelog.Default().Printf("<<< Exiting getSystemReservedMemory(machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v)", machineInfo, nodeAllocatableReservation, reservedMemory)
 			return nil, err
 		}
 
@@ -200,6 +204,7 @@ func NewManager(logger klog.Logger, policyName string, machineInfo *cadvisorapi.
 		stateFileDirectory: stateFileDirectory,
 	}
 	manager.sourcesReady = &sourcesReadyStub{}
+	logritelog.Default().Printf("<<< Exiting NewManager(logger=%v,policyName=%v,machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v,stateFileDirectory=%v,affinity=%v)", logger, policyName, machineInfo, nodeAllocatableReservation, reservedMemory, stateFileDirectory, affinity)
 	return manager, nil
 }
 
@@ -208,6 +213,11 @@ func (m *manager) Start(ctx context.Context, activePods ActivePodsFunc, sourcesR
 	logger := klog.FromContext(ctx)
 	logger.Info("Starting memorymanager", "policy", m.policy.Name())
 	m.sourcesReady = sourcesReady
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): m.sourcesReady → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, m.sourcesReady)
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): m.activePods → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, m.activePods)
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): m.podStatusProvider → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, m.podStatusProvider)
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): m.containerRuntime → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, m.containerRuntime)
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): m.containerMap → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, m.containerMap)
 	m.activePods = activePods
 	m.podStatusProvider = podStatusProvider
 	m.containerRuntime = containerRuntime
@@ -216,12 +226,15 @@ func (m *manager) Start(ctx context.Context, activePods ActivePodsFunc, sourcesR
 	stateImpl, err := state.NewCheckpointState(logger, m.stateFileDirectory, memoryManagerStateFileName, m.policy.Name())
 	if err != nil {
 		logger.Error(err, "Could not initialize checkpoint manager, please drain node and remove policy state file")
+		logritelog.Default().Printf(">>> Entering State()")
 		return err
 	}
 	m.state = stateImpl
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): m.state → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, m.state)
 
 	err = m.policy.Start(logger, m.state)
 	if err != nil {
+	logritelog.Default().Printf("Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v): err → %v", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers, err)
 		logger.Error(err, "Policy start error")
 		return err
 	}
@@ -229,11 +242,13 @@ func (m *manager) Start(ctx context.Context, activePods ActivePodsFunc, sourcesR
 	m.allocatableMemory = m.policy.GetAllocatableMemory(m.state)
 
 	logger.V(4).Info("memorymanager started", "policy", m.policy.Name())
+	logritelog.Default().Printf("<<< Exiting Start(ctx=%v,activePods=%v,sourcesReady=%v,podStatusProvider=%v,containerRuntime=%v,initialContainers=%v)", ctx, activePods, sourcesReady, podStatusProvider, containerRuntime, initialContainers)
 	return nil
 }
 
 // AddContainer saves the value of requested memory for the guaranteed pod under the state and set memory affinity according to the topolgy manager
 func (m *manager) AddContainer(logger klog.Logger, pod *v1.Pod, container *v1.Container, containerID string) {
+	logritelog.Default().Printf(">>> Entering AddContainer(logger=%v,pod=%v,container=%v,containerID=%v)", logger, pod, container, containerID)
 	m.Lock()
 	defer m.Unlock()
 
@@ -258,10 +273,12 @@ func (m *manager) AddContainer(logger klog.Logger, pod *v1.Pod, container *v1.Co
 
 		m.policyRemoveContainerByRef(logger, string(pod.UID), initContainer.Name)
 	}
+	logritelog.Default().Printf("<<< Exiting AddContainer(logger=%v,pod=%v,container=%v,containerID=%v)", logger, pod, container, containerID)
 }
 
 // GetMemoryNUMANodes provides NUMA nodes that used to allocate the container memory
 func (m *manager) GetMemoryNUMANodes(logger klog.Logger, pod *v1.Pod, container *v1.Container) sets.Set[int] {
+	logritelog.Default().Printf(">>> Entering GetMemoryNUMANodes(logger=%v,pod=%v,container=%v)", logger, pod, container)
 	logger = klog.LoggerWithValues(logger, "pod", klog.KObj(pod), "containerName", container.Name)
 
 	// Get NUMA node affinity of blocks assigned to the container during Allocate()
@@ -279,11 +296,13 @@ func (m *manager) GetMemoryNUMANodes(logger klog.Logger, pod *v1.Pod, container 
 	}
 
 	logger.Info("Memory affinity", "numaNodes", numaNodes)
+	logritelog.Default().Printf("<<< Exiting GetMemoryNUMANodes(logger=%v,pod=%v,container=%v)", logger, pod, container)
 	return numaNodes
 }
 
 // Allocate is called to pre-allocate memory resources during Pod admission.
 func (m *manager) Allocate(ctx context.Context, pod *v1.Pod, container *v1.Container, operation lifecycle.Operation) error {
+	logritelog.Default().Printf(">>> Entering Allocate(ctx=%v,pod=%v,container=%v,operation=%v)", ctx, pod, container, operation)
 	logger := klog.FromContext(ctx)
 	m.removeStaleState(logger)
 
@@ -293,12 +312,14 @@ func (m *manager) Allocate(ctx context.Context, pod *v1.Pod, container *v1.Conta
 	// Call down into the policy to assign this container memory if required.
 	if err := m.policy.Allocate(ctx, m.state, pod, container, operation); err != nil {
 		logger.Error(err, "Allocate error", "pod", klog.KObj(pod), "containerName", container.Name)
+	logritelog.Default().Printf("<<< Exiting Allocate(ctx=%v,pod=%v,container=%v,operation=%v)", ctx, pod, container, operation)
 		return err
 	}
 	return nil
 }
 
 func (m *manager) AllocatePod(logger klog.Logger, pod *v1.Pod, operation lifecycle.Operation) error {
+	logritelog.Default().Printf(">>> Entering AllocatePod(logger=%v,pod=%v,operation=%v)", logger, pod, operation)
 	m.removeStaleState(logger)
 
 	m.Lock()
@@ -307,6 +328,7 @@ func (m *manager) AllocatePod(logger klog.Logger, pod *v1.Pod, operation lifecyc
 	// Call down into the policy to assign this container memory if required.
 	if err := m.policy.AllocatePod(logger, m.state, pod, operation); err != nil {
 		logger.Error(err, "AllocatePod error", "pod", klog.KObj(pod))
+	logritelog.Default().Printf("<<< Exiting AllocatePod(logger=%v,pod=%v,operation=%v)", logger, pod, operation)
 		return err
 	}
 	return nil
@@ -314,6 +336,7 @@ func (m *manager) AllocatePod(logger klog.Logger, pod *v1.Pod, operation lifecyc
 
 // RemoveContainer removes the container from the state
 func (m *manager) RemoveContainer(logger klog.Logger, containerID string) error {
+	logritelog.Default().Printf(">>> Entering RemoveContainer(logger=%v,containerID=%v)", logger, containerID)
 	logger = klog.LoggerWithValues(logger, "containerID", containerID)
 
 	m.Lock()
@@ -328,6 +351,7 @@ func (m *manager) RemoveContainer(logger klog.Logger, containerID string) error 
 
 	m.policyRemoveContainerByRef(logger, podUID, containerName)
 
+	logritelog.Default().Printf("<<< Exiting RemoveContainer(logger=%v,containerID=%v)", logger, containerID)
 	return nil
 }
 
@@ -338,22 +362,27 @@ func (m *manager) State() state.Reader {
 
 // GetPodTopologyHints returns the topology hints for the topology manager
 func (m *manager) GetPodTopologyHints(logger klog.Logger, pod *v1.Pod, operation lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetPodTopologyHints(logger=%v,pod=%v,operation=%v)", logger, pod, operation)
 	// Garbage collect any stranded resources before providing TopologyHints
 	m.removeStaleState(logger)
 	// Delegate to active policy
+	logritelog.Default().Printf("<<< Exiting GetPodTopologyHints(logger=%v,pod=%v,operation=%v)", logger, pod, operation)
 	return m.policy.GetPodTopologyHints(logger, m.state, pod, operation)
 }
 
 // GetTopologyHints returns the topology hints for the topology manager
 func (m *manager) GetTopologyHints(logger klog.Logger, pod *v1.Pod, container *v1.Container, operation lifecycle.Operation) map[string][]topologymanager.TopologyHint {
+	logritelog.Default().Printf(">>> Entering GetTopologyHints(logger=%v,pod=%v,container=%v,operation=%v)", logger, pod, container, operation)
 	// Garbage collect any stranded resources before providing TopologyHints
 	m.removeStaleState(logger)
 	// Delegate to active policy
+	logritelog.Default().Printf("<<< Exiting GetTopologyHints(logger=%v,pod=%v,container=%v,operation=%v)", logger, pod, container, operation)
 	return m.policy.GetTopologyHints(logger, m.state, pod, container, operation)
 }
 
 // TODO: move the method to the upper level, to re-use it under the CPU and memory managers
 func (m *manager) removeStaleState(logger klog.Logger) {
+logritelog.Default().Printf(">>> Entering removeStaleState(logger=%v)", logger)
 
 	// Only once all sources are ready do we attempt to remove any stale state.
 	// This ensures that the call to `m.activePods()` below will succeed with
@@ -399,14 +428,18 @@ func (m *manager) removeStaleState(logger klog.Logger) {
 			m.policyRemoveContainerByRef(logger, podUID, containerName)
 		}
 	})
+	logritelog.Default().Printf("<<< Exiting removeStaleState(logger=%v)", logger)
 }
 
 func (m *manager) policyRemoveContainerByRef(logger klog.Logger, podUID string, containerName string) {
+	logritelog.Default().Printf(">>> Entering policyRemoveContainerByRef(logger=%v,podUID=%v,containerName=%v)", logger, podUID, containerName)
 	m.policy.RemoveContainer(logger, m.state, podUID, containerName)
 	m.containerMap.RemoveByContainerRef(podUID, containerName)
+	logritelog.Default().Printf("<<< Exiting policyRemoveContainerByRef(logger=%v,podUID=%v,containerName=%v)", logger, podUID, containerName)
 }
 
 func getTotalMemoryTypeReserved(machineInfo *cadvisorapi.MachineInfo, reservedMemory []kubeletconfig.MemoryReservation) (map[v1.ResourceName]resource.Quantity, error) {
+	logritelog.Default().Printf(">>> Entering getTotalMemoryTypeReserved(machineInfo=%v,reservedMemory=%v)", machineInfo, reservedMemory)
 	totalMemoryType := map[v1.ResourceName]resource.Quantity{}
 
 	numaNodes := map[int]bool{}
@@ -427,12 +460,15 @@ func getTotalMemoryTypeReserved(machineInfo *cadvisorapi.MachineInfo, reservedMe
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting getTotalMemoryTypeReserved(machineInfo=%v,reservedMemory=%v)", machineInfo, reservedMemory)
 	return totalMemoryType, nil
 }
 
 func validateReservedMemory(machineInfo *cadvisorapi.MachineInfo, nodeAllocatableReservation v1.ResourceList, reservedMemory []kubeletconfig.MemoryReservation) error {
+	logritelog.Default().Printf(">>> Entering validateReservedMemory(machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v)", machineInfo, nodeAllocatableReservation, reservedMemory)
 	totalMemoryType, err := getTotalMemoryTypeReserved(machineInfo, reservedMemory)
 	if err != nil {
+		logritelog.Default().Printf("[ERROR] Exception in validateReservedMemory(machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v): %v", machineInfo, nodeAllocatableReservation, reservedMemory, err)
 		return err
 	}
 
@@ -464,10 +500,12 @@ func validateReservedMemory(machineInfo *cadvisorapi.MachineInfo, nodeAllocatabl
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting validateReservedMemory(machineInfo=%v,nodeAllocatableReservation=%v,reservedMemory=%v)", machineInfo, nodeAllocatableReservation, reservedMemory)
 	return nil
 }
 
 func convertReserved(machineInfo *cadvisorapi.MachineInfo, reservedMemory []kubeletconfig.MemoryReservation) (systemReservedMemory, error) {
+	logritelog.Default().Printf(">>> Entering convertReserved(machineInfo=%v,reservedMemory=%v)", machineInfo, reservedMemory)
 	reservedMemoryConverted := make(map[int]map[v1.ResourceName]uint64)
 	for _, node := range machineInfo.Topology {
 		reservedMemoryConverted[node.Id] = make(map[v1.ResourceName]uint64)
@@ -483,6 +521,7 @@ func convertReserved(machineInfo *cadvisorapi.MachineInfo, reservedMemory []kube
 		}
 	}
 
+	logritelog.Default().Printf("<<< Exiting convertReserved(machineInfo=%v,reservedMemory=%v)", machineInfo, reservedMemory)
 	return reservedMemoryConverted, nil
 }
 
@@ -501,26 +540,31 @@ func getSystemReservedMemory(machineInfo *cadvisorapi.MachineInfo, nodeAllocatab
 
 // GetAllocatableMemory returns the amount of allocatable memory for each NUMA node
 func (m *manager) GetAllocatableMemory(_ klog.Logger) []state.Block {
+	logritelog.Default().Printf(">>> Entering GetAllocatableMemory()")
 	return m.allocatableMemory
 }
 
 // GetMemory returns the memory allocated by a container from NUMA nodes
 func (m *manager) GetMemory(_ klog.Logger, podUID, containerName string) []state.Block {
+	logritelog.Default().Printf(">>> Entering GetMemory(podUID=%v,containerName=%v)", podUID, containerName)
 	return m.state.GetMemoryBlocks(podUID, containerName)
 }
 
 // GetPodMemory returns the memory allocated by a pod from NUMA nodes
 func (m *manager) GetPodMemory(podUID string) []state.Block {
+	logritelog.Default().Printf(">>> Entering GetPodMemory(podUID=%v)", podUID)
 	return m.state.GetPodMemoryBlocks(podUID)
 }
 
 // GetResourceIsolationLevel returns the isolation level of the container.
 func (m *manager) GetResourceIsolationLevel(pod *v1.Pod, container *v1.Container) cmqos.ResourceIsolationLevel {
+	logritelog.Default().Printf(">>> Entering GetResourceIsolationLevel(pod=%v,container=%v)", pod, container)
 	if len(m.state.GetMemoryBlocks(string(pod.UID), container.Name)) == 0 {
 		return cmqos.ResourceIsolationHost
 	}
 
 	if feature.DefaultFeatureGate.Enabled(features.PodLevelResourceManagers) && resourcehelper.IsPodLevelResourcesSet(pod) && !cmqos.IsContainerEquivalentQOSGuaranteed(container) {
+	logritelog.Default().Printf("<<< Exiting GetResourceIsolationLevel(pod=%v,container=%v)", pod, container)
 		return cmqos.ResourceIsolationPod
 	}
 

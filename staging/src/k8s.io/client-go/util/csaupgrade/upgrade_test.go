@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package csaupgrade_test
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -33,6 +34,7 @@ import (
 )
 
 func TestFindOwners(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestFindOwners(t=%v)", t)
 	testCases := []struct {
 		Name              string
 		ManagedFieldsYAML string
@@ -283,12 +285,16 @@ func TestFindOwners(t *testing.T) {
 				ownerNames = append(ownerNames, entry.Manager)
 				require.Equal(t, tcase.Operation, entry.Operation)
 			}
+				logritelog.Default().Printf("TestFindOwners(t=%v): ownerNames → %v", t, ownerNames)
 			require.ElementsMatch(t, tcase.Expectation, ownerNames)
+			logger = klog.LoggerWithName(logger, "TestLogger")
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestFindOwners(t=%v)", t)
 }
 
 func TestUpgradeCSA(t *testing.T) {
+logritelog.Default().Printf(">>> Entering TestUpgradeCSA(t=%v)", t)
 
 	cases := []struct {
 		Name           string
@@ -1246,6 +1252,7 @@ status:
 			initialObject := unstructured.Unstructured{}
 			err := yaml.Unmarshal(testCase.OriginalObject, &initialObject.Object)
 			if err != nil {
+				logritelog.Default().Printf("[ERROR] Exception in TestUpgradeCSA(t=%v): %v", t, err)
 				t.Fatal(err)
 			}
 
@@ -1257,6 +1264,7 @@ status:
 				testCase.Options...,
 			)
 
+			logritelog.Default().Printf("TestUpgradeCSA(t=%v): err → %v", t, err)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -20,7 +20,9 @@
 # Assumed var
 #   KUBE_TEMP
 function ensure-gci-metadata-files {
+echo ">>> Entering ensure()" >&2
   if [[ ! -f "${KUBE_TEMP}/gci-update.txt" ]]; then
     echo -n "update_disabled" > "${KUBE_TEMP}/gci-update.txt"
   fi
+echo "<<< Exiting ensure()" >&2
 }

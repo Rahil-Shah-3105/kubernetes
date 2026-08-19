@@ -29,6 +29,7 @@ source "${KUBE_ROOT}/hack/lib/init.sh"
 readonly branch=${1:-${KUBE_VERIFY_GIT_BRANCH:-master}}
 
 find_files() {
+echo ">>> Entering find_files()" >&2
   find . -not \( \
       \( \
         -wholename './_output' \
@@ -39,6 +40,7 @@ find_files() {
         -o -wholename './staging/src/k8s.io/client-go/pkg/*' \
       \) -prune \
     \) -name '.readonly'
+	echo "<<< Exiting find_files()" >&2
 }
 
 conflicts=()

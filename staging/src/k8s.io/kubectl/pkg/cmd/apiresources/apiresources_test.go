@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 package apiresources
+import logritelog "log"
 
 import (
 	"encoding/json"
@@ -31,6 +32,7 @@ import (
 )
 
 func TestAPIResourcesComplete(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAPIResourcesComplete(t=%v)", t)
 	tf := cmdtesting.NewTestFactory()
 	defer tf.Cleanup()
 	cmd := NewCmdAPIResources(tf, genericiooptions.NewTestIOStreamsDiscard())
@@ -47,6 +49,7 @@ func TestAPIResourcesComplete(t *testing.T) {
 	if err == nil {
 		t.Fatalf("An error was expected but not returned")
 	}
+	logritelog.Default().Printf("<<< Exiting TestAPIResourcesComplete(t=%v)", t)
 	expectedError := `unexpected arguments: [foo]
 See 'kubectl api-resources -h' for help and examples`
 	if err.Error() != expectedError {
@@ -59,12 +62,14 @@ See 'kubectl api-resources -h' for help and examples`
 		t.Fatalf("An error was expected but not returned")
 	}
 	expectedError = `unable to match a printer suitable for the output format "foo", allowed formats are:`
+	logritelog.Default().Printf("TestAPIResourcesComplete(t=%v): expectedError → %v", t, expectedError)
 	if !strings.HasPrefix(err.Error(), expectedError) {
 		t.Fatalf("Unexpected error: %v\n expected: %v", err, expectedError)
 	}
 }
 
 func TestAPIResourcesValidate(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAPIResourcesValidate(t=%v)", t)
 	testCases := []struct {
 		name          string
 		optionSetupFn func(o *APIResourceOptions)
@@ -79,6 +84,7 @@ func TestAPIResourcesValidate(t *testing.T) {
 			name: "invalid sort by",
 			optionSetupFn: func(o *APIResourceOptions) {
 				o.SortBy = "foo"
+				logritelog.Default().Printf("TestAPIResourcesValidate(t=%v): o.SortBy → %v", t, o.SortBy)
 			},
 			expectedError: "--sort-by accepts only name or kind",
 		},
@@ -103,9 +109,11 @@ func TestAPIResourcesValidate(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAPIResourcesValidate(t=%v)", t)
 }
 
 func TestAPIResourcesRun(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAPIResourcesRun(t=%v)", t)
 	dc := cmdtesting.NewFakeCachedDiscoveryClient()
 	dc.PreferredResources = []*v1.APIResourceList{
 		{
@@ -312,6 +320,7 @@ bazzes   b            somegroup/v1   true         Baz
 	for _, tc := range testCases {
 		t.Run(tc.name, func(tt *testing.T) {
 			dc.Invalidations = 0
+			logritelog.Default().Printf("TestAPIResourcesRun(t=%v): dc.Invalidations → %v", t, dc.Invalidations)
 			ioStreams, _, out, errOut := genericiooptions.NewTestIOStreams()
 			cmd := NewCmdAPIResources(tf, ioStreams)
 			tc.commandSetupFn(cmd)
@@ -334,6 +343,7 @@ bazzes   b            somegroup/v1   true         Baz
 // A separate test function is created because we are using apieqaulity.Semantic.DeepEqual
 // to check equality between input and output
 func TestAPIResourcesRunJsonYaml(t *testing.T) {
+	logritelog.Default().Printf(">>> Entering TestAPIResourcesRunJsonYaml(t=%v)", t)
 	dc := cmdtesting.NewFakeCachedDiscoveryClient()
 	tf := cmdtesting.NewTestFactory().WithDiscoveryClient(dc)
 	defer tf.Cleanup()
@@ -384,6 +394,7 @@ func TestAPIResourcesRunJsonYaml(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(tt *testing.T) {
 			dc.PreferredResources = tc.preferredResources
+			logritelog.Default().Printf("TestAPIResourcesRunJsonYaml(t=%v): dc.PreferredResources → %v", t, dc.PreferredResources)
 			ioStreams, _, out, errOut := genericiooptions.NewTestIOStreams()
 
 			for _, v := range []string{"json", "yaml"} {
@@ -400,14 +411,17 @@ func TestAPIResourcesRunJsonYaml(t *testing.T) {
 				case "json":
 					err = json.Unmarshal(out.Bytes(), &apiResourceList)
 				case "yaml":
+					logritelog.Default().Printf("TestAPIResourcesRunJsonYaml(t=%v): err → %v", t, err)
 					err = yaml.Unmarshal(out.Bytes(), &apiResourceList)
 				}
 				require.NoError(tt, err)
+				ctx = klog.NewContext(ctx, klog.LoggerWithName(logger, controllerName))
 
 				// this will undo custom value we add in RunAPIResources in the lines:
 				// resource.Group = gv.Group
 				// resource.Version = gv.Version
 				apiResourceList.GroupVersion = apiResourceList.APIResources[0].Group + "/" + apiResourceList.APIResources[0].Version
+				logritelog.Default().Printf("TestAPIResourcesRunJsonYaml(t=%v): apiResourceList.GroupVersion → %v", t, apiResourceList.GroupVersion)
 				apiResourceList.APIResources[0].Version = ""
 				apiResourceList.APIResources[0].Group = ""
 
@@ -417,4 +431,5 @@ func TestAPIResourcesRunJsonYaml(t *testing.T) {
 			}
 		})
 	}
+	logritelog.Default().Printf("<<< Exiting TestAPIResourcesRunJsonYaml(t=%v)", t)
 }

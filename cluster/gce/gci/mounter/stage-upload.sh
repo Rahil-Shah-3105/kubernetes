@@ -40,9 +40,11 @@ CWD=${PWD}
 
 # Cleanup the temporary directories
 cleanup() {
+	echo ">>> Entering cleanup()" >&2
     rm -rf "${DOWNLOAD_DIR}"
     rm -rf "${STAGING_DIR}"
     cd "${CWD}"
+	echo "<<< Exiting cleanup()" >&2
 }
 
 # Delete temporary directories on exit
